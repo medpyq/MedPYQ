@@ -18,3 +18,23 @@ assert.throws(()=>makePlan({anatomy:[q,q]},x.groups),/duplicate/);
 assert.equal(normalizeSubject('pediatrics'),'paediatrics');
 let withHole={anatomy:{'0':{...q,q:'F2'},'8':{...q,q:'F3'}}};assert.equal(makePlan(withHole,x.groups).next.anatomy[9].q,'F1');
 console.log('All importer core assertions passed.');
+
+// Multiple subjects, multiple chapters, one logical ID, metadata-only updates.
+const {uniqueQuestions,replaceDraftQuestion}=await import('./import-core.mjs');
+const multiCatalog={anatomy:['12. Hand','11. Forearm'],surgery:['Hand trauma','Nerve injuries']};
+const checkMulti=payload=>validateImport(payload,'fmge','anatomy',x=>x,multiCatalog);
+let multi=checkMulti({subjects:{anatomy:[{...q,subject:['12. Hand','11. Forearm','12. Hand']}],surgery:[{...q,subject:['Hand trauma','Nerve injuries']}]}});
+assert.equal(multi.unique,1);assert.equal(multi.count,2);
+assert.deepEqual(uniqueQuestions(multi.groups)[0].assignments,{anatomy:['12. Hand','11. Forearm'],surgery:['Hand trauma','Nerve injuries']});
+const fromDraft=replaceDraftQuestion({anatomy:[q,{...q,q:'F2'}]},'F1',{stem:'Edited question'},{anatomy:['12. Hand','11. Forearm'],surgery:['Hand trauma','Nerve injuries']});
+assert.equal(fromDraft.anatomy[0].q,'F1');assert.equal(fromDraft.anatomy[1].q,'F2');assert.equal(fromDraft.surgery[0].stem,'Edited question');
+assert.equal(checkMulti({subjects:fromDraft}).unique,2);
+assert.throws(()=>replaceDraftQuestion(multi.groups,'F1',{},{}),/at least one/);
+const original={anatomy:[{...q,legacyField:'preserved'}],physiology:{init:0}};
+let tagged=makePlan(original,multi.groups);assert.equal(tagged.changes.length,1);assert.equal(tagged.tagUpdates.length,1);assert.deepEqual(tagged.next.anatomy[0].subject,['12. Hand','11. Forearm']);assert.equal(tagged.next.anatomy[0].legacyField,'preserved');assert.equal(original.anatomy[0].subject,'12. Hand');assert.deepEqual(tagged.next.physiology,original.physiology);
+let repeated=makePlan(tagged.next,multi.groups);assert.equal(repeated.changes.length,0);assert.equal(repeated.tagUpdates.length,0);assert.equal(repeated.skips.length,2);
+let subset=makePlan(tagged.next,{anatomy:[q]});assert.equal(subset.tagUpdates.length,0);assert.deepEqual(subset.next.anatomy[0].subject,['12. Hand','11. Forearm']);
+assert.throws(()=>makePlan(tagged.next,{anatomy:[{...q,stem:'conflicting'}]}),/conflict/);
+assert.throws(()=>makePlan({anatomy:[q],surgery:[{...q,ans_key:'B'}]},multi.groups),/conflict/);
+assert.throws(()=>checkMulti({subjects:{anatomy:[{...q,subject:'Hand trauma'}]}}),/chapter/);
+console.log('Multi-subject, multi-chapter and append-only metadata assertions passed.');
