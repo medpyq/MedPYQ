@@ -504,6 +504,12 @@
                     config.durationMins = parsedConfig.time;
                     config.marksCorrect = 4; // Default to standard marking for custom practice
                     config.marksWrong = 1;
+                    if (parsedConfig.livePaper === true && parsedConfig.exam === 'fmge') {
+                        config.exam = 'fmge';
+                        window.examType = 'fmge';
+                        config.marksCorrect = 1;
+                        config.marksWrong = 0;
+                    }
                     
                     questions.forEach((_, i) => { state[i] = { ans: null, status: 'notvis' }; });
                     state[0].status = 'unans'; 
