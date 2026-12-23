@@ -4,7 +4,7 @@ export const normalizeSubject = s => ({pediatrics:'paediatrics',anesthesiology:'
 export const isRecord = q => q && typeof q==='object' && !Array.isArray(q) && typeof q.q==='string' && typeof q.stem==='string' && Array.isArray(q.options);
 const examLabel = {'neet-pg':'NEET PG',inicet:'INICET',fmge:'FMGE','upsc-cms':'UPSC CMS'};
 const prefixes = {'neet-pg':/^N\d+$/i,inicet:/^IN\d+$/i,fmge:/^(?:F\d+|FMGE[A-Z0-9_-]+)$/i,'upsc-cms':/^CMS\d+$/i};
-const allowedSubjects = e => e==='upsc-cms'?['medicine','paediatrics','surgery','obg','cfm']:SUBJECTS;
+export const allowedSubjects = e => e==='upsc-cms'?['medicine','paediatrics','surgery','obg','cfm']:SUBJECTS;
 const own = (v,k) => Object.prototype.hasOwnProperty.call(v,k);
 const copy = v => JSON.parse(JSON.stringify(v));
 export function stable(v) {
@@ -46,7 +46,7 @@ export function validateImport(payload,exam,target,sanitize,chapters={}) {
       if(typeof source.year_paper!=='string'||!source.year_paper.trim())throw Error(id+': year_paper is required.');
       let tags=Array.isArray(source.subject)?source.subject:[source.subject];
       if(!tags.length||!tags.every(t=>typeof t==='string'&&t.trim()))throw Error(id+': original chapter tag(s) required.');
-      tags=tags.map(t=>t.trim());
+      tags=[...new Set(tags.map(t=>t.trim()))];
       if(chapters[subject]?.length)for(const tag of tags)if(!chapters[subject].includes(tag))throw Error(id+': chapter not in '+subject+' curriculum: '+tag);
       let image=source.img||'';
       if(typeof image!=='string')throw Error(id+': invalid img.');
@@ -61,7 +61,34 @@ export function validateImport(payload,exam,target,sanitize,chapters={}) {
   if(!count)throw Error('No questions to import.');
   return {groups:output,count,warnings,unique:seen.size};
 }
-// Pure, append-only plan. Existing arrays/objects and numeric ordering are preserved.
+// One logical question may have independent chapter assignments in several subjects.
+export function uniqueQuestions(groups) {
+  const entries=new Map();
+  for(const [s,rows] of Object.entries(groups))for(const q of rows){
+    if(!entries.has(q.q))entries.set(q.q,{q,assignments:{}});
+    entries.get(q.q).assignments[s]=Array.isArray(q.subject)?[...q.subject]:[q.subject];
+  }
+  return [...entries.values()];
+}
+export function replaceDraftQuestion(groups,id,edit,assignments) {
+  const original=uniqueQuestions(groups).find(entry=>entry.q.q===id);
+  if(!original)throw Error('Question not in draft.');
+  const selected=Object.entries(assignments).filter(([,tags])=>Array.isArray(tags)&&tags.length);
+  if(!selected.length)throw Error('Choose at least one subject and chapter.');
+  const result=copy(groups), pending=new Map(selected);
+  const record=tags=>{const distinct=[...new Set(tags)];return {...original.q,...edit,subject:distinct.length===1?distinct[0]:distinct};};
+  for(const subject of Object.keys(result)){
+    const rows=result[subject], i=rows.findIndex(q=>q.q===id);
+    if(i<0)continue;
+    if(pending.has(subject)){rows[i]=record(pending.get(subject));pending.delete(subject);}
+    else rows.splice(i,1);
+    if(!rows.length)delete result[subject];
+  }
+  for(const [subject,tags] of pending)(result[subject] ||= []).push(record(tags));
+  return result;
+}
+// Append new subject copies and add chapter tags only to matching existing content.
+// Never delete or replace existing question content; conflicting content blocks the batch.
 export function makePlan(current,groups) {
   const original=current||{}, next=copy(original), index=new Map(), local=new Map();
   if(Array.isArray(original)||typeof original!=='object')throw Error('Unexpected exam root; import stopped.');
@@ -77,7 +104,7 @@ export function makePlan(current,groups) {
       local.get(lk).push({q,subject,key});
     }
   }
-  const changes=[],skips=[];
+  const changes=[],skips=[],tagUpdates=[];
   for(const [subject,rows] of Object.entries(groups)){
     const aliases=Object.keys(next).filter(k=>normalizeSubject(k)===subject);
     const populated=aliases.filter(k=>Object.values(next[k]||{}).some(isRecord));
@@ -87,14 +114,20 @@ export function makePlan(current,groups) {
     for(const q of rows){
       const id=q.q, prev=local.get(subject+'|'+id)||[];
       if(prev.length>1)throw Error(id+': duplicate existing records in '+subject);
-      if(prev.length){
-        // Compare full record for exact duplicate, keeping unrelated legacy fields intact.
-        const old=prev[0].q;
-        if(contentIdentity(old)!==contentIdentity(q)||stable(old.subject)!==stable(q.subject))throw Error(id+': conflicts with existing record in '+subject+'. No overwrite performed.');
-        skips.push({subject,id});continue;
-      }
       const copies=index.get(id)||[];
-      if(copies.some(old=>contentIdentity(old)!==contentIdentity(q)))throw Error(id+': content conflicts with existing cross-subject copy.');
+      if(copies.some(old=>contentIdentity(old)!==contentIdentity(q)))throw Error(id+': content conflicts with existing record. No overwrite performed.');
+      if(prev.length){
+        // Only additive metadata changes are permitted; preserve existing tags, keys and content.
+        const {q:old,subject:storedSubject,key}=prev[0];
+        const oldTags=Array.isArray(old.subject)?old.subject:(typeof old.subject==='string'?[old.subject]:[]);
+        if(!oldTags.length||!oldTags.every(t=>typeof t==='string'))throw Error(id+': existing chapter tags need manual review.');
+        const incoming=Array.isArray(q.subject)?q.subject:[q.subject];
+        const added=incoming.filter(t=>!oldTags.includes(t));
+        if(!added.length){skips.push({subject,id});continue;}
+        const merged=[...new Set([...oldTags,...added])];
+        next[storedSubject][key].subject=merged;
+        tagUpdates.push({subject,id,added});continue;
+      }
       let bank=next[subject];
       if(bank==null||(typeof bank==='object'&&!Array.isArray(bank)&&Object.keys(bank).length===1&&bank.init===0))bank=[];
       if(typeof bank!=='object'||bank===null)throw Error('Invalid subject container '+subject);
@@ -107,5 +140,5 @@ export function makePlan(current,groups) {
       next[subject]=bank;changes.push({subject,id});
     }
   }
-  return {next,changes,skips};
+  return {next,changes,skips,tagUpdates};
 }

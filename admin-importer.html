@@ -2,41 +2,77 @@
 <link rel="stylesheet" href="explanation-format.css">
 <style>
 :root{color-scheme:light;--navy:#0f2b52;--teal:#097b83;--muted:#62748b;--line:#dce5ed}*{box-sizing:border-box}body{margin:0;background:#f3f7fa;color:#17334e;font:15px/1.55 system-ui,sans-serif}header{background:var(--navy);color:white;padding:18px max(18px,calc((100vw - 1100px)/2));display:flex;justify-content:space-between;align-items:center;gap:10px}header a{color:white}main{max-width:1100px;margin:auto;padding:22px 16px}h1{margin:0 0 7px;font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.2}h2{font-size:1.15rem;margin:0 0 12px}p{margin:6px 0 12px}small,.muted{color:var(--muted)}.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:20px;margin:16px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}label{display:block;font-weight:650;margin:10px 0 4px}input,select,textarea,button{font:inherit}input,select,textarea{width:100%;border:1px solid #afc1d0;border-radius:7px;padding:10px;color:#17334e;background:white}input[type=checkbox]{width:auto;margin-right:8px}textarea{min-height:120px}button{padding:10px 16px;border-radius:7px;border:1px solid var(--navy);color:white;background:var(--navy);cursor:pointer;font-weight:650}button.secondary{background:white;color:var(--navy)}button:disabled{opacity:.45;cursor:not-allowed}.status{padding:12px 14px;border-radius:8px;background:#e8f2f7;border:1px solid #bfd5e3;white-space:pre-wrap;overflow-wrap:anywhere}.error{background:#fff0ee;border-color:#e9b6b0;color:#971c1c}.success{background:#e8f6ec;border-color:#b6d9c0;color:#176b31}.counts{display:flex;gap:8px;flex-wrap:wrap}.metric{flex:1;min-width:85px;background:#eef5f7;padding:10px;border-radius:9px;font-size:12px}.metric b{display:block;font-size:22px}.question-content{font-weight:600}.expl-box{background:#f6f8fb;padding:14px;border-radius:8px;overflow-wrap:anywhere}.options{padding-left:1.5em}.correct{color:#137344;font-weight:700}.thumb{max-height:300px;object-fit:contain;max-width:100%}.warning{color:#81440b}.hidden,[hidden]{display:none!important}@media(max-width:620px){.grid{grid-template-columns:1fr}.panel{padding:14px}header{padding:14px}main{padding:14px}}
+ .tag-box{border:1px solid var(--line);border-radius:9px;padding:12px;margin:12px 0}.tag-list{max-height:230px;overflow:auto;border:1px solid var(--line);padding:4px 12px;border-radius:7px}.tag-list label{font-weight:400;margin:6px 0}.tag-chip{display:inline-flex;align-items:center;gap:5px;background:#eef5f7;border:1px solid var(--line);padding:4px 8px;border-radius:7px;margin:3px;font-size:13px}.tag-chip button{padding:2px 6px;background:white;color:var(--navy);border:1px solid var(--line)}.tag-summary{margin:8px 0}.nav-row{display:flex;gap:8px;align-items:center}.nav-row select{flex:1;min-width:0}
 </style></head><body><header><strong>MedPYQ · Administration</strong><a href="index.html">Dashboard</a></header>
 <main><h1>Question importer</h1><p class="muted">Validate native JSON, preview questions and safely append to the exam database.</p>
 <div id="authStatus" class="status" role="status">Checking your existing MedPYQ login…</div>
 <div id="app" hidden>
 <section class="panel"><h2>1. Choose import data</h2><div class="grid"><div><label for="exam">Examination</label><select id="exam"><option value="fmge">FMGE</option><option value="neet-pg">NEET PG</option><option value="inicet">INI-CET</option><option value="upsc-cms">UPSC CMS</option></select></div><div><label for="subject">Subject for a single JSON array</label><select id="subject"></select></div></div>
 <label for="file">Native question-bank JSON</label><input id="file" type="file" accept=".json,application/json"><p class="muted">Use a question array, or a grouped object containing <code>subjects</code> with subject keys and arrays. Full Firebase backups and user records are not accepted.</p><div class="actions"><button id="analyze">Validate and preview</button><button id="sample" class="secondary">Download sample JSON</button></div></section>
-<section id="review" class="panel" hidden><h2>2. Review proposed additions</h2><div class="counts"><div class="metric"><b id="unique">0</b>Unique IDs</div><div class="metric"><b id="adds">0</b>New records</div><div class="metric"><b id="skip">0</b>Existing records skipped</div></div>
-<label for="previewChoice">Preview question</label><select id="previewChoice"></select><div id="questionPreview"></div>
-<details id="editor"><summary>Edit private draft before import</summary>
+<section id="review" class="panel" hidden><h2>2. Review proposed additions</h2><div class="counts"><div class="metric"><b id="unique">0</b>Unique IDs</div><div class="metric"><b id="adds">0</b>New subject records</div><div class="metric"><b id="tagsAdded">0</b>Chapter tag updates</div><div class="metric"><b id="skip">0</b>Existing records skipped</div></div>
+<label for="previewChoice">Preview question</label><div class="nav-row"><button id="prevQuestion" class="secondary" aria-label="Previous question">←</button><select id="previewChoice"></select><button id="nextQuestion" class="secondary" aria-label="Next question">→</button></div><div id="questionPreview"></div>
+<details id="editor"><summary>Edit question, subjects &amp; chapters</summary>
 <p class="muted">Write independently authored question content and explanations, or use authorized material. Verify each image's reuse rights. Editing alone does not establish permission to redistribute third-party content.</p>
-<label for="editStem">Question HTML</label><textarea id="editStem"></textarea>
+<div class="tag-box"><h3>Subjects and chapters</h3><p class="muted">Select a subject and check all applicable chapters. Switch subjects to add more. Changes only affect the draft until import; existing database tags are never removed.</p><div id="tagSummary" class="tag-summary"></div><label for="tagSubject">Subject</label><select id="tagSubject"></select><label for="tagSearch">Find chapters</label><input id="tagSearch" type="search" placeholder="Search syllabus chapters"><div id="tagChapters" class="tag-list"></div></div><label for="editStem">Question HTML</label><textarea id="editStem"></textarea>
 <label for="editImg">Question image URL (authorized HTTPS image only)</label><input id="editImg" type="url">
 <label for="editOptions">Options (one per line, HTML allowed)</label><textarea id="editOptions"></textarea>
 <label for="editAnswer">Correct answer letter</label><input id="editAnswer" maxlength="1">
 <label for="editExpl">Explanation HTML</label><textarea id="editExpl" style="min-height:220px"></textarea>
 <div class="actions"><button id="applyEdit" class="secondary">Apply draft edits and revalidate</button></div>
 </details><details><summary>Validation and formatting warnings</summary><ul id="warnings"></ul></details><div class="actions"><button id="backup" class="secondary">Download pre-import exam backup</button><button id="export" class="secondary">Download validated JSON</button></div></section>
-<section id="commitPanel" class="panel" hidden><h2>3. Confirm database import</h2><p>Only new question records are appended. Existing conflicting IDs stop the entire batch. A fresh database check is required before writing.</p><label><input type="checkbox" id="rights">I confirm the questions and explanations are independently authored or authorized for distribution, and all images have compatible reuse rights. I understand editing third-party text alone is not enough.</label><label><input type="checkbox" id="confirmed">I reviewed the questions and downloaded the backup.</label><label for="confirmText">Type IMPORT to confirm</label><input id="confirmText" autocomplete="off"><div class="actions"><button id="commit" disabled>Append validated records</button></div></section>
+<section id="commitPanel" class="panel" hidden><h2>3. Confirm database import</h2><p>One confirmation for this entire validated batch. New subject copies and additional chapter tags are permitted; existing question content is never overwritten. A fresh database check is required before writing.</p><label><input type="checkbox" id="rights">I reviewed this batch and confirm that the questions, explanations and images are authorized for redistribution. I understand that editing alone does not establish permission.</label><div class="actions"><button id="commit" disabled>Download backup &amp; import batch</button></div><p class="muted">The importer starts an exam-only backup download before writing. Keep the file private. To save it separately, use the backup button above.</p></section>
 </div><div id="result" class="status" role="status" hidden></div></main><script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,runTransaction} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
-import {SUBJECTS,validateImport,makePlan,stable} from './import-core.mjs';
+import {SUBJECTS,allowedSubjects,validateImport,makePlan,stable,uniqueQuestions,replaceDraftQuestion} from './import-core.mjs';
 const app=initializeApp({apiKey:'AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE',authDomain:'medpyq-elearning.firebaseapp.com',databaseURL:'https://medpyq-elearning-default-rtdb.firebaseio.com',projectId:'medpyq-elearning'});
 const auth=getAuth(app),db=getDatabase(app),$=id=>document.getElementById(id);
 const ADMINS=new Set(['educateindiainstitute@gmail.com','pankajkumarmahto1009@gmail.com']);
-let state=null, busy=false, version=0, chapters=null;
+let state=null, busy=false, version=0, chapters=null, draftAssignments={};
 const adminsOnly=()=>!!auth.currentUser&&ADMINS.has(auth.currentUser.email);
 function result(msg,kind=''){const e=$('result');e.hidden=false;e.className='status '+kind;e.textContent=msg;}
-function reset(){version++;state=null;$('review').hidden=true;$('commitPanel').hidden=true;$('rights').checked=false;$('confirmed').checked=false;$('confirmText').value='';$('commit').disabled=true;$('result').hidden=true;}
+function reset(){version++;state=null;$('review').hidden=true;$('commitPanel').hidden=true;$('rights').checked=false;$('commit').disabled=true;$('result').hidden=true;}
 function updateSubjects(){const list=$('exam').value==='upsc-cms'?['medicine','paediatrics','surgery','obg','cfm']:SUBJECTS;$('subject').replaceChildren(...list.map(s=>new Option(s,s)));}
 updateSubjects();onAuthStateChanged(auth,user=>{reset();const ok=adminsOnly();$('app').hidden=!ok;$('authStatus').className='status '+(ok?'success':'');$('authStatus').textContent=ok?'Administrator signed in. Firebase server rules enforce writes.':user?'Administrator access required.':'Sign in using your administrator account on the MedPYQ dashboard, then return here.';});
 for(const id of ['file','exam','subject'])$(id).addEventListener('change',()=>{if(id==='exam')updateSubjects();reset()});
-for(const id of ['rights','confirmed','confirmText'])$(id).addEventListener('input',refreshCommit);
-function refreshCommit(){$('commit').disabled=busy||!state||!state.plan.changes.length||!state.backedUp||!$('rights').checked||!$('confirmed').checked||$('confirmText').value!=='IMPORT'||!adminsOnly();}
+$('rights').addEventListener('input',refreshCommit);
+const hasChanges=plan=>plan.changes.length+plan.tagUpdates.length>0;
+function refreshCommit(){$('commit').disabled=busy||!state||state.dirty||!hasChanges(state.plan)||!$('rights').checked||!adminsOnly();if(state)$('commit').textContent='Download backup & import batch ('+state.validated.unique+' unique)';}
+function showPlan(){
+ $('unique').textContent=state.validated.unique;$('adds').textContent=state.plan.changes.length;$('tagsAdded').textContent=state.plan.tagUpdates.length;$('skip').textContent=state.plan.skips.length;
+ $('warnings').replaceChildren(...(state.validated.warnings.length?state.validated.warnings:['No HTML normalization warnings.']).map(w=>{const li=document.createElement('li');li.textContent=w;return li;}));
+ $('commitPanel').hidden=!hasChanges(state.plan);
+}
+function setChoices(selectedId){
+ state.entries=uniqueQuestions(state.validated.groups);
+ $('previewChoice').replaceChildren(...state.entries.map(({q,assignments},i)=>new Option(q.q+' — '+Object.keys(assignments).join(', '),String(i))));
+ const i=state.entries.findIndex(({q})=>q.q===selectedId);$('previewChoice').value=String(Math.max(0,i));
+}
+function renderTagSummary(){
+ const box=$('tagSummary');box.replaceChildren();
+ for(const [subject,list] of Object.entries(draftAssignments))for(const tag of list){
+  const chip=document.createElement('span');chip.className='tag-chip';chip.append(document.createTextNode(subject+' · '+tag));
+  const button=document.createElement('button');button.type='button';button.textContent='×';button.setAttribute('aria-label','Remove '+subject+' '+tag);
+  button.onclick=()=>{draftAssignments[subject]=draftAssignments[subject].filter(t=>t!==tag);if(!draftAssignments[subject].length)delete draftAssignments[subject];renderTagSummary();renderTagChapters();markDraftDirty();};chip.append(button);box.append(chip);
+ }
+ if(!box.childNodes.length)box.textContent='No chapters selected.';
+}
+function renderTagChapters(){
+ const subject=$('tagSubject').value,query=$('tagSearch').value.toLowerCase(),box=$('tagChapters');box.replaceChildren();
+ for(const tag of chapters?.[subject]||[]){
+  if(!tag.toLowerCase().includes(query))continue;
+  const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=(draftAssignments[subject]||[]).includes(tag);
+  input.onchange=()=>{const chosen=new Set(draftAssignments[subject]||[]);if(input.checked)chosen.add(tag);else chosen.delete(tag);if(chosen.size)draftAssignments[subject]=[...chosen];else delete draftAssignments[subject];renderTagSummary();markDraftDirty();};
+  label.append(input,document.createTextNode(tag));box.append(label);
+ }
+ if(!box.childNodes.length)box.textContent='No matching chapters.';
+}
+function markDraftDirty(){if(!state)return;state.dirty=true;$('rights').checked=false;refreshCommit();result('Draft has unapplied edits. Apply draft edits before importing or switching questions.');}
+$('tagSubject').onchange=()=>{$('tagSearch').value='';renderTagChapters();};
+$('tagSearch').oninput=renderTagChapters;
+for(const id of ['editStem','editImg','editOptions','editAnswer','editExpl'])$(id).addEventListener('input',markDraftDirty);
+
 async function catalog(){if(!chapters){const r=await fetch('./chapter-catalog.json');if(!r.ok)throw Error('Chapter catalog unavailable.');chapters=await r.json();}return chapters;}
 const tags=new Set(['P','BR','B','STRONG','I','EM','U','S','SUP','SUB','UL','OL','LI','TABLE','THEAD','TBODY','TFOOT','TR','TH','TD','CAPTION','IMG','DIV','SPAN','H1','H2','H3','H4','H5','H6','BLOCKQUOTE','HR','FIGURE','FIGCAPTION']);
 const blocked=new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','SVG','MATH','FORM','INPUT','BUTTON','LINK','META','BASE','VIDEO','AUDIO','TEMPLATE']);
@@ -67,52 +103,56 @@ $('analyze').onclick=async()=>{if(!adminsOnly()||busy)return;reset();const run=v
  const snap=await get(ref(db,'question_banks/'+exam));if(run!==version||uid!==auth.currentUser?.uid||!adminsOnly())return;
  const original=snap.val(),plan=makePlan(original,validated.groups);
  state={exam,uid,validated,original,plan,backedUp:false};
- $('unique').textContent=validated.unique;$('adds').textContent=plan.changes.length;$('skip').textContent=plan.skips.length;
- const entries=Object.entries(validated.groups).flatMap(([s,arr])=>arr.map(q=>({s,q})));state.entries=entries;
- $('previewChoice').replaceChildren(...entries.map(({s,q},i)=>new Option(q.q+' — '+s,String(i))));
- $('warnings').replaceChildren(...(validated.warnings.length?validated.warnings:['No HTML normalization warnings.']).map(w=>{const li=document.createElement('li');li.textContent=w;return li;}));
- $('review').hidden=false;$('commitPanel').hidden=!plan.changes.length;preview();result('Validation complete. No database changes have been made.','success');
+ setChoices();showPlan();
+ $('review').hidden=false;preview();result('Validation complete. No database changes have been made.','success');
  }catch(e){if(run===version)result(e.message,'error');}finally{busy=false;$('analyze').disabled=false;refreshCommit();}};
 function preview(){
- if(!state)return;const item=state.entries[Number($('previewChoice').value)||0],q=item.q,target=$('questionPreview');target.replaceChildren();
+ if(!state)return;const i=Number($('previewChoice').value)||0,item=state.entries[i],q=item.q,target=$('questionPreview');target.replaceChildren();state.currentIndex=i;state.dirty=false;
+ $('prevQuestion').disabled=i===0;$('nextQuestion').disabled=i===state.entries.length-1;
+ draftAssignments=JSON.parse(JSON.stringify(item.assignments));
+ $('tagSubject').replaceChildren(...allowedSubjects(state.exam).map(s=>new Option(s,s)));$('tagSubject').value=Object.keys(draftAssignments)[0]||$('tagSubject').options[0].value;$('tagSearch').value='';renderTagSummary();renderTagChapters();
  $('editStem').value=q.stem;$('editImg').value=q.img||'';$('editOptions').value=q.options.join('\n');$('editAnswer').value=q.ans_key;$('editExpl').value=q.explanation;
- const meta=document.createElement('p');meta.className='muted';meta.textContent=q.q+' · '+item.s+' · '+(Array.isArray(q.subject)?q.subject.join(', '):q.subject);
+ const meta=document.createElement('p');meta.className='muted';meta.textContent=q.q+' · '+Object.entries(item.assignments).map(([s,t])=>s+': '+t.join(', ')).join(' | ');
  const stem=document.createElement('div');stem.className='question-content';stem.innerHTML=q.stem;target.append(meta,stem);
  if(q.img){const image=document.createElement('img');image.className='thumb';image.src=q.img;image.alt='Question figure';image.loading='lazy';target.append(image);}
  const ol=document.createElement('ol');ol.type='A';ol.className='options';q.options.forEach((o,i)=>{const li=document.createElement('li');li.innerHTML=o;if(String.fromCharCode(65+i)===q.ans_key)li.className='correct';ol.append(li);});target.append(ol);
  const heading=document.createElement('h2');heading.textContent='Solution';const exp=document.createElement('div');exp.className='expl-box';exp.innerHTML=q.explanation;target.append(heading,exp);
 }
-$('previewChoice').onchange=preview;
+function navigate(i){
+ if(!state||busy)return;
+ if(state.dirty&&!window.confirm('Discard unapplied edits to this question?')){$('previewChoice').value=String(state.currentIndex);return;}
+ $('previewChoice').value=String(i);preview();refreshCommit();
+}
+$('previewChoice').onchange=()=>navigate(Number($('previewChoice').value));
+$('prevQuestion').onclick=()=>navigate(Math.max(0,state.currentIndex-1));
+$('nextQuestion').onclick=()=>navigate(Math.min(state.entries.length-1,state.currentIndex+1));
 $('applyEdit').onclick=async()=>{
  if(!state||busy||!adminsOnly())return;
  const idx=Number($('previewChoice').value)||0, old=state, target=old.entries[idx].q;
  busy=true;refreshCommit();$('applyEdit').disabled=true;
  try{
- const groups=JSON.parse(JSON.stringify(old.validated.groups));
  const edit={stem:$('editStem').value,img:$('editImg').value.trim(),options:$('editOptions').value.split(/\r?\n/),ans_key:$('editAnswer').value,explanation:$('editExpl').value};
- for(const rows of Object.values(groups))for(const row of rows)if(row.q===target.q)Object.assign(row,edit);
+ const groups=replaceDraftQuestion(old.validated.groups,target.q,edit,draftAssignments);
  const validated=validateImport({subjects:groups},old.exam,$('subject').value,sanitize,await catalog());
  const plan=makePlan(old.original,validated.groups);
  if(state!==old||auth.currentUser?.uid!==old.uid)return;
- state={...old,validated,plan,backedUp:false,entries:Object.entries(validated.groups).flatMap(([s,arr])=>arr.map(q=>({s,q})))};
- $('unique').textContent=validated.unique;$('adds').textContent=plan.changes.length;$('skip').textContent=plan.skips.length;
- $('warnings').replaceChildren(...(validated.warnings.length?validated.warnings:['No HTML normalization warnings.']).map(w=>{const li=document.createElement('li');li.textContent=w;return li;}));
- $('commitPanel').hidden=!plan.changes.length;$('rights').checked=false;$('confirmed').checked=false;$('confirmText').value='';
+ state={...old,validated,plan,backedUp:false,dirty:false};
+ setChoices(target.q);showPlan();$('rights').checked=false;
  preview();result('Private draft updated and revalidated. All matching subject copies were updated consistently. No Firebase changes.','success');
  }catch(e){result(e.message,'error');}finally{busy=false;$('applyEdit').disabled=false;refreshCommit();}
 };
 $('backup').onclick=()=>{if(!state||!adminsOnly())return;download('medpyq-'+state.exam+'-exam-before-import.json',state.original);state.backedUp=true;refreshCommit();};
 $('export').onclick=()=>{if(state&&adminsOnly())download('medpyq-'+state.exam+'-validated-import.json',{subjects:state.validated.groups});};
 $('commit').onclick=async()=>{if(!adminsOnly()||busy||!state||$('commit').disabled)return;const prepared=state;busy=true;refreshCommit();$('analyze').disabled=true;
- try{if(auth.currentUser.uid!==prepared.uid)throw Error('Administrator session changed.');
+ try{download('medpyq-'+prepared.exam+'-exam-before-import.json',prepared.original);if(auth.currentUser.uid!==prepared.uid)throw Error('Administrator session changed.');
  const path=ref(db,'question_banks/'+prepared.exam);const fresh=(await get(path)).val();
  if(stable(fresh)!==stable(prepared.original))throw Error('Database changed since preview. Validate again before importing.');
- if(state!==prepared||auth.currentUser?.uid!==prepared.uid)throw Error('Review or session changed.');
+ if(state!==prepared||prepared.dirty||!$('rights').checked||auth.currentUser?.uid!==prepared.uid)throw Error('Review or session changed.');
  const tx=await runTransaction(path,current=>{
-  if(stable(current)!==stable(prepared.original))return undefined;
+  if(state!==prepared||prepared.dirty||!$('rights').checked||auth.currentUser?.uid!==prepared.uid||stable(current)!==stable(prepared.original))return undefined;
   return makePlan(current,prepared.validated.groups).next;
  },{applyLocally:false});
  if(!tx.committed)throw Error('Import aborted; database changed or transaction was not committed. Validate again.');
- const n=prepared.plan.changes.length;reset();result(n+' records committed successfully. Existing records were not replaced.','success');
+ const n=prepared.plan.changes.length,t=prepared.plan.tagUpdates.length;reset();result(n+' new subject records and '+t+' chapter-tag updates committed successfully. Existing question content was not replaced.','success');
  }catch(e){reset();result(e.message,'error');}finally{busy=false;$('analyze').disabled=false;refreshCommit();}};
 </script></body></html>

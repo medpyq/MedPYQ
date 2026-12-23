@@ -1606,7 +1606,15 @@
                 let subjectStr = Array.isArray(item.subject) ? item.subject.join(', ') : (item.subject || "");
                 let targetText = (topicStr + " " + subjectStr);
 
-                if (activeSubject === "medicine") {
+                const explicitTags = Array.isArray(item.subject) ? item.subject : (Array.isArray(item.topic) ? item.topic : []);
+                const exactTags = [...new Set(explicitTags.filter(t => typeof t === 'string').map(t => flatChapters.find(c => c.toLowerCase() === t.trim().toLowerCase())).filter(Boolean))];
+                if (exactTags.length && exactTags.length === new Set(explicitTags).size) {
+                    // Canonical chapter arrays from the importer: a single question matches every assigned chapter.
+                    chapterMatch = exactTags;
+                    item.units = window.nestedCurriculum
+                        ? curriculumForSubject.filter(u => u.chapters.some(c => exactTags.includes(c))).map(u => u.unit)
+                        : ["Uncategorized"];
+                } else if (activeSubject === "medicine") {
                     // === MASSIVE EXCELLENT TAGGING SYSTEM (MEDICINE ONLY) ===
                     let matchedTopics = [];
                     let matchedUnits = [];

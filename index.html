@@ -1193,7 +1193,14 @@
             
             const filteredTests = AVAILABLE_TESTS.filter(t => t.exam === selectedExam);
             
-            if (filteredTests.length === 0) {
+            if (selectedExam === 'FMGE') {
+                html += `<div class="test-card">
+                    <div class="test-header"><div class="test-title">FMGE January 2026</div><div class="tag-pro">PRO</div></div>
+                    <div class="test-meta" style="margin-bottom:15px;">In progress &bull; All imported questions &bull; +1 / 0</div>
+                    <button onclick="window.startLiveFmgeJanuary(this)" style="width:100%;padding:10px;border-radius:8px;border:none;background:var(--app-blue);color:white;font-weight:bold;cursor:pointer;">Start Test</button>
+                </div>`;
+            }
+            if (filteredTests.length === 0 && selectedExam !== 'FMGE') {
                 container.innerHTML = `<div style="text-align:center; padding:40px; color:#94a3b8; font-weight:bold;">No tests available for ${selectedExam} yet.</div>`;
                 return;
             }
@@ -1228,6 +1235,23 @@
                 }
             });
             container.innerHTML = html;
+        };
+
+        window.startLiveFmgeJanuary = async function(btn) {
+            if (window.isUserPro !== true || !auth.currentUser) { document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
+            btn.disabled = true; btn.textContent = 'Loading questions...';
+            try {
+                const {januaryQuestions} = await import('./fmge-live-test.mjs');
+                const snap = await get(ref(db, 'question_banks/fmge'));
+                const questions = januaryQuestions(snap.val());
+                if (!questions.length) { alert('No January 2026 questions have been imported yet.'); return; }
+                localStorage.setItem('medpyq_custom_quiz', JSON.stringify(questions));
+                localStorage.setItem('medpyq_custom_config', JSON.stringify({
+                    title: 'FMGE January 2026 (In progress)', time: questions.length, exam: 'fmge', livePaper: true
+                }));
+                window.location.href = 'test-engine.html?customTest=true';
+            } catch (err) { console.error(err); alert('Unable to load the January 2026 test. Check access and try again.'); }
+            finally { btn.disabled = false; btn.textContent = 'Start Test'; }
         };
 
         window.renderPerformance = async function(uid) {
@@ -1558,6 +1582,10 @@
                         finalQuestions.push(...qs.slice(0, Math.round(numQs * normalizedWeight)));
                     }
                 });
+                if (targetExam === 'fmge') {
+                    const {dedupeFmgePool} = await import('./fmge-live-test.mjs');
+                    finalQuestions = dedupeFmgePool(finalQuestions);
+                }
                 finalQuestions.sort(() => 0.5 - Math.random());
                 finalQuestions = finalQuestions.slice(0, numQs);
                 const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(finalQuestions, null, 2));
@@ -1626,6 +1654,10 @@
                 if(pool.length === 0) {
                     alert(`We couldn't find any questions matching your criteria (${mode}) in the selected subjects. Try selecting more subjects or changing the mode.`);
                     btn.innerHTML = 'Generate & Start Test'; btn.disabled = false; return;
+                }
+                if (selectedExam === 'FMGE') {
+                    const {dedupeFmgePool} = await import('./fmge-live-test.mjs');
+                    pool = dedupeFmgePool(pool);
                 }
                 pool.sort(() => 0.5 - Math.random());
                 const finalQuiz = pool.slice(0, count);
