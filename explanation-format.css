@@ -1,0 +1,13 @@
+/* Scope to medical content; do not change navigation lists. */
+:is(.expl-box,.expl-container,#ud-expl-box,.question-content,.ud-stem,.q-stem,#q-stem) ul {
+  list-style: disc outside; padding-inline-start: 1.5em; margin: .65em 0;
+}
+:is(.expl-box,.expl-container,#ud-expl-box,.question-content,.ud-stem,.q-stem,#q-stem) ol {
+  list-style: decimal outside; padding-inline-start: 1.5em; margin: .65em 0;
+}
+:is(.expl-box,.expl-container,#ud-expl-box,.question-content,.ud-stem,.q-stem,#q-stem) ul ul {list-style:circle outside;}
+:is(.expl-box,.expl-container,#ud-expl-box,.question-content,.ud-stem,.q-stem,#q-stem) li {display:list-item;margin:.3em 0;line-height:1.6;}
+:is(.expl-box,.expl-container,#ud-expl-box,.question-content,.ud-stem,.q-stem,#q-stem) img {
+ max-width:100%;height:auto;object-fit:contain;display:block;margin:1em auto;
+}
+:is(.expl-box,.expl-container,#ud-expl-box,.question-content,.ud-stem,.q-stem,#q-stem) table { max-width:100%; display:block; overflow-x:auto; }

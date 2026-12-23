@@ -503,6 +503,7 @@
             }
         }, true); // The 'true' is required to capture the error phase
     </script>
+    <link rel="stylesheet" href="explanation-format.css">
 </head>
 <body>
 
@@ -1416,7 +1417,7 @@
                     const snap = await get(ref(db, `question_banks/${ex}/${activeSubject}`));
                     if (snap.exists()) {
                         const raw = snap.val();
-                        const arr = (Array.isArray(raw) ? raw : Object.values(raw)).filter(Boolean);
+                        const arr = (Array.isArray(raw) ? raw : Object.values(raw)).filter(item => item && typeof item === 'object' && typeof item.q === 'string' && typeof item.stem === 'string' && Array.isArray(item.options));
                         const normalized = arr.map((item, idx) => window.normalizeQuestionItem(item, idx, ex));
                         window.examBanks[ex] = normalized;
                         normalized.forEach(qObj => {
@@ -1598,7 +1599,7 @@
             }
             
             const rawArr = Array.isArray(rawData) ? rawData : Object.values(rawData);
-            window.appData = rawArr.filter(item => item !== null).map((item, i) => {
+            window.appData = rawArr.filter(item => item && typeof item === 'object' && typeof item.q === 'string' && typeof item.stem === 'string' && Array.isArray(item.options)).map((item, i) => {
                 let chapterMatch = "Uncategorized";
                 
                 let topicStr = Array.isArray(item.topic) ? item.topic.join(', ') : (item.topic || "");
