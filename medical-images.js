@@ -2,11 +2,61 @@
     'use strict';
     const selector = '.question-content img, .deck-scroll-area img, .ud-stem img, .ud-option img, #ud-expl-box img, .post-table img, #front-content img, #back-content img, img.q-img, img.ud-img';
     let dialog, stage, enlarged, zoomButton, source;
+    const pagesBase = 'https://medpyq.github.io/assets/';
+    const cdnBase = 'https://cdn.jsdelivr.net/gh/medpyq/assets@main/';
+    const routes = new WeakMap();
+
+    // Only normalize our own asset repository; third-party and local URLs stay untouched.
+    function assetUrls(value) {
+        if (typeof value !== 'string') return null;
+        let parsed;
+        try { parsed = new URL(value, document.baseURI); } catch { return null; }
+        if (parsed.username || parsed.password) return null;
+        let path;
+        if (parsed.origin === 'https://medpyq.github.io' && parsed.pathname.startsWith('/assets/')) {
+            path = parsed.pathname.slice('/assets/'.length);
+        } else if (parsed.origin === 'https://cdn.jsdelivr.net' &&
+                   parsed.pathname.startsWith('/gh/medpyq/assets@main/')) {
+            path = parsed.pathname.slice('/gh/medpyq/assets@main/'.length);
+        } else return null;
+        if (!path || !/\.(?:webp|jpe?g|png|gif|svg|avif|bmp|ico)$/i.test(path)) return null;
+        const suffix = path + parsed.search + parsed.hash;
+        return {cdn: cdnBase + suffix, pages: pagesBase + suffix};
+    }
+
+    function routeImage(image) {
+        const original = image.getAttribute('src');
+        const links = assetUrls(original);
+        if (!links) { routes.delete(image); return; }
+        const prior = routes.get(image);
+        if (prior?.cdn === links.cdn) return;
+        routes.set(image, {...links, triedFallback: false});
+        if (original !== links.cdn) image.src = links.cdn;
+        const anchor = image.closest('a.img-link');
+        if (anchor && assetUrls(anchor.getAttribute('href'))?.cdn === links.cdn) {
+            anchor.href = links.cdn;
+        }
+    }
+
+    // Run before the legacy document-level broken-image handlers hide the image.
+    window.addEventListener('error', event => {
+        const image = event.target;
+        if (!(image instanceof HTMLImageElement) || image !== enlarged && !image.matches(selector)) return;
+        const current = image.getAttribute('src');
+        const links = assetUrls(current);
+        if (!links || current !== links.cdn) return;
+        const prior = routes.get(image);
+        if (prior?.cdn === links.cdn && prior.triedFallback) return;
+        routes.set(image, {...links, triedFallback: true});
+        event.stopImmediatePropagation();
+        image.src = links.pages;
+    }, true);
     function prepare(root) {
         if (!(root instanceof Element || root instanceof Document)) return;
         const images = [...root.querySelectorAll(selector)];
         if (root instanceof Element && root.matches(selector)) images.unshift(root);
         for (const image of images) {
+            routeImage(image);
             if (!image.hasAttribute('tabindex') && !image.closest('a,button')) {
                 image.tabIndex = 0;
                 image.setAttribute('role', 'button');
@@ -61,11 +111,15 @@
         source = image;
         fit();
         enlarged.alt = image.alt || 'Medical image';
+        routes.delete(enlarged);
+        enlarged.style.removeProperty('display');
         enlarged.src = image.currentSrc || image.src;
         dialog.showModal();
     }
     document.addEventListener('click', event => {
-        const image = event.target instanceof Element ? event.target.closest('img') : null;
+        const image = event.target instanceof Element
+            ? event.target.closest('img') || event.target.closest('a.img-link')?.querySelector('img')
+            : null;
         if (!image?.matches(selector)) return;
         event.preventDefault();
         event.stopPropagation();
@@ -81,6 +135,9 @@
     }, true);
     prepare(document);
     new MutationObserver(records => {
-        for (const record of records) for (const node of record.addedNodes) prepare(node);
-    }).observe(document.body, {childList:true, subtree:true});
+        for (const record of records) {
+            if (record.type === 'attributes' && record.target.matches(selector)) routeImage(record.target);
+            else for (const node of record.addedNodes) prepare(node);
+        }
+    }).observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['src']});
 })();
