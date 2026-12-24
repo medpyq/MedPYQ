@@ -142,3 +142,29 @@ export function makePlan(current,groups) {
   }
   return {next,changes,skips,tagUpdates};
 }
+
+// Firebase get() alone does not guarantee that the transaction's local cache
+// has been initialized. Hold a value listener throughout the transaction.
+export async function commitReviewedImport({original,groups,approved,subscribe,transact,timeoutMs=20000}) {
+  let stop, timer;
+  let abortReason='';
+  try {
+    const first = await new Promise((resolve,reject)=>{
+      timer=setTimeout(()=>reject(Error('Timed out waiting for Firebase data. No import was attempted; check your connection and validate again.')),timeoutMs);
+      stop=subscribe(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});
+    });
+    if(!approved())throw Error('Review or administrator session changed. Validate again.');
+    if(stable(first)!==stable(original))throw Error('Database changed since preview. Validate again before importing.');
+    const tx=await transact(current=>{
+      if(!approved()){abortReason='Review or administrator session changed.';return undefined;}
+      if(stable(current)!==stable(original)){
+        abortReason='Firebase transaction snapshot differs from the reviewed database.';
+        return undefined;
+      }
+      abortReason='';
+      return makePlan(current,groups).next;
+    });
+    if(!tx.committed)throw Error((abortReason||'Firebase did not commit the transaction.')+' No batch was committed. Validate again before retrying.');
+    return tx;
+  } finally {clearTimeout(timer);if(typeof stop==='function')stop();}
+}

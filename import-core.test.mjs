@@ -38,3 +38,29 @@ assert.throws(()=>makePlan(tagged.next,{anatomy:[{...q,stem:'conflicting'}]}),/c
 assert.throws(()=>makePlan({anatomy:[q],surgery:[{...q,ans_key:'B'}]},multi.groups),/conflict/);
 assert.throws(()=>checkMulti({subjects:{anatomy:[{...q,subject:'Hand trauma'}]}}),/chapter/);
 console.log('Multi-subject, multi-chapter and append-only metadata assertions passed.');
+
+const {commitReviewedImport}=await import('./import-core.mjs');
+const reviewed={anatomy:{init:0},physiology:{init:0}};
+let active=false, stopped=0;
+const subscribe=(value)=>{active=true;queueMicrotask(()=>value(reviewed));return ()=>{active=false;stopped++};};
+const r=await commitReviewedImport({original:reviewed,groups:x.groups,approved:()=>true,subscribe,transact:async update=>{
+  // Simulate SDK's null cache unless a value listener has populated it.
+  const next=update(active?reviewed:null);
+  assert.equal(next.anatomy[0].q,'F1');
+  assert.deepEqual(next.physiology,reviewed.physiology);
+  return {committed:true};
+}});
+assert.equal(r.committed,true);assert.equal(stopped,1);
+await assert.rejects(commitReviewedImport({original:reviewed,groups:x.groups,approved:()=>true,subscribe,transact:async update=>{
+  assert.equal(update(reviewed).anatomy[0].q,'F1');
+  // Server rejected stale hash and SDK retries with a concurrent edit.
+  assert.equal(update({...reviewed,medicine:{init:0}}),undefined);
+  return {committed:false};
+}}),/snapshot differs/);
+assert.equal(stopped,2);
+await assert.rejects(commitReviewedImport({original:reviewed,groups:x.groups,approved:()=>true,subscribe:(value)=>{value(null);return ()=>{}},transact:()=>{throw Error('must not attempt')} }),/Database changed/);
+await assert.rejects(commitReviewedImport({original:reviewed,groups:x.groups,approved:()=>false,subscribe,transact:()=>{throw Error('must not attempt')}}),/session changed/);
+assert.equal(stopped,3);
+let emptyResult=await commitReviewedImport({original:null,groups:x.groups,approved:()=>true,subscribe:value=>{value(null);return ()=>{}},transact:async update=>({committed:!!update(null)})});
+assert.equal(emptyResult.committed,true);
+console.log('Transaction cache warm-up, concurrent edit rejection, auth change and empty database checks passed.');

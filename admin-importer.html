@@ -24,8 +24,8 @@
 </div><div id="result" class="status" role="status" hidden></div></main><script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
-import {getDatabase,ref,get,runTransaction} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
-import {SUBJECTS,allowedSubjects,validateImport,makePlan,stable,uniqueQuestions,replaceDraftQuestion} from './import-core.mjs';
+import {getDatabase,ref,get,onValue,runTransaction} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
+import {SUBJECTS,allowedSubjects,validateImport,makePlan,stable,uniqueQuestions,replaceDraftQuestion,commitReviewedImport} from './import-core.mjs?v=3';
 const app=initializeApp({apiKey:'AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE',authDomain:'medpyq-elearning.firebaseapp.com',databaseURL:'https://medpyq-elearning-default-rtdb.firebaseio.com',projectId:'medpyq-elearning'});
 const auth=getAuth(app),db=getDatabase(app),$=id=>document.getElementById(id);
 const ADMINS=new Set(['educateindiainstitute@gmail.com','pankajkumarmahto1009@gmail.com']);
@@ -148,11 +148,12 @@ $('commit').onclick=async()=>{if(!adminsOnly()||busy||!state||$('commit').disabl
  const path=ref(db,'question_banks/'+prepared.exam);const fresh=(await get(path)).val();
  if(stable(fresh)!==stable(prepared.original))throw Error('Database changed since preview. Validate again before importing.');
  if(state!==prepared||prepared.dirty||!$('rights').checked||auth.currentUser?.uid!==prepared.uid)throw Error('Review or session changed.');
- const tx=await runTransaction(path,current=>{
-  if(state!==prepared||prepared.dirty||!$('rights').checked||auth.currentUser?.uid!==prepared.uid||stable(current)!==stable(prepared.original))return undefined;
-  return makePlan(current,prepared.validated.groups).next;
- },{applyLocally:false});
- if(!tx.committed)throw Error('Import aborted; database changed or transaction was not committed. Validate again.');
+ await commitReviewedImport({
+  original:prepared.original,groups:prepared.validated.groups,
+  approved:()=>state===prepared&&!prepared.dirty&&$('rights').checked&&adminsOnly()&&auth.currentUser?.uid===prepared.uid,
+  subscribe:(value,error)=>onValue(path,snapshot=>value(snapshot.val()),error),
+  transact:updater=>runTransaction(path,updater,{applyLocally:false})
+ });
  const n=prepared.plan.changes.length,t=prepared.plan.tagUpdates.length;reset();result(n+' new subject records and '+t+' chapter-tag updates committed successfully. Existing question content was not replaced.','success');
  }catch(e){reset();result(e.message,'error');}finally{busy=false;$('analyze').disabled=false;refreshCommit();}};
 </script></body></html>
