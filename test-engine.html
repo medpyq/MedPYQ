@@ -33,9 +33,16 @@
         .q-img { max-width: 100%; max-height: 300px; border-radius: 8px; margin: 15px 0; border: 1px solid #e2e8f0; cursor: zoom-in; }
         
         .options-list { margin-top: 20px; display: flex; flex-direction: column; gap: 12px; }
-        .option-lbl { display: flex; align-items: center; gap: 15px; padding: 15px; border: 2px solid #e2e8f0; border-radius: 12px; cursor: pointer; transition: 0.2s; font-weight: 500; }
+        .option-lbl { display: flex; align-items: flex-start; gap: 15px; padding: 15px; border: 2px solid #e2e8f0; border-radius: 12px; cursor: pointer; transition: 0.2s; font-weight: 500; }
+        .option-key { flex: 0 0 auto; align-self: flex-start; font-weight: 800; }
+        .option-content { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+        .option-content p { margin: 0.35em 0; }
+        .option-content > :first-child { margin-top: 0; }
+        .option-content > :last-child { margin-bottom: 0; }
+        .option-content img { max-width: 100%; height: auto; }
+        .option-content table { max-width: 100%; display: block; overflow-x: auto; }
         .option-lbl:hover { background: #f8fafc; border-color: #cbd5e1; }
-        .option-lbl input[type="radio"] { width: 20px; height: 20px; accent-color: var(--blue); cursor: pointer; flex-shrink: 0; }
+        .option-lbl input[type="radio"] { width: 20px; height: 20px; accent-color: var(--blue); cursor: pointer; flex-shrink: 0; align-self: flex-start; margin: 0.3em 0 0; }
         .option-lbl.selected { border-color: var(--blue); background: #f0f6fc; }
 
         /* --- REVIEW MODE OPTION STYLES --- */
@@ -175,9 +182,9 @@
 
         /* --- ACCESSIBILITY: TEXT RESIZING --- */
         body.text-lg .question-content, body.text-lg .ud-stem, body.text-lg .options-list, body.text-lg .ud-option, body.text-lg .expl-container, body.text-lg #ud-expl-box, body.text-lg .post-table td { font-size: 1.25rem !important; line-height: 1.7; }
-        body.text-lg .opt-char, body.text-lg .option-lbl span:first-child { font-size: 1.15rem !important; }
+        body.text-lg .opt-char { font-size: 1.15rem !important; }
         body.text-xl .question-content, body.text-xl .ud-stem, body.text-xl .options-list, body.text-xl .ud-option, body.text-xl .expl-container, body.text-xl #ud-expl-box, body.text-xl .post-table td { font-size: 1.45rem !important; line-height: 1.8; }
-        body.text-xl .opt-char, body.text-xl .option-lbl span:first-child { font-size: 1.3rem !important; }
+        body.text-xl .opt-char { font-size: 1.3rem !important; }
     </style>
     
     <!-- BROKEN IMAGE SAFETY NET -->
@@ -758,8 +765,8 @@
                     }
 
                     optsHtml += `<label class="option-lbl ${extraClass}" style="cursor:default;">
-                        <span style="font-weight:800; font-size:1.1rem; margin-right:10px; ${iconColor}">${char}.</span>
-                        <span style="flex:1;">${opt}</span>
+                        <span class="option-key" style="${iconColor}">${char}.</span>
+                        <span class="option-content">${opt}</span>
                         ${isSel && !isCorrectOpt ? '<i class="fas fa-times" style="color:var(--red); font-size:1.2rem;"></i>' : ''}
                         ${isCorrectOpt ? '<i class="fas fa-check" style="color:var(--green); font-size:1.2rem;"></i>' : ''}
                     </label>`;
@@ -767,7 +774,8 @@
                     // Test Mode Options (with Strikethrough support)
                     optsHtml += `<label id="opt-lbl-${char}" class="option-lbl ${isSel?'selected':''}" oncontextmenu="window.toggleStrike(event, '${char}')">
                         <input type="radio" name="opt" value="${char}" ${isSel?'checked':''} onchange="window.selectOption('${char}')">
-                        <span><strong>${char}.</strong> ${opt}</span>
+                        <span class="option-key">${char}.</span>
+                        <span class="option-content">${opt}</span>
                     </label>`;
                 }
             });
@@ -1069,7 +1077,7 @@
                     icon = `<div style="width:26px; height:26px; background:#ef4444; color:white; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:bold; margin-right:10px; flex-shrink:0;">${char}</div>`;
                 }
 
-                return `<div style="${stl} display:flex; align-items:center;">${icon} <div>${opt}</div></div>`;
+                return `<div style="${stl} display:flex; align-items:center;">${icon} <div class="option-content">${opt}</div></div>`;
             }).join('');
 
             area.innerHTML = `
