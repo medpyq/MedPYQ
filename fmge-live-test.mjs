@@ -1,21 +1,25 @@
+import {canonicalQuestionId,questionRefId} from './fmge-ids.mjs';
+function januaryId(q) {
+  if(!q||q.year_paper!=='2026 January') return null;
+  const id=canonicalQuestionId(q.q,'fmge',q.year_paper);
+  return /^F[1-9]\d*$/.test(id)?id:null;
+}
 export function januaryQuestions(bank) {
-  const byId = new Map();
-  for (const entries of Object.values(bank || {})) {
-    for (const q of Object.values(entries || {})) {
-      if (!q || typeof q.q !== 'string' || !/^FMGE2026-JAN-Q\d+$/.test(q.q) ||
-        q.year_paper !== '2026 January' || typeof q.stem !== 'string' ||
-        !Array.isArray(q.options) || q.options.length < 2 ||
-        !/^[A-F]$/.test(q.ans_key || '') || q.ans_key.charCodeAt(0)-65 >= q.options.length) continue;
-      if (!byId.has(q.q)) byId.set(q.q,{...q,uid:q.q});
-    }
+  const byId=new Map();
+  for(const entries of Object.values(bank||{}))for(const q of Object.values(entries||{})){
+    const id=januaryId(q);
+    if(!id||typeof q.stem!=='string'||!Array.isArray(q.options)||q.options.length<2||
+      !/^[A-F]$/.test(q.ans_key||'')||q.ans_key.charCodeAt(0)-65>=q.options.length)continue;
+    if(!byId.has(id))byId.set(id,{...q,q:id,uid:questionRefId(q)});
   }
-  return [...byId.values()].sort((a,b)=>Number(a.q.split('Q').pop())-Number(b.q.split('Q').pop()));
+  return [...byId.values()].sort((a,b)=>Number(a.q.slice(1))-Number(b.q.slice(1)));
 }
 export function dedupeFmgePool(pool) {
-  const ids = new Set();
-  return pool.filter(q => {
-    if (!/^FMGE2026-JAN-Q\d+$/.test(q.q || '')) return true;
-    if (ids.has(q.q)) return false;
-    ids.add(q.q); return true;
+  const ids=new Set();
+  return pool.filter(q=>{
+    const id=januaryId(q);
+    if(!id)return true;
+    if(ids.has(id))return false;
+    ids.add(id);return true;
   });
 }

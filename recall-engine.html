@@ -316,9 +316,9 @@
                 
                 let qData = null;
                 if (Array.isArray(qDataArray)) {
-                    qData = qDataArray.find(q => q && q.q === qid);
+                    qData = qDataArray.find(q => q && (q.q === qid || q.legacy_qid === qid));
                 } else if (qDataArray) {
-                    qData = Object.values(qDataArray).find(q => q && q.q === qid);
+                    qData = Object.values(qDataArray).find(q => q && (q.q === qid || q.legacy_qid === qid));
                 }
 
                 if (qData) {

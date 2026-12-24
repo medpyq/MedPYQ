@@ -716,6 +716,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, update, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+        import {questionRefId,displayQuestionId,matchesQuestionId} from './fmge-ids.mjs';
         
         // GLOBAL APPLICATION STATE
         window.appData = [];
@@ -1342,7 +1343,7 @@
         window.normalizeQuestionItem = function(item, i, examKey) {
             let fullYear = item.exam || examKey.toUpperCase();
             if (item.year_paper) fullYear += " " + item.year_paper;
-            const uid = String(item.q || ("Q" + i)).trim();
+            const uid = String(questionRefId(item,"Q" + i)).trim();
             let topicVal = item.topic || item.subject || "General";
             return {
                 ...item,
@@ -1360,7 +1361,7 @@
             const upperId = cleanId.toUpperCase();
 
             // 1. Check current active appData first
-            const localMatch = window.appData.find(item => String(item.uid).trim().toUpperCase() === upperId);
+            const localMatch = window.appData.find(item => matchesQuestionId(item,upperId) || String(item.uid).trim().toUpperCase() === upperId);
             if (localMatch) return localMatch;
 
             // 2. Check preloaded cross-exam lookup
@@ -1424,6 +1425,7 @@
                             const key = String(qObj.uid).trim().toUpperCase();
                             if (!window.allExamLookup[key] || ex === activeExam) {
                                 window.allExamLookup[key] = qObj;
+                                window.allExamLookup[displayQuestionId(qObj).toUpperCase()] = qObj;
                             }
                         });
                     }
@@ -1687,10 +1689,11 @@
                     ...item, 
                     topic: chapterMatch, 
                     year: fullYear,
-                    uid: String(item.q || ("Q" + i)).trim(),
+                    uid: String(questionRefId(item,"Q" + i)).trim(),
                     examKey: activeExam
                 };
                 window.allExamLookup[processedItem.uid.toUpperCase()] = processedItem;
+                window.allExamLookup[displayQuestionId(processedItem).toUpperCase()] = processedItem;
                 return processedItem;
             });
 
@@ -2037,7 +2040,7 @@
                 }
 
                 html += `<tr>
-                    <td><strong style="color:#64748b;">${item.uid}</strong></td>
+                    <td><strong style="color:#64748b;">${displayQuestionId(item)}</strong></td>
                     <td>
                         <div style="font-weight:600; margin-bottom:10px; font-size: 1rem; color:#1e293b;">${item.stem}</div>
                         ${item.img ? `<a href="${item.img}" target="_blank" class="img-link" onclick="event.preventDefault(); openLightbox('${item.img}')"><img src="${item.img}" class="q-img"></a>` : ''}
@@ -2137,7 +2140,7 @@
                 const up = String(qid).trim().toUpperCase();
 
                 if (Array.isArray(data)) {
-                    const idx = data.findIndex(item => item && String(item.q || '').trim().toUpperCase() === up);
+                    const idx = data.findIndex(item => item && matchesQuestionId(item,up));
                     if (idx !== -1) {
                         await update(ref(db, `question_banks/${targetExam}/${activeSubject}/${idx}`), {
                             ans_key: newAnsKey,
@@ -2146,7 +2149,7 @@
                     }
                 } else if (data && typeof data === 'object') {
                     for (const k of Object.keys(data)) {
-                        if (data[k] && String(data[k].q || '').trim().toUpperCase() === up) {
+                        if (data[k] && matchesQuestionId(data[k],up)) {
                             await update(ref(db, `question_banks/${targetExam}/${activeSubject}/${k}`), {
                                 ans_key: newAnsKey,
                                 explanation: newExpl
@@ -2691,7 +2694,7 @@
                 const leftWingHtml = offset < 0 ? `
                     <div class="tp-wing-strip left">
                         <div class="tp-wing-seq">${idx + 1}/${total}</div>
-                        <div class="tp-wing-uid" style="color:${cardColor};">${qObj.uid}</div>
+                        <div class="tp-wing-uid" style="color:${cardColor};">${displayQuestionId(qObj)}</div>
                         <div class="tp-wing-lines">
                             <div class="tp-wing-line"></div>
                             <div class="tp-wing-line" style="width:75%;"></div>
@@ -2705,7 +2708,7 @@
                 const rightWingHtml = offset > 0 ? `
                     <div class="tp-wing-strip right">
                         <div class="tp-wing-seq">${idx + 1}/${total}</div>
-                        <div class="tp-wing-uid" style="color:${cardColor};">${qObj.uid}</div>
+                        <div class="tp-wing-uid" style="color:${cardColor};">${displayQuestionId(qObj)}</div>
                         <div class="tp-wing-lines" style="align-items:flex-end;">
                             <div class="tp-wing-line"></div>
                             <div class="tp-wing-line" style="width:75%;"></div>
@@ -2728,7 +2731,7 @@
                         <div>
                             <div class="tp-center-top">
                                 <span class="tp-seq-badge" style="background:${cardColor};">${idx + 1}/${total}</span>
-                                <span class="tp-qid-badge" style="border-color:${cardColor}; color:${cardColor};">${qObj.uid}</span>
+                                <span class="tp-qid-badge" style="border-color:${cardColor}; color:${cardColor};">${displayQuestionId(qObj)}</span>
                             </div>
                             ${cleanTopicBadge}
                             <div class="tp-center-stem">${cleanStem}</div>
@@ -3514,7 +3517,7 @@
                 <div class="admin-rt-toolbar">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                         <button onclick="window.ADMIN_toggleInlineEditor()" class="admin-rt-btn-toggle">
-                            <i class="fas fa-pen-to-square"></i> Edit Key &amp; Expl (${q.uid}: Option ${curKey})
+                            <i class="fas fa-pen-to-square"></i> Edit Key &amp; Expl (${displayQuestionId(q)}: Option ${curKey})
                         </button>
                         <div style="display:flex; gap:6px;">
                             <button id="btn-admin-qe-undo" onclick="window.ADMIN_undoQuestionEdit()" class="admin-rt-btn-hist" ${uCount === 0 ? 'disabled' : ''}>
@@ -3586,7 +3589,7 @@
                 
                 <div style="margin-top:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                     <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                        <span class="ud-label" style="background:white; border: 1px solid #0f2b52; color:#0f2b52;">${q.uid}</span>
+                        <span class="ud-label" style="background:white; border: 1px solid #0f2b52; color:#0f2b52;">${displayQuestionId(q)}</span>
                         ${displayChapterHtml}
                         <span class="ud-label" style="background:#f3e8ff;color:#7e22ce">${q.year}</span>
                     </div>

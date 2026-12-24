@@ -1072,6 +1072,7 @@
     </script>
     
     <script type="module">
+        import {questionRefId} from './fmge-ids.mjs';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
@@ -1241,7 +1242,7 @@
             if (window.isUserPro !== true || !auth.currentUser) { document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
             btn.disabled = true; btn.textContent = 'Loading questions...';
             try {
-                const {januaryQuestions} = await import('./fmge-live-test.mjs');
+                const {januaryQuestions} = await import('./fmge-live-test.mjs?v=5');
                 const snap = await get(ref(db, 'question_banks/fmge'));
                 const questions = januaryQuestions(snap.val());
                 if (!questions.length) { alert('No January 2026 questions have been imported yet.'); return; }
@@ -1583,7 +1584,7 @@
                     }
                 });
                 if (targetExam === 'fmge') {
-                    const {dedupeFmgePool} = await import('./fmge-live-test.mjs');
+                    const {dedupeFmgePool} = await import('./fmge-live-test.mjs?v=5');
                     finalQuestions = dedupeFmgePool(finalQuestions);
                 }
                 finalQuestions.sort(() => 0.5 - Math.random());
@@ -1640,7 +1641,7 @@
                     if(data) {
                         let qs = Array.isArray(data) ? data : Object.values(data);
                         qs = qs.filter(q => q && typeof q === 'object' && typeof q.q === 'string' && typeof q.stem === 'string' && Array.isArray(q.options));
-                        qs = qs.map((q, i) => ({ ...q, uid: q.q || ("Q"+i) }));
+                        qs = qs.map((q, i) => ({ ...q, uid: questionRefId(q,"Q"+i) }));
                         const subSolved = userSolved[sub] || {};
                         qs = qs.filter(q => {
                             const attempt = subSolved[q.uid];
@@ -1656,7 +1657,7 @@
                     btn.innerHTML = 'Generate & Start Test'; btn.disabled = false; return;
                 }
                 if (selectedExam === 'FMGE') {
-                    const {dedupeFmgePool} = await import('./fmge-live-test.mjs');
+                    const {dedupeFmgePool} = await import('./fmge-live-test.mjs?v=5');
                     pool = dedupeFmgePool(pool);
                 }
                 pool.sort(() => 0.5 - Math.random());

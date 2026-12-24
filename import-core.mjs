@@ -1,3 +1,4 @@
+import {canonicalQuestionId, questionRefId} from './fmge-ids.mjs';
 export const EXAMS = ['neet-pg','inicet','fmge','upsc-cms'];
 export const SUBJECTS = ['anatomy','physiology','biochemistry','pharmacology','microbiology','pathology','fmt','cfm','ent','ophthalmology','medicine','surgery','obg','paediatrics','orthopaedics','psychiatry','dermatology','anaesthesia','radiology'];
 export const normalizeSubject = s => ({pediatrics:'paediatrics',anesthesiology:'anaesthesia',anesthesia:'anaesthesia',orthopedics:'orthopaedics'})[String(s).toLowerCase()] || String(s).toLowerCase();
@@ -32,7 +33,7 @@ export function validateImport(payload,exam,target,sanitize,chapters={}) {
     for(const source of rows){
       if(++count>600)throw Error('Limit is 600 subject records per batch.');
       if(!isRecord(source))throw Error(raw+': invalid question record at '+count);
-      const id=source.q.trim().toUpperCase();
+      const id=canonicalQuestionId(source.q.trim().toUpperCase(),exam,source.year_paper?.trim());
       if(!prefixes[exam].test(id))throw Error(id+': incorrect exam ID prefix or invalid ID.');
       if(ids.has(id))throw Error(id+': duplicated within '+subject);
       ids.add(id);
@@ -96,7 +97,7 @@ export function makePlan(current,groups) {
     if(!bank||typeof bank!=='object')continue;
     for(const [key,q] of Object.entries(bank)){
       if(!isRecord(q))continue;
-      const id=q.q.trim().toUpperCase(), canonical=normalizeSubject(subject);
+      const id=canonicalQuestionId(q.q.trim().toUpperCase(),'fmge',q.year_paper), canonical=normalizeSubject(subject);
       if(!index.has(id))index.set(id,[]);
       index.get(id).push(q);
       const lk=canonical+'|'+id;
@@ -131,11 +132,13 @@ export function makePlan(current,groups) {
       let bank=next[subject];
       if(bank==null||(typeof bank==='object'&&!Array.isArray(bank)&&Object.keys(bank).length===1&&bank.init===0))bank=[];
       if(typeof bank!=='object'||bank===null)throw Error('Invalid subject container '+subject);
-      if(Array.isArray(bank)){bank.push(q);}
+      const priorRef=copies.map(questionRefId).find(ref=>ref&&ref!==q.q);
+      const newRecord=priorRef?{...q,legacy_qid:priorRef}:q;
+      if(Array.isArray(bank)){bank.push(newRecord);}
       else {
         let n=Math.max(-1,...Object.keys(bank).filter(k=>/^\d+$/.test(k)).map(Number))+1;
         if(!Number.isSafeInteger(n))throw Error('Invalid subject index.');
-        bank[String(n)]=q;
+        bank[String(n)]=newRecord;
       }
       next[subject]=bank;changes.push({subject,id});
     }
@@ -145,7 +148,7 @@ export function makePlan(current,groups) {
 
 // Firebase get() alone does not guarantee that the transaction's local cache
 // has been initialized. Hold a value listener throughout the transaction.
-export async function commitReviewedImport({original,groups,approved,subscribe,transact,timeoutMs=20000}) {
+export async function commitReviewedImport({original,groups,approved,subscribe,transact,timeoutMs=20000,planNext=current=>makePlan(current,groups).next}) {
   let stop, timer;
   let abortReason='';
   try {
@@ -162,7 +165,7 @@ export async function commitReviewedImport({original,groups,approved,subscribe,t
         return undefined;
       }
       abortReason='';
-      return makePlan(current,groups).next;
+      return planNext(current);
     });
     if(!tx.committed)throw Error((abortReason||'Firebase did not commit the transaction.')+' No batch was committed. Validate again before retrying.');
     return tx;
