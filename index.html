@@ -782,7 +782,7 @@
         </div>
     </div>
     <div id="admin-modal-overlay">
-        <div class="modal-card">
+        <div class="modal-card" style="max-height:86vh;overflow:auto">
             <div class="modal-icon" style="background:#fef2f2; color:#dc2626;"><i class="fas fa-file-code"></i></div>
             <h2 style="color:#0f2b52;">Generate Mock Test</h2>
             <p><a href="admin-importer.html" style="font-weight:700;color:#0f2b52;">Open Admin Question Importer</a></p>
@@ -801,7 +801,25 @@
                 <input type="number" id="admin-num-qs" class="auth-input" value="200" min="10" max="300"/>
             </div>
             <button class="btn-primary" id="btn-generate-test" onclick="window.generateTestJSON()" style="background:#dc2626; margin-bottom: 10px;">Generate & Download</button>
-            <button class="btn-secondary" onclick="document.getElementById('admin-modal-overlay').style.display='none'">Cancel</button>
+            <details style="text-align:left;margin:12px 0;padding:12px;border:1px solid #e2e8f0;border-radius:10px">
+                <summary style="cursor:pointer;font-weight:800;color:#0f2b52;">Plus members</summary>
+                <p style="font-size:.82rem">Grant verified Pro members read-only access to advanced cross-exam study views. No admin editing or imports.</p>
+                <label for="plus-email" class="auth-label">Member email</label>
+                <input id="plus-email" type="email" class="auth-input" placeholder="member@example.com" autocomplete="off">
+                <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+                    <button type="button" class="btn-primary" onclick="window.managePlus('grant')">Grant Plus</button>
+                    <button type="button" class="btn-secondary" onclick="window.managePlus('revoke')">Revoke Plus</button>
+                    <button type="button" class="btn-secondary" onclick="window.managePlus('check')">Check</button>
+                </div>
+                <p id="plus-status" role="status" style="font-size:.8rem;overflow-wrap:anywhere"></p>
+            </details>
+            <details style="text-align:left;margin:12px 0;padding:12px;border:1px solid #e2e8f0;border-radius:10px">
+                <summary style="cursor:pointer;font-weight:800;color:#0f2b52;">FMGE paper cache</summary>
+                <p style="font-size:.82rem">Preview complete papers and build small per-paper Firebase caches. Existing question banks are not changed.</p>
+                <button id="paper-cache-button" class="btn-primary" onclick="window.buildPaperCache()">Preview &amp; build</button>
+                <p id="paper-cache-status" role="status" style="font-size:.8rem;white-space:pre-wrap"></p>
+            </details>
+            <button class="btn-secondary" onclick="document.getElementById('admin-modal-overlay').style.display='none'">Close</button>
         </div>
     </div>
 
@@ -959,8 +977,8 @@
             if(activeCard) activeCard.classList.add('active');
             
             closeSidebar();
-            if (window.loadInlineQOTD) window.loadInlineQOTD();
-            if (window.renderPerformance && window.currentUserUid) {
+            if (document.getElementById('view-home').classList.contains('active') && window.loadInlineQOTD) window.loadInlineQOTD();
+            if (window.renderPerformance && window.currentUserUid && (document.getElementById('view-tests').classList.contains('active')||document.getElementById('view-performance').classList.contains('active'))) {
                 window.renderPerformance(window.currentUserUid);
             } else if (window.renderTestsTab) {
                 window.renderTestsTab([]);
@@ -1030,7 +1048,8 @@
             document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
             document.getElementById('view-' + screenName).classList.add('active');
             window.scrollTo(0,0);
-            if (screenName === 'performance' && window.currentUserUid && window.renderPerformance) window.renderPerformance(window.currentUserUid);
+            if (['performance','tests'].includes(screenName) && window.currentUserUid && window.renderPerformance) window.renderPerformance(window.currentUserUid);
+            if(screenName==='home'&&window.loadInlineQOTD)window.loadInlineQOTD();
             document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
             if(element) {
                 element.classList.add('active');
@@ -1077,11 +1096,14 @@
     
     <script type="module">
         import {fmgeTestId, recordsForExam, mapLimit, shuffle, escapeHTML} from './app-core.mjs';
+        import {storeHandoff,applyCorrection,correctionFor} from './question-sync.mjs';
+        import {plusEmailKey,readPlusGrant} from './roles.mjs';
+        import {buildFmgePaperCache,validateFmgeCache} from './paper-cache.mjs';
         import {questionRefId} from './fmge-ids.mjs';
         import {FMGE_SESSIONS, fmgePaperQuestions, dedupeFmgePool} from './fmge-live-test.mjs?v=13';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-        import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+        import { getDatabase, ref, get, set, onValue, query, orderByKey, startAt, limitToFirst } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
         
         const firebaseConfig = { 
             apiKey: "AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE", 
@@ -1151,6 +1173,15 @@
                 });
             },
             logout: function() { signOut(auth).then(() => location.reload()); },
+            verifyEmail: async function() {
+                const user=auth.currentUser;if(!user)return;
+                try {
+                    await user.reload();
+                    if(user.emailVerified){await user.getIdToken(true);location.reload();return;}
+                    await sendEmailVerification(user);
+                    alert('Verification email sent. Open the link, then return and tap Verify email again.');
+                } catch(err){alert('Verification failed: '+err.message);}
+            },
             renderUI: function() {
                 const container = document.getElementById('auth-box-content');
                 if(!container) return;
@@ -1158,7 +1189,7 @@
                 
                 if (user) {
                     const displayName = user.displayName || user.email.split('@')[0];
-                    container.innerHTML = `<div class="modal-icon" style="background:#dcfce7; color:#166534;"><i class="fas fa-user-check"></i></div><h2>${displayName}</h2><p>${user.email}</p><button class="btn-primary" onclick="window.authApp.logout()">Sign Out</button><button class="btn-secondary" onclick="window.authApp.close()">Close</button>`;
+                    container.innerHTML = `<div class="modal-icon" style="background:#dcfce7; color:#166534;"><i class="fas fa-user-check"></i></div><h2>${escapeHTML(displayName)}</h2><p>${escapeHTML(user.email)}</p>${!user.emailVerified?'<button class="btn-secondary" onclick="window.authApp.verifyEmail()">Verify email</button>':''}<button class="btn-primary" onclick="window.authApp.logout()">Sign Out</button><button class="btn-secondary" onclick="window.authApp.close()">Close</button>`;
                 } else {
                     let html = '<div class="modal-icon"><i class="fas fa-lock"></i></div>';
                     
@@ -1258,14 +1289,22 @@
             try {
                 const paper = FMGE_SESSIONS.find(p => p.key === session);
                 if (!paper) throw new Error('Unknown FMGE session');
-                const snap = await cachedRead(uid,'question_banks/fmge');
-                const questions = fmgePaperQuestions(snap.val(), session, part);
+                let questions=null;
+                try {
+                    const cachePath='test_papers/fmge/'+fmgeTestId(session,part);
+                    const cached=await cachedRead(uid,cachePath);
+                    questions=validateFmgeCache(cached.val(),session,part);
+                } catch(err) { console.debug('Paper cache unavailable, using existing bank',err); }
+                if (!questions) {
+                    const snap=await cachedRead(uid,'question_banks/fmge');
+                    questions=fmgePaperQuestions(snap.val(),session,part);
+                }
                 if (!questions.length) { alert(`No ${paper.title} Part ${part} questions have been imported yet.`); return; }
                 if (auth.currentUser?.uid !== uid || window.isUserPro !== true) return;
                 if (!reviewId && questions.length !== 150 && !confirm(`This paper currently contains ${questions.length}/150 questions. Start the available questions?`)) return;
-                sessionStorage.setItem('medpyq_quiz_handoff', JSON.stringify({uid,questions,config:{
+                storeHandoff(sessionStorage,localStorage,{uid,questions,config:{
                     title: `${paper.title} Part ${part}`, time: questions.length, exam: 'fmge', livePaper: true, session, part, testId: fmgeTestId(session,part)
-                }}));
+                }});
                 window.location.href = 'test-engine.html?customTest=true' + (reviewId ? '&reviewId='+encodeURIComponent(reviewId) : '');
             } catch (err) { console.error(err); alert('Unable to load the FMGE test. Check access and try again.'); }
             finally { btn.disabled = false; btn.textContent = originalLabel; }
@@ -1463,7 +1502,9 @@
 
         onAuthStateChanged(auth, async (user) => {
             reads.clear(); performanceRequest++;
+            qotdLoadedKey=null;
             window.isUserPro = null;
+            window.isPlusUser = false;
             const loginBtn = document.getElementById('paywall-btn-login');
             const payBtn = document.getElementById('paywall-btn-pay');
             const adminFab = document.getElementById('admin-fab');
@@ -1511,7 +1552,8 @@
                 
                 let isPro = false; let validityText = null;
                 
-                window.renderPerformance(user.uid);
+                if(document.getElementById('view-tests').classList.contains('active')||document.getElementById('view-performance').classList.contains('active'))window.renderPerformance(user.uid);
+                else window.renderTestsTab([]);
                 if(window.loadDueFlashcards) window.loadDueFlashcards();
                 if(window.calculateDailyStreak) window.calculateDailyStreak(user.uid);
                 if ('Notification' in window && 'serviceWorker' in navigator) {
@@ -1568,10 +1610,15 @@
                 
                 if(auth.currentUser?.uid !== user.uid) return;
                 window.isUserPro = isPro;
+                if(isPro&&!ADMIN_EMAILS.includes(email)){
+                    window.isPlusUser=await readPlusGrant(user,async key=>(await get(ref(db,'plus_members/'+key))).val());
+                    if(auth.currentUser?.uid!==user.uid)return;
+                }
                 if(window.loadInlineQOTD) window.loadInlineQOTD();
                 
                 if (isPro) {
                     updateSidebarDisplay(displayName, null, false, validityText); updateExamUI();
+                    if(window.isPlusUser) document.querySelector('.user-info h3').textContent='Plus Member';
                     if(loginBtn) loginBtn.style.display = 'none'; if(payBtn) payBtn.style.display = 'none';
                 } else {
                     updateSidebarDisplay(displayName, 'Expired/Free Plan', true, null); updateExamUI();
@@ -1599,7 +1646,58 @@
             'upsc-cms': { 'medicine': 0.40, 'pediatrics': 0.10, 'surgery': 0.166, 'obg': 0.166, 'cfm': 0.168 }
         };
         
+        let plusBusy=false;
+        window.managePlus = async function(action) {
+            const user=auth.currentUser;
+            const status=document.getElementById('plus-status');
+            if(!user||!ADMIN_EMAILS.includes(user.email)||plusBusy)return;
+            if(!user.emailVerified){status.textContent='Verify your administrator email from your account profile first.';return;}
+            plusBusy=true;
+            try {
+                const email=document.getElementById('plus-email').value.trim().toLowerCase();
+                const key=plusEmailKey(email);
+                const grantRef=ref(db,'plus_members/'+key);
+                if(action==='check'){
+                    const grant=(await get(grantRef)).val();
+                    status.textContent=grant?.enabled===true?'Plus grant is active.':'No active Plus grant.';
+                    return;
+                }
+                if(!['grant','revoke'].includes(action))return;
+                if(!confirm((action==='grant'?'Grant read-only Plus for ':'Revoke Plus for ')+email+'?'))return;
+                if(auth.currentUser?.uid!==user.uid)return;
+                await set(grantRef,{email,enabled:action==='grant',updatedAt:Date.now(),updatedBy:user.uid});
+                status.textContent=action==='grant'?'Plus granted. Member must sign in with this verified email and active Pro access.':'Plus revoked.';
+            } catch(err){status.textContent='Not saved: '+err.message+' (check server rules).';}
+            finally{plusBusy=false;}
+        };
+        window.buildPaperCache = async function() {
+            const user=auth.currentUser;
+            if(!user||!ADMIN_EMAILS.includes(user.email))return;
+            const status=document.getElementById('paper-cache-status'),btn=document.getElementById('paper-cache-button');
+            if(!user.emailVerified){status.textContent='Verify your administrator email first.';return;}
+            btn.disabled=true;
+            let saved=0;
+            try{
+                status.textContent='Reading existing FMGE bank for preview…';
+                const bank=(await get(ref(db,'question_banks/fmge'))).val();
+                const records=buildFmgePaperCache(bank);
+                const complete=records.filter(p=>p.count===150);
+                const preview=records.map(p=>p.title+': '+p.count+'/150').join('\n');
+                const bytes=new TextEncoder().encode(JSON.stringify(complete)).length;
+                status.textContent=preview+'\nEstimated new cache payload: '+(bytes/1e6).toFixed(2)+' MB.';
+                if(!complete.length||!confirm('Build '+complete.length+' complete paper caches (~'+(bytes/1e6).toFixed(2)+' MB)? Incomplete papers are not cached. Existing question banks stay unchanged.'))return;
+                for(const paper of complete){
+                    if(auth.currentUser?.uid!==user.uid)throw new Error('Admin session changed');
+                    await set(ref(db,'test_papers/fmge/'+paper.id),{...paper,builtAt:Date.now()});
+                    saved++;
+                    status.textContent=preview+'\nSaved '+saved+'/'+complete.length+' caches.';
+                }
+                status.textContent=preview+'\nCompleted '+saved+' caches. Test launches now try these first.';
+            } catch(err){status.textContent='Stopped after '+saved+' successful cache writes: '+err.message;}
+            finally{btn.disabled=false;}
+        };
         window.generateTestJSON = async function() {
+            if(!auth.currentUser || !ADMIN_EMAILS.includes(auth.currentUser.email)) return;
             const btn = document.getElementById('btn-generate-test');
             btn.innerText = "Fetching Database..."; btn.disabled = true;
             const targetExam = document.getElementById('admin-exam-select').value;
@@ -1683,7 +1781,7 @@
                     if(data) {
                         let qs = Array.isArray(data) ? data : Object.values(data);
                         qs = qs.filter(q => q && typeof q === 'object' && typeof q.q === 'string' && typeof q.stem === 'string' && Array.isArray(q.options));
-                        qs = qs.map((q, i) => ({ ...q, uid: questionRefId(q,"Q"+i) }));
+                        qs = qs.map((q, i) => ({ ...q, uid: questionRefId(q,"Q"+i),bankSubject:sub }));
                         const subSolved = userSolved[sub] || {};
                         qs = qs.filter(q => {
                             const attempt = subSolved[q.uid];
@@ -1706,10 +1804,10 @@
                 shuffle(pool);
                 const finalQuiz = pool.slice(0, count);
                 if (!finalQuiz.length || auth.currentUser?.uid !== user.uid || window.isUserPro !== true || exam !== selectedExam) return;
-                sessionStorage.setItem('medpyq_quiz_handoff',JSON.stringify({uid:user.uid,questions:finalQuiz,config:{
+                storeHandoff(sessionStorage,localStorage,{uid:user.uid,questions:finalQuiz,config:{
                     title:`Custom ${exam} Quiz`,time:finalQuiz.length,exam:exam.toLowerCase(),
                     testId:'custom-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)
-                }}));
+                }});
                 window.location.href = `test-engine.html?customTest=true`;
             } catch(e) {
                 console.error(e);
@@ -1755,9 +1853,13 @@
         window.qotdData = null;
         window.qotdAnswered = false;
 
-        let qotdRequest = 0;
+        let qotdRequest = 0, qotdLoadedKey=null;
         window.loadInlineQOTD = async function() {
-            const request = ++qotdRequest, exam = selectedExam, uid = auth.currentUser?.uid;
+            if(!document.getElementById('view-home').classList.contains('active'))return;
+            const exam=selectedExam,uid=auth.currentUser?.uid;
+            const key=uid+':'+exam+':'+new Date().toDateString();
+            if(window.isUserPro===true&&qotdLoadedKey===key&&window.qotdData)return;
+            const request=++qotdRequest;
             const current = () => request === qotdRequest && exam === selectedExam && auth.currentUser?.uid === uid;
             const loading = document.getElementById('qotd-loading');
             window.qotdData = null; window.qotdAnswered = false;
@@ -1776,7 +1878,12 @@
             }
             loading.textContent = 'Loading today’s question…';
             try {
-                const snap = await cachedRead(uid,`question_banks/${exam.toLowerCase()}/medicine`);
+                const bankRef=ref(db,`question_banks/${exam.toLowerCase()}/medicine`);
+                const dayOfYear=Math.floor((Date.now()-new Date(new Date().getFullYear(),0,0))/86400000);
+                let snap=await get(query(bankRef,orderByKey(),startAt(String(dayOfYear)),limitToFirst(1)));
+                let numeric=false;
+                snap.forEach(child=>{numeric=/^\d+$/.test(child.key);});
+                if(!numeric)snap=await get(query(bankRef,orderByKey(),limitToFirst(31)));
                 if(!current()) return;
                 const data = snap.val();
                 
@@ -1784,9 +1891,14 @@
                     let qs = Array.isArray(data) ? data : Object.values(data);
                     qs = qs.filter(q => q && typeof q === 'object' && typeof q.q === 'string' && typeof q.stem === 'string' && Array.isArray(q.options) && /^[A-F]$/.test(q.ans_key||'') && q.ans_key.charCodeAt(0)-65<q.options.length);
                     if (!qs.length) { loading.textContent='No daily question is available for this exam.'; return; }
-                    const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / (1000 * 60 * 60 * 24));
                     const qotdIndex = dayOfYear % qs.length;
                     window.qotdData = qs[qotdIndex];
+                    try {
+                        const overrides=(await get(ref(db,'question_edits/medicine/overrides'))).val()||{};
+                        if(!current()) return;
+                        window.qotdData=applyCorrection(window.qotdData,correctionFor(window.qotdData,exam.toLowerCase(),Object.entries(overrides).map(([id,edit])=>({id,edit}))));
+                    } catch(err) { if(!current()) return; console.warn('Daily question correction unavailable',err); }
+
                     window.qotdData.uid = window.qotdData.q || ("QOTD" + dayOfYear);
                     
                     document.getElementById('qotd-stem').innerHTML = window.qotdData.stem;
@@ -1810,6 +1922,7 @@
                     
                     document.getElementById('qotd-loading').style.display = 'none';
                     document.getElementById('qotd-content').style.display = 'block';
+                    qotdLoadedKey=key;
                 } else loading.textContent='No daily question is available for this exam.';
             } catch (err) {
                 console.error(err);

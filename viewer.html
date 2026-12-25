@@ -717,6 +717,8 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, update, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+        import {plusEmailKey,hasPlusGrant,advancedStudyAllowed} from './roles.mjs';
+        import {planAnswerUpdate,applyCorrection,correctionFor,indexConcepts,uniqueConceptMembers,examFromId,findConceptCandidates} from './question-sync.mjs';
         import {questionRefId,displayQuestionId,matchesQuestionId} from './fmge-ids.mjs';
         
         // GLOBAL APPLICATION STATE
@@ -737,7 +739,8 @@
         window.crossLinksHistory = [];
         window.allExamLookup = {};
         window.nestedCurriculum = null;
-        window.isAdminUser = false; 
+        window.isAdminUser = false;
+        window.isPlusUser = false; 
         // --- TEXT RESIZING LOGIC ---
         window.currentTextSize = parseInt(localStorage.getItem('medpyq_text_size')) || 0;
         window.applyTextSize = function(level) {
@@ -1321,6 +1324,10 @@
             ]
         };
 // --- CROSS-EXAM HELPERS & ADMIN 4-EXAM PRELOADER ---
+        const adminAuthorized = () => !!auth.currentUser && ADMIN_EMAILS.includes(auth.currentUser.email) && window.isAdminUser === true;
+        const advancedAuthorized=()=>!!auth.currentUser && advancedStudyAllowed({admin:adminAuthorized(),pro:window.viewerPro===true,plus:window.isPlusUser===true});
+        let plusUnsubscribe=null;
+        let preloadPromise=null;
         window.examBanks = {
             'neet-pg': [],
             'inicet': [],
@@ -1368,19 +1375,8 @@
             // 2. Check preloaded cross-exam lookup
             if (window.allExamLookup[upperId]) return window.allExamLookup[upperId];
 
-            // 3. Fallback placeholder so UI never breaks if a linked QID is in another unindexed bank
-            const guessedExam = window.inferExamFromQid(cleanId);
-            return {
-                uid: cleanId,
-                q: cleanId,
-                examKey: guessedExam,
-                stem: `Linked Question (${cleanId})`,
-                options: ["Option A", "Option B", "Option C", "Option D"],
-                ans_key: "A",
-                topic: "Linked Sub-Topic",
-                year: guessedExam.toUpperCase(),
-                explanation: "Detailed explanation for " + cleanId
-            };
+            // Never manufacture a question for a missing or stale link.
+            return null;
         };
 
         window.subscribeCrossLinks = function() {
@@ -1412,15 +1408,22 @@
             });
         };
 
-        window.preloadAdminExamBanks = async function() {
-            const exams = ['neet-pg', 'inicet', 'upsc-cms', 'fmge'];
+        window.preloadAdminExamBanks = function() {
+            if(!advancedAuthorized()) return Promise.resolve();
+            if(preloadPromise)return preloadPromise;
+            preloadPromise=preloadExtendedBanks();return preloadPromise;
+        };
+        async function preloadExtendedBanks() {
+            const uid=auth.currentUser.uid;
+            const exams = ['neet-pg', 'inicet', 'upsc-cms', 'fmge'].filter(ex=>ex!==activeExam);
             await Promise.all(exams.map(async (ex) => {
                 try {
                     const snap = await get(ref(db, `question_banks/${ex}/${activeSubject}`));
-                    if (snap.exists()) {
+                    if (snap.exists() && advancedAuthorized() && auth.currentUser?.uid===uid) {
                         const raw = snap.val();
                         const arr = (Array.isArray(raw) ? raw : Object.values(raw)).filter(item => item && typeof item === 'object' && typeof item.q === 'string' && typeof item.stem === 'string' && Array.isArray(item.options));
                         const normalized = arr.map((item, idx) => window.normalizeQuestionItem(item, idx, ex));
+                        Object.entries(window.questionEditsMap||{}).forEach(([id,edit])=>normalized.forEach(q=>applyMemoryCorrection(q,id,edit)));
                         window.examBanks[ex] = normalized;
                         normalized.forEach(qObj => {
                             const key = String(qObj.uid).trim().toUpperCase();
@@ -1441,6 +1444,8 @@
 
         // --- SECURITY CHECK & AUTHENTICATION (2-DEVICE POOL) ---
         onAuthStateChanged(auth, async (user) => {
+            if(plusUnsubscribe){plusUnsubscribe();plusUnsubscribe=null;}
+            window.viewerPro=false;window.isAdminUser=false;clearExtendedAccess();
             if (user) {
                 window.currentUserUid = user.uid;
                 let localSessionId = localStorage.getItem('medpyq_session_id');
@@ -1501,6 +1506,7 @@
                         const userData = {accessLevel:level.val(),planExpiry:expiry.val()};
                         const now = Date.now();
                         
+                        if(auth.currentUser?.uid!==user.uid)return;
                         if (userData && userData.accessLevel === 'pro' && userData.planExpiry > now) {
                             grantAccess();
                         } else {
@@ -1516,18 +1522,42 @@
             }
         });
 
+        function clearExtendedAccess(){
+            window.isPlusUser=false;preloadPromise=null;
+            for(const ex of Object.keys(window.examBanks||{}))if(ex!==activeExam)window.examBanks[ex]=[];
+            Object.keys(window.allExamLookup||{}).forEach(id=>{if(window.allExamLookup[id]?.examKey!==activeExam)delete window.allExamLookup[id];});
+            window.deckState.overrideQid=null;window.deckState.adminTopFilter='all';window.deckState.fanViewOpen=false;
+        }
+        function watchPlus(user) {
+            if(plusUnsubscribe){plusUnsubscribe();plusUnsubscribe=null;}
+            if(!user?.emailVerified||adminAuthorized())return;
+            try {
+                plusUnsubscribe=onValue(ref(db,'plus_members/'+plusEmailKey(user.email)),snapshot=>{
+                    if(auth.currentUser?.uid!==user.uid)return;
+                    const next=hasPlusGrant(user,snapshot.val());
+                    if(!next&&window.isPlusUser){clearExtendedAccess();if(window.deckState.isOpen)window.UD_renderCard(false);}
+                    else window.isPlusUser=next;
+                },()=>{if(window.isPlusUser){clearExtendedAccess();if(window.deckState.isOpen)window.UD_renderCard(false);}});
+            }catch{}
+        }
         function grantAccess() {
+            window.viewerPro=true;
+            watchPlus(auth.currentUser);
             document.getElementById('paywall-overlay').style.display = 'none';
             document.getElementById('main-content').style.display = 'block';
             document.getElementById('view-toggle-btn').style.display = 'flex';
             window.subscribeCrossLinks();
-            if (window.isAdminUser) {
-                window.preloadAdminExamBanks();
-            }
+            window.subscribeQuestionEdits();
             fetchData();
         }
 
         function denyAccess(title, message) {
+            window.isAdminUser = false;window.viewerPro=false;
+            if(plusUnsubscribe){plusUnsubscribe();plusUnsubscribe=null;}
+            clearExtendedAccess();
+            if(unsubscribeEdits) {unsubscribeEdits();unsubscribeEdits=null;}
+            if(unsubscribeLinks) {unsubscribeLinks();unsubscribeLinks=null;}
+            stopComments();
             document.getElementById('paywall-overlay').style.display = 'flex';
             document.getElementById('paywall-title').innerText = title;
             document.getElementById('paywall-text').innerText = message;
@@ -1702,6 +1732,7 @@
             });
 
             window.examBanks[activeExam] = window.appData;
+            Object.entries(window.questionEditsMap||{}).forEach(([id,edit])=>window.applyQuestionOverrideToMemory(id,edit));
 
             const uniqueYears = [...new Set(window.appData.map(i => i.year))]
                 .filter(y => y && y !== "Unknown")
@@ -2077,36 +2108,27 @@
         window.adminEditUndoStack = [];
         window.adminEditRedoStack = [];
 
-        window.applyQuestionOverrideToMemory = function(qid, overrideObj) {
-            if (!qid) return;
-            const up = String(qid).trim().toUpperCase();
-
-            const applyToItem = (item) => {
-                if (!item || String(item.uid).trim().toUpperCase() !== up) return;
-                if (item._origAnsKey === undefined) item._origAnsKey = item.ans_key;
-                if (item._origExplanation === undefined) item._origExplanation = item.explanation;
-
-                if (overrideObj) {
-                    if (overrideObj.ans_key) item.ans_key = overrideObj.ans_key;
-                    if (overrideObj.explanation !== undefined) item.explanation = overrideObj.explanation;
-                } else {
-                    if (item._origAnsKey !== undefined) item.ans_key = item._origAnsKey;
-                    if (item._origExplanation !== undefined) item.explanation = item._origExplanation;
-                }
-            };
-
-            (window.appData || []).forEach(applyToItem);
-            (window.deckState.activeDb || []).forEach(applyToItem);
-            if (window.allExamLookup[up]) applyToItem(window.allExamLookup[up]);
-            Object.keys(window.examBanks || {}).forEach(ex => {
-                (window.examBanks[ex] || []).forEach(applyToItem);
-            });
+        let unsubscribeEdits = null;
+        let unsubscribeLinks = null;
+        function applyMemoryCorrection(q,id,edit) {
+            if (!q || !matchesQuestionId(q,id) || !edit || (edit.examKey || examFromId(id)) !== q.examKey) return;
+            try {
+                const next=applyCorrection(q,edit);
+                q.ans_key=next.ans_key; q.explanation=next.explanation;
+            } catch(err) { console.warn('Question correction could not be matched',q.uid,err); }
+        }
+        window.applyQuestionOverrideToMemory = function(qid,overrideObj) {
+            const items=new Set([...(window.appData||[]),...(window.deckState.activeDb||[]),...Object.values(window.allExamLookup||{}),...Object.values(window.examBanks||{}).flat()]);
+            items.forEach(q=>applyMemoryCorrection(q,qid,overrideObj));
         };
 
         window.subscribeQuestionEdits = function() {
-            const editsRef = ref(db, `question_edits/${activeSubject}`);
-            onValue(editsRef, (snapshot) => {
-                const val = snapshot.val() || {};
+            const full=adminAuthorized();
+            const editsRef = ref(db, `question_edits/${activeSubject}`+(full?'':'/overrides'));
+            if(unsubscribeEdits) unsubscribeEdits();
+            unsubscribeEdits=onValue(editsRef, (snapshot) => {
+                const raw=snapshot.val()||{};
+                const val=full?raw:{overrides:raw};
                 const overrides = val.overrides || {};
                 window.questionEditsMap = overrides;
 
@@ -2134,37 +2156,26 @@
             });
         };
 
-        window.ADMIN_syncToQuestionBankNode = async function(qid, examKey, newAnsKey, newExpl) {
-            try {
-                const targetExam = examKey || window.inferExamFromQid(qid) || activeExam;
-                const bankRef = ref(db, `question_banks/${targetExam}/${activeSubject}`);
-                const snap = await get(bankRef);
-                if (!snap.exists()) return;
-                const data = snap.val();
-                const up = String(qid).trim().toUpperCase();
-
-                if (Array.isArray(data)) {
-                    const idx = data.findIndex(item => item && matchesQuestionId(item,up));
-                    if (idx !== -1) {
-                        await update(ref(db, `question_banks/${targetExam}/${activeSubject}/${idx}`), {
-                            ans_key: newAnsKey,
-                            explanation: newExpl
-                        });
-                    }
-                } else if (data && typeof data === 'object') {
-                    for (const k of Object.keys(data)) {
-                        if (data[k] && matchesQuestionId(data[k],up)) {
-                            await update(ref(db, `question_banks/${targetExam}/${activeSubject}/${k}`), {
-                                ans_key: newAnsKey,
-                                explanation: newExpl
-                            });
-                            break;
-                        }
-                    }
-                }
-            } catch (e) {
-                console.warn("Direct bank node sync warning:", e);
-            }
+        let editBusy=false;
+        async function commitQuestionCorrection(qid,exam,key,explanation,undoStack,redoStack,optionText) {
+            if(!adminAuthorized()) throw new Error('Admin access required');
+            const uid=auth.currentUser.uid;
+            const source=window.resolveQuestionByQid(qid);
+            if(!source || source.examKey!==exam) throw new Error('Question not loaded in the selected exam');
+            // Undo/redo can safely map by the original option text if ordering changed.
+            if(typeof optionText==='string') key=applyCorrection(source,{ans_key:key,optionText}).ans_key;
+            const bank=(await get(ref(db,`question_banks/${exam}`))).val();
+            if(!adminAuthorized()||auth.currentUser.uid!==uid) throw new Error('Admin session changed');
+            const result=planAnswerUpdate(bank,source,exam,key,explanation,activeSubject);
+            result.patch[`question_edits/${activeSubject}/undoStack`]=undoStack;
+            result.patch[`question_edits/${activeSubject}/redoStack`]=redoStack;
+            await update(ref(db),result.patch);
+            // The existing realtime subscription refreshes all open copies.
+            window.adminEditUndoStack=undoStack;window.adminEditRedoStack=redoStack;
+            const override={ans_key:key,explanation,optionText:source.options[key.charCodeAt(0)-65],examKey:exam};
+            window.applyQuestionOverrideToMemory(qid,override);
+            window.UD_renderCard(false);
+            return result.count;
         };
 
         window.ADMIN_toggleInlineEditor = function() {
@@ -2183,7 +2194,7 @@
         };
 
         window.ADMIN_saveQuestionEdit = async function(qid) {
-            if (!window.isAdminUser) return;
+            if (!adminAuthorized() || editBusy) return;
             const qObj = window.resolveQuestionByQid(qid);
             if (!qObj) return;
 
@@ -2198,6 +2209,8 @@
                 return;
             }
 
+            if (!/^[A-F]$/.test(newAnsKey) || newAnsKey.charCodeAt(0)-65 >= qObj.options.length) { alert('Select a valid correct option.'); return; }
+            editBusy=true;
             const btn = document.getElementById('btn-admin-save-qe');
             if (btn) { btn.innerText = "Saving Live..."; btn.disabled = true; }
 
@@ -2211,99 +2224,42 @@
                 examKey: examKey,
                 prevAnsKey: prevAnsKey,
                 prevExplanation: prevExpl,
+                prevOptionText: String(qObj.options[prevAnsKey.charCodeAt(0)-65] ?? ''),
                 newAnsKey: newAnsKey,
                 newExplanation: newExpl,
+                newOptionText: String(qObj.options[newAnsKey.charCodeAt(0)-65]),
                 timestamp: Date.now()
             };
 
             const newUndoStack = [actionRecord, ...(window.adminEditUndoStack || [])].slice(0, 10);
             const newRedoStack = [];
 
-            const overridePayload = {
-                ans_key: newAnsKey,
-                explanation: newExpl,
-                updatedAt: Date.now()
-            };
-
             try {
-                window.applyQuestionOverrideToMemory(upKey, overridePayload);
-                await update(ref(db, `question_edits/${activeSubject}`), {
-                    [`overrides/${upKey}`]: overridePayload,
-                    undoStack: newUndoStack,
-                    redoStack: newRedoStack
-                });
-                window.ADMIN_syncToQuestionBankNode(qid, examKey, newAnsKey, newExpl);
-                window.UD_renderCard(false);
+                const count=await commitQuestionCorrection(qid,examKey,newAnsKey,newExpl,newUndoStack,newRedoStack,actionRecord.newOptionText);
+                alert(`Saved in ${count} question-bank copy/copies. Tests and recall will use the correction.`);
             } catch (err) {
-                console.error("Failed to save real-time edit:", err);
-                alert("Error saving edit to Firebase.");
+                console.error("Failed to save real-time edit:",err);
+                alert("No changes confirmed. "+err.message);
             } finally {
-                if (btn) { btn.innerText = "Save Live"; btn.disabled = false; }
+                editBusy=false;
+                if(btn){btn.innerText="Save Live";btn.disabled=false;}
             }
         };
-
         window.ADMIN_undoQuestionEdit = async function() {
-            if (!window.isAdminUser || !window.adminEditUndoStack || window.adminEditUndoStack.length === 0) return;
-
-            const [latestAction, ...remainingUndo] = window.adminEditUndoStack;
-            const newRedoStack = [latestAction, ...(window.adminEditRedoStack || [])].slice(0, 10);
-
-            const restoredOverride = {
-                ans_key: latestAction.prevAnsKey,
-                explanation: latestAction.prevExplanation,
-                updatedAt: Date.now()
-            };
-
-            try {
-                window.applyQuestionOverrideToMemory(latestAction.upKey, restoredOverride);
-                await update(ref(db, `question_edits/${activeSubject}`), {
-                    [`overrides/${latestAction.upKey}`]: restoredOverride,
-                    undoStack: remainingUndo,
-                    redoStack: newRedoStack
-                });
-                window.ADMIN_syncToQuestionBankNode(
-                    latestAction.qid,
-                    latestAction.examKey,
-                    latestAction.prevAnsKey,
-                    latestAction.prevExplanation
-                );
-                window.UD_renderCard(false);
-            } catch (err) {
-                console.error("Undo failed:", err);
-                alert("Failed to undo change.");
-            }
+            if(!adminAuthorized()||editBusy||!window.adminEditUndoStack?.length) return;
+            const [action,...rest]=window.adminEditUndoStack;
+            editBusy=true;
+            try {await commitQuestionCorrection(action.qid,action.examKey||window.inferExamFromQid(action.qid),action.prevAnsKey,action.prevExplanation,rest,[action,...window.adminEditRedoStack].slice(0,10),action.prevOptionText);}
+            catch(err){alert("Undo not confirmed. "+err.message);}
+            finally{editBusy=false;}
         };
-
         window.ADMIN_redoQuestionEdit = async function() {
-            if (!window.isAdminUser || !window.adminEditRedoStack || window.adminEditRedoStack.length === 0) return;
-
-            const [latestRedo, ...remainingRedo] = window.adminEditRedoStack;
-            const newUndoStack = [latestRedo, ...(window.adminEditUndoStack || [])].slice(0, 10);
-
-            const reappliedOverride = {
-                ans_key: latestRedo.newAnsKey,
-                explanation: latestRedo.newExplanation,
-                updatedAt: Date.now()
-            };
-
-            try {
-                window.applyQuestionOverrideToMemory(latestRedo.upKey, reappliedOverride);
-                await update(ref(db, `question_edits/${activeSubject}`), {
-                    [`overrides/${latestRedo.upKey}`]: reappliedOverride,
-                    undoStack: newUndoStack,
-                    redoStack: remainingRedo
-                });
-                window.ADMIN_syncToQuestionBankNode(
-                    latestRedo.qid,
-                    latestRedo.examKey,
-                    latestRedo.newAnsKey,
-                    latestRedo.newExplanation
-                );
-                window.UD_renderCard(false);
-            } catch (err) {
-                console.error("Redo failed:", err);
-                alert("Failed to redo change.");
-            }
+            if(!adminAuthorized()||editBusy||!window.adminEditRedoStack?.length) return;
+            const [action,...rest]=window.adminEditRedoStack;
+            editBusy=true;
+            try{await commitQuestionCorrection(action.qid,action.examKey||window.inferExamFromQid(action.qid),action.newAnsKey,action.newExplanation,[action,...window.adminEditUndoStack].slice(0,10),rest,action.newOptionText);}
+            catch(err){alert("Redo not confirmed. "+err.message);}
+            finally{editBusy=false;}
         };
 
         window.ADMIN_updateUndoRedoButtonsUI = function() {
@@ -2320,8 +2276,6 @@
                 rBtn.innerHTML = `<i class="fas fa-rotate-right"></i> Redo (${rCount}/10)`;
             }
         };
-
-        window.subscribeQuestionEdits();
 
         // ==========================================
         // MULTI-DIMENSIONAL SUB-TOPIC + TEEN PATTI ENGINE
@@ -2355,7 +2309,8 @@
         // Override subscribeCrossLinks to support multi-dimensional clusters + backward-compatible nodes
         window.subscribeCrossLinks = function() {
             const linksRef = ref(db, `cross_links/${activeSubject}`);
-            onValue(linksRef, (snapshot) => {
+            if(unsubscribeLinks) unsubscribeLinks();
+            unsubscribeLinks=onValue(linksRef, (snapshot) => {
                 const val = snapshot.val() || {};
 
                 // 1. Legacy nodes map
@@ -2415,7 +2370,7 @@
                 });
 
                 window.crossClustersMap = normClusters;
-                window.nodeTopicsMap = normNodeTopics;
+                window.nodeTopicsMap = indexConcepts(normClusters,normNodeTopics);
 
                 const rawHist = val.history || [];
                 const histArr = Array.isArray(rawHist) ? rawHist : Object.values(rawHist);
@@ -2437,9 +2392,9 @@
             if (!Array.isArray(rawSeq) || rawSeq.length === 0) {
                 return cleanFallback ? [cleanFallback] : [];
             }
-            const list = [...rawSeq];
+            const list = uniqueConceptMembers(rawSeq,window.resolveQuestionByQid);
 
-            if (!window.isAdminUser) {
+            if (!advancedAuthorized()) {
                 const userFiltered = list.filter(qid => window.inferExamFromQid(qid) === activeExam);
                 return userFiltered.length > 0 ? userFiltered : (cleanFallback ? [cleanFallback] : []);
             }
@@ -2459,7 +2414,9 @@
             const collectFromQid = (qid) => {
                 if (!qid) return;
                 const up = String(qid).trim().toUpperCase();
-                const slugs = window.nodeTopicsMap[up] || [];
+                const q=window.resolveQuestionByQid(qid);
+                const aliases=[up,q?.q,q?.uid,q?.legacy_qid].filter(Boolean).map(x=>String(x).toUpperCase());
+                const slugs=[...new Set(aliases.flatMap(x=>window.nodeTopicsMap[x]||[]))];
                 slugs.forEach(s => {
                     if (!seenSlugs.has(s) && window.crossClustersMap[s]) {
                         seenSlugs.add(s);
@@ -2601,6 +2558,7 @@
                 return;
             }
             window.deckState.fanViewOpen = !window.deckState.fanViewOpen;
+            if(window.deckState.fanViewOpen&&advancedAuthorized())window.preloadAdminExamBanks();
             window.UD_renderCard(false);
         };
 
@@ -2646,6 +2604,7 @@
             let cardsHtml = '';
             qidList.forEach((qid, idx) => {
                 const qObj = window.resolveQuestionByQid(qid);
+                if(!qObj) return;
                 const cardColor = (!borderColor || borderColor === 'auto')
                     ? window.getExamBorderColor(qObj.uid)
                     : borderColor;
@@ -2932,6 +2891,7 @@
         };
 
         window.TP_setAdminTopFilter = function(filterVal) {
+            if(!advancedAuthorized()) return;
             window.deckState.adminTopFilter = filterVal;
             window.UD_renderCard(false);
         };
@@ -2968,7 +2928,52 @@
                     <div id="admin-topic-chips-list" style="display:flex; flex-wrap:wrap; gap:6px; max-height:85px; overflow-y:auto; padding:4px 2px;"></div>
                 `;
                 inputEl.parentNode.insertBefore(chipBox, inputEl);
+                const panel=document.createElement('div');
+                panel.id='admin-concept-search-panel';
+                panel.style.cssText='margin-bottom:10px;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px';
+                panel.innerHTML='<label for="admin-concept-search" style="font-weight:bold;font-size:.8rem">Find concept candidates across four exams</label><div style="display:flex;gap:6px;margin:6px 0"><input id="admin-concept-search" placeholder="e.g. mitral stenosis" style="min-width:0;flex:1;padding:7px;border:1px solid #cbd5e1;border-radius:6px"><button type="button" onclick="window.ADMIN_findConceptCandidates()">Search</button></div><div id="admin-concept-results" style="max-height:180px;overflow-y:auto;font-size:.75rem;color:#475569">Search by a specific concept, then review suggested matches. No automatic links are saved.</div>';
+                inputEl.parentNode.insertBefore(panel,inputEl);
             }
+        };
+
+        window.ADMIN_findConceptCandidates = function() {
+            if(!adminAuthorized()) return;
+            const phrase=document.getElementById('admin-concept-search').value.trim();
+            const anchor=window.resolveQuestionByQid(window.adminEditingAnchorQid);
+            const output=document.getElementById('admin-concept-results');
+            output.replaceChildren();
+            if(!anchor || phrase.length<3){output.textContent='Enter a specific medical concept (at least 3 characters).';return;}
+            const all=Object.values(window.examBanks).flat();
+            const hits=findConceptCandidates(anchor,all,phrase);
+            if(!hits.length){output.textContent='No matching candidates in the loaded subject banks.';return;}
+            const choices=[];
+            for(const hit of hits) {
+                const line=document.createElement('label');
+                line.style.cssText='display:flex;gap:7px;align-items:flex-start;font-size:.78rem;padding:5px 0';
+                const check=document.createElement('input');check.type='checkbox';check.value=hit.id;
+                const label=document.createElement('span');label.textContent=hit.id+' · '+hit.exam+' — '+hit.stem;
+                line.append(check,label);output.append(line);choices.push(check);
+            }
+            const append=document.createElement('button');append.type='button';append.textContent='Add selected to concept draft';
+            append.style.cssText='padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin-top:8px';
+            append.onclick=()=>{
+                if(!adminAuthorized())return;
+                const ids=choices.filter(c=>c.checked).map(c=>c.value);
+                if(!ids.length)return;
+                const input=document.getElementById('admin-link-input');
+                const title=phrase.replace(/[:\n,]/g,' ').trim();
+                const slug=window.makeTopicSlug(title,anchor.uid);
+                const lines=input.value.split('\n').filter(Boolean);
+                const index=lines.findIndex(line=>line.includes(':')&&window.makeTopicSlug(line.split(':')[0].trim(),anchor.uid)===slug);
+                const previous=index>=0?lines[index].split(':').slice(1).join(':').split(',').map(x=>x.trim()):[];
+                const known=window.crossClustersMap[slug]?.qids||[];
+                const qids=uniqueConceptMembers([...known,...previous,anchor.uid,...ids],window.resolveQuestionByQid);
+                const line=title+': '+qids.join(', ');
+                if(index>=0)lines[index]=line;else lines.push(line);
+                input.value=lines.join('\n');
+                output.textContent='Added to draft. Review the selected questions and apply to save.';
+            };
+            output.append(append);
         };
 
         window.ADMIN_renderTopicChips = function() {
@@ -2991,6 +2996,7 @@
         };
 
         window.ADMIN_appendTopicChip = function(slug) {
+            if(!adminAuthorized()) return;
             const cluster = window.crossClustersMap[slug];
             if (!cluster) return;
             const inputEl = document.getElementById('admin-link-input');
@@ -3028,8 +3034,10 @@
             inputEl.focus();
         };
 
-        window.ADMIN_openLinkModal = function(qid) {
-            if (!window.isAdminUser) return;
+        window.ADMIN_openLinkModal = async function(qid) {
+            if (!adminAuthorized()) return;
+            await window.preloadAdminExamBanks();
+            if(!adminAuthorized())return;
             window.ADMIN_ensureModalUpgraded();
 
             const { displayedQ } = window.UD_getAnchorAndDisplayedQ();
@@ -3058,6 +3066,8 @@
 
             document.getElementById('admin-link-subtitle').innerText = `Subject: ${window.medpyqSubject} | Active Question: ${targetQid}`;
             document.getElementById('admin-link-input').value = lines.join('\n');
+            const search=document.getElementById('admin-concept-search'); if(search)search.value='';
+            const results=document.getElementById('admin-concept-results');if(results)results.textContent='Search by a specific concept, then review suggested matches.';
 
             window.ADMIN_renderTopicChips();
             window.ADMIN_renderHistory();
@@ -3092,7 +3102,7 @@
         };
 
         window.ADMIN_saveCrossLinks = async function() {
-            if (!window.isAdminUser) return;
+            if (!adminAuthorized()) return;
             const rawText = document.getElementById('admin-link-input').value || '';
             const btn = document.getElementById('btn-save-crosslinks');
             const anchorQid = String(window.adminEditingAnchorQid || '').trim();
@@ -3143,6 +3153,11 @@
                 }
             });
 
+            for(const topic of parsedTopics) {
+                const unresolved=topic.qids.filter(id=>!window.resolveQuestionByQid(id));
+                if(unresolved.length){alert('These question IDs are unavailable in the loaded subject: '+unresolved.join(', ')+'. Wait for all exam banks or correct the IDs.');return;}
+                topic.qids=uniqueConceptMembers([...topic.qids,anchorQid],window.resolveQuestionByQid);
+            }
             // Snapshot full previous state of affected clusters & QIDs for 10-Step Undo
             const prevAnchorSlugs = [...(window.nodeTopicsMap[anchorUpper] || [])];
             const affectedSlugs = new Set([...prevAnchorSlugs, ...parsedTopics.map(t => t.slug)]);
@@ -3298,7 +3313,7 @@
         };
 
         window.ADMIN_undoCrossLinks = async function(historyIndex) {
-            if (!window.isAdminUser) return;
+            if (!adminAuthorized()) return;
             const entry = (window.crossLinksHistory || [])[historyIndex];
             if (!entry) return;
 
@@ -3392,7 +3407,7 @@
             const clusterInfo = window.UD_getActiveClusterInfo(
                 anchorQ.uid,
                 q.uid,
-                (window.isAdminUser && window.deckState.fanViewOpen) ? window.deckState.adminTopFilter : null
+                (advancedAuthorized() && window.deckState.fanViewOpen) ? window.deckState.adminTopFilter : null
             );
             const clusterSeq = clusterInfo.sequence;
             const availableTopics = clusterInfo.topics;
@@ -3465,7 +3480,7 @@
                 const mainFanHtml = window.TP_buildFanDeckHTML('main', clusterSeq, 'auto', clusterPos, activeTopicTitle);
 
                 let adminExtendedInsideOverlayHtml = '';
-                if (window.isAdminUser) {
+                if (advancedAuthorized()) {
                     const fullCrossInfo = window.UD_getActiveClusterInfo(anchorQ.uid, q.uid, 'all');
                     const fullCrossSeq = fullCrossInfo.sequence;
                     const neetSeq = fullCrossSeq.filter(qid => window.inferExamFromQid(qid) === 'neet-pg');
@@ -3575,8 +3590,8 @@
                    
                    <div style="display:flex; gap:8px;">
                        ${window.userBookmarks.includes(q.uid)
-                            ? `<button class="ud-ai-btn" style="color: #16a34a; border-color: #bbf7d0; background: #f0fdf4;" onclick="window.toggleBookmark(this, '${q.uid}', '${activeExam}', '${activeSubject}')"><i class="fas fa-check" style="color: #16a34a;"></i> Saved</button>`
-                            : `<button class="ud-ai-btn" style="background: transparent;" onclick="window.toggleBookmark(this, '${q.uid}', '${activeExam}', '${activeSubject}')"><i class="fas fa-bookmark" style="color: #eebb4d;"></i> Save</button>`
+                            ? `<button class="ud-ai-btn" style="color: #16a34a; border-color: #bbf7d0; background: #f0fdf4;" onclick="window.toggleBookmark(this, '${q.uid}', '${q.examKey || activeExam}', '${activeSubject}')"><i class="fas fa-check" style="color: #16a34a;"></i> Saved</button>`
+                            : `<button class="ud-ai-btn" style="background: transparent;" onclick="window.toggleBookmark(this, '${q.uid}', '${q.examKey || activeExam}', '${activeSubject}')"><i class="fas fa-bookmark" style="color: #eebb4d;"></i> Save</button>`
                         }
                        <button class="ud-ai-btn" onclick='window.UD_askAI_Global(${JSON.stringify(q).replace(/'/g, "&apos;").replace(/"/g, "&quot;")})'><i class="fas fa-robot"></i> AI</button>
                        <button class="ud-ai-btn" style="color:#ef4444; border-color:#fee2e2; background:#fef2f2; padding:4px 8px;" onclick="window.UD_openReportModal()"><i class="fas fa-triangle-exclamation"></i></button>
@@ -3635,15 +3650,18 @@
         window.UD_checkAns = function(el, selectedOption, correctOption, id) {
             if (window.deckState.userStatus[id]) return; 
             
+            const displayed=window.resolveQuestionByQid(id);
+            if(!displayed) return;
+            const solvedExam=displayed.examKey || activeExam;
             window.deckState.userStatus[id] = selectedOption;
 
             const user = auth.currentUser;
             if (user) {
-                const cacheKey = `medpyq_solved_${user.uid}_${activeExam}_${activeSubject}`;
-                localStorage.setItem(cacheKey, JSON.stringify(window.deckState.userStatus));
+                const cacheKey = `medpyq_solved_${user.uid}_${solvedExam}_${activeSubject}`;
+                try { const cached=JSON.parse(localStorage.getItem(cacheKey)||'{}');cached[id]=selectedOption;localStorage.setItem(cacheKey,JSON.stringify(cached)); } catch {}
 
                 const isCorrect = (selectedOption === correctOption);
-                set(ref(db, `users/${user.uid}/solved/${activeExam}/${activeSubject}/${id}`), {
+                set(ref(db, `users/${user.uid}/solved/${solvedExam}/${activeSubject}/${id}`), {
                     ans: selectedOption,
                     correct: isCorrect,
                     timestamp: Date.now()
@@ -3654,12 +3672,15 @@
         };
 
         window.UD_resetAnswer = function(id) {
+            const q=window.resolveQuestionByQid(id);
+            if(!q)return;
+            const exam=q.examKey||activeExam;
             delete window.deckState.userStatus[id];
-            const user = auth.currentUser;
-            if (user) {
-                const cacheKey = `medpyq_solved_${user.uid}_${activeExam}_${activeSubject}`;
-                localStorage.setItem(cacheKey, JSON.stringify(window.deckState.userStatus));
-                set(ref(db, `users/${user.uid}/solved/${activeExam}/${activeSubject}/${id}`), null);
+            const user=auth.currentUser;
+            if(user){
+                const cacheKey=`medpyq_solved_${user.uid}_${exam}_${activeSubject}`;
+                try{const cached=JSON.parse(localStorage.getItem(cacheKey)||'{}');delete cached[id];localStorage.setItem(cacheKey,JSON.stringify(cached));}catch{}
+                set(ref(db,`users/${user.uid}/solved/${exam}/${activeSubject}/${id}`),null).catch(err=>{console.error(err);alert('Reset was not saved. Please retry.');});
             }
             window.UD_renderCard();
         };
@@ -3757,7 +3778,7 @@
             box.style.display = 'block';
             const list = document.getElementById('ud-comments-list');
             list.textContent = 'Loading discussion…';
-            unsubscribeComments = onValue(ref(db,`comments/${activeExam}/${activeSubject}/${q_id}`), snapshot => {
+            unsubscribeComments = onValue(ref(db,`comments/${window.resolveQuestionByQid(q_id)?.examKey||activeExam}/${activeSubject}/${q_id}`), snapshot => {
                 if (!list.isConnected) return;
                 const comments = Object.entries(snapshot.val() || {}).filter(([,c])=>c && typeof c.text==='string')
                     .map(([id,c])=>({...c,id})).sort((a,b)=>a.timestamp-b.timestamp);
@@ -3810,7 +3831,7 @@
             if (ADMIN_EMAILS.includes(user.email)) authorName += " (Admin)";
 
             try {
-                await set(ref(db, `comments/${activeExam}/${activeSubject}/${q_id}/${commentId}`), {
+                await set(ref(db, `comments/${window.resolveQuestionByQid(q_id)?.examKey||activeExam}/${activeSubject}/${q_id}/${commentId}`), {
                     author: authorName,
                     uid: user.uid,
                     text: text,
@@ -3830,7 +3851,7 @@
             const newText = prompt("Edit your comment:", oldText);
             if (newText !== null && newText.trim() !== "" && newText.trim() !== oldText) {
                 try {
-                    await set(ref(db, `comments/${activeExam}/${activeSubject}/${q_id}/${commentId}/text`), newText.trim());
+                    await set(ref(db, `comments/${window.resolveQuestionByQid(q_id)?.examKey||activeExam}/${activeSubject}/${q_id}/${commentId}/text`), newText.trim());
                 } catch (e) {
                     console.error(e);
                     alert("Failed to edit comment. Permission denied.");
@@ -3841,7 +3862,7 @@
         window.UD_deleteComment = async function(q_id, commentId) {
             if (confirm("Are you sure you want to delete this comment?")) {
                 try {
-                    await set(ref(db, `comments/${activeExam}/${activeSubject}/${q_id}/${commentId}`), null);
+                    await set(ref(db, `comments/${window.resolveQuestionByQid(q_id)?.examKey||activeExam}/${activeSubject}/${q_id}/${commentId}`), null);
                 } catch (e) {
                     console.error(e);
                     alert("Failed to delete comment. Permission denied.");
