@@ -367,6 +367,7 @@
     </div>
 
     <script type="module">
+        import {fmgeTestId, storageKey, remainingSeconds, validExam, sameQuestionOrder, restoreAnswers} from './app-core.mjs';
         import {questionRefId} from './fmge-ids.mjs';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
@@ -422,7 +423,7 @@
             'fmge': { title: "FMGE Screening Mock", marksCorrect: 1, marksWrong: 0, durationMins: 150 },
             'upsc-cms': { title: "UPSC CMS Mock", marksCorrect: 2.08, marksWrong: 0.69, durationMins: 120 }
         };
-        if(!window.isCustomTest && EXAM_CONFIG[examType]) config = EXAM_CONFIG[examType];
+        if(!window.isCustomTest && EXAM_CONFIG[examType]) config = {...EXAM_CONFIG[examType], exam: examType, testId: testFileName};
 
         window.togglePalette = function() {
             document.getElementById('cbt-sidebar').classList.toggle('open');
@@ -483,12 +484,17 @@
                 if (ADMIN_EMAILS.includes(user.email)) {
                     loadTest(user.uid);
                 } else {
-                    const snap = await get(ref(db, `users/${user.uid}`));
-                    const data = snap.val();
-                    if (data && data.accessLevel === 'pro' && data.planExpiry > Date.now()) {
-                        loadTest(user.uid);
-                    } else {
-                        alert("Pro Access Required for Tests."); window.location.href = "premium.html";
+                    try {
+                        const [level, expiry] = await Promise.all(['accessLevel','planExpiry'].map(key => get(ref(db, `users/${user.uid}/${key}`))));
+                        if(auth.currentUser?.uid !== user.uid) return;
+                        const data = {accessLevel:level.val(),planExpiry:expiry.val()};
+                        if (data.accessLevel === 'pro' && data.planExpiry > Date.now()) {
+                            loadTest(user.uid);
+                        } else {
+                            alert("Pro Access Required for Tests."); window.location.href = "premium.html";
+                        }
+                    } catch(err) {
+                        console.error(err); alert("Unable to verify membership. Please try again."); window.location.href = "index.html";
                     }
                 }
             } else {
@@ -499,88 +505,57 @@
         async function loadTest(uid) {
             try {
                 if (window.isCustomTest) {
-                    // --- LOAD CUSTOM QUIZ FROM MEMORY ---
-                    const customData = localStorage.getItem('medpyq_custom_quiz');
-                    const customConfig = localStorage.getItem('medpyq_custom_config');
-                    
-                    if(!customData) { alert("Quiz data lost. Please generate again."); window.location.href = "index.html"; return; }
-                    
-                    questions = JSON.parse(customData);
-                    let parsedConfig = JSON.parse(customConfig);
-                    
-                    // Override the config for custom mode
-                    config.title = parsedConfig.title;
-                    config.durationMins = parsedConfig.time;
-                    config.marksCorrect = 4; // Default to standard marking for custom practice
-                    config.marksWrong = 1;
-                    if (parsedConfig.livePaper === true && parsedConfig.exam === 'fmge') {
-                        config.exam = 'fmge';
-                        window.examType = 'fmge';
-                        config.marksCorrect = 1;
-                        config.marksWrong = 0;
-                    }
-                    
-                    questions.forEach((_, i) => { state[i] = { ans: null, status: 'notvis' }; });
-                    state[0].status = 'unans'; 
-                    timeRemaining = config.durationMins * 60;
-                    window.testEndTime = Date.now() + (timeRemaining * 1000);
-
-                } else {
-                    // --- NORMAL FULL MOCK TEST LOGIC ---
-                    if(!testFileName) { alert("Test file missing."); window.location.href = "index.html"; return; }
-                    const response = await fetch(testFileName);
-                    if(!response.ok) throw new Error("Test file not found.");
-                    questions = await response.json();
-
-                    if (reviewId) {
-                        questions.forEach((_, i) => { state[i] = { ans: null, status: 'notvis' }; });
-                        document.getElementById('loading-title').innerText = "Loading Analysis...";
-                        document.getElementById('loading-desc').innerText = "Fetching your saved answer sheet.";
-                        
-                        const historySnap = await get(ref(db, `users/${uid}/testHistory/${reviewId}`));
-                        const historyData = historySnap.val();
-                        
-                        if(historyData && historyData.answers) {
-                            state = historyData.answers; 
-                            generateReport(false); 
-                            return; // Stop here for review mode
-                        } else {
-                            alert("Review data corrupted."); window.location.href = "index.html"; return;
-                        }
+                    const payload = JSON.parse(sessionStorage.getItem('medpyq_quiz_handoff') || 'null');
+                    if (!payload || payload.uid !== uid) throw new Error('Quiz expired; generate again.');
+                    questions = payload.questions;
+                    const c = payload.config;
+                    if (!validExam(c.exam) || !c.testId || !Number.isFinite(c.time) || c.time <= 0) throw new Error('Invalid quiz config');
+                    config = {...EXAM_CONFIG[c.exam], title:c.title, durationMins:c.time, exam:c.exam, testId:c.testId};
+                    if (c.livePaper) {
+                        if(c.exam !== 'fmge' || c.testId !== fmgeTestId(c.session,c.part)) throw new Error('Invalid FMGE paper');
+                        config.livePaper = true;
                     } else {
-                        // Check for saved test state to resume
-                        const storageKey = `medpyq_test_${uid || 'guest'}_${testFileName}`;
-                        const savedDataStr = localStorage.getItem(storageKey);
-                        let resumeTest = false;
-
-                        if (savedDataStr) {
-                            const savedData = JSON.parse(savedDataStr);
-                            if (savedData.endTime && savedData.endTime > Date.now()) {
-                                state = savedData.state;
-                                currentQIndex = savedData.currentQIndex || 0;
-                                timeRemaining = Math.floor((savedData.endTime - Date.now()) / 1000);
-                                window.testEndTime = savedData.endTime;
-                                resumeTest = true;
-                            } else {
-                                localStorage.removeItem(storageKey);
-                            }
-                        }
-
-                        if (!resumeTest) {
-                            questions.forEach((_, i) => { state[i] = { ans: null, status: 'notvis' }; });
-                            state[0].status = 'unans'; 
-                            timeRemaining = config.durationMins * 60;
-                            window.testEndTime = Date.now() + (timeRemaining * 1000);
-                        }
-                        
-                        if (resumeTest) {
-                            document.querySelector('#view-instructions .btn-primary').innerText = "Resume My Test";
-                        }
+                        // Preserve existing custom-practice marking.
+                        config.marksCorrect = 4; config.marksWrong = 1;
                     }
+                } else {
+                    if (!testFileName || !/^[a-zA-Z0-9_-]+\.json$/.test(testFileName)) throw new Error('Invalid test file');
+                    const response = await fetch(testFileName);
+                    if (!response.ok) throw new Error('Test file not found');
+                    questions = await response.json();
                 }
-
-                // Ensure UIDs are set
-                questions.forEach((q, i) => { if(!q.uid) q.uid = questionRefId(q,"Q" + i); });
+                if (!Array.isArray(questions) || !questions.length || questions.some(q=>!q || !Array.isArray(q.options))) throw new Error('No valid questions');
+                questions.forEach((q,i) => { if(!q.uid) q.uid = questionRefId(q,"Q"+i); });
+                window.examType = config.exam;
+                state = restoreAnswers(null,questions);
+                state[0].status = 'unans';
+                if(auth.currentUser?.uid !== uid) return;
+                if (reviewId) {
+                    document.getElementById('loading-title').innerText = "Loading Analysis...";
+                    const historyData = (await get(ref(db,`users/${uid}/testHistory/${reviewId}`))).val();
+                    if (!historyData || historyData.testFile !== config.testId || !historyData.answers ||
+                        (historyData.questionIds && !sameQuestionOrder(historyData.questionIds,questions)) ||
+                        (window.isCustomTest && !sameQuestionOrder(historyData.questionIds,questions))) throw new Error('Review no longer matches this paper');
+                    if(auth.currentUser?.uid !== uid) return;
+                    state = restoreAnswers(historyData.answers,questions);
+                    generateReport(false);
+                    return;
+                }
+                const key = storageKey(uid,config.testId);
+                let saved = null;
+                try { saved = JSON.parse(localStorage.getItem(key) || 'null'); } catch {}
+                if (saved && Number.isFinite(saved.endTime) &&
+                    (saved.questionIds ? sameQuestionOrder(saved.questionIds,questions) : !window.isCustomTest)) {
+                    state = restoreAnswers(saved.state,questions);
+                    currentQIndex = Math.max(0,Math.min(questions.length-1,Number(saved.currentQIndex)||0));
+                    window.testEndTime = saved.endTime;
+                    window.attemptId = saved.attemptId || ('TEST_'+Date.now()+'_'+Math.random().toString(36).slice(2,8));
+                    document.querySelector('#view-instructions .btn-primary').innerText = "Resume My Test";
+                } else {
+                    window.testEndTime = null;
+                    window.attemptId = 'TEST_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);
+                }
+                timeRemaining = config.durationMins * 60;
 
                 // Push config UI
                 document.getElementById('inst-exam-title').innerText = config.title;
@@ -605,12 +580,13 @@
             document.getElementById('view-test').classList.remove('hidden');
             
             // Start from where they left off
+            if (!window.testEndTime) window.testEndTime = Date.now() + config.durationMins * 60000;
             renderPalette();
             renderQuestion(currentQIndex); 
             window.saveTestState();
             
-            timerInterval = setInterval(() => {
-                timeRemaining--;
+            const tick = () => {
+                timeRemaining = remainingSeconds(window.testEndTime);
                 let hrs = Math.floor(timeRemaining / 3600);
                 let mins = Math.floor((timeRemaining % 3600) / 60);
                 let secs = timeRemaining % 60;
@@ -621,7 +597,10 @@
                 
                 if(timeRemaining < 300) timerEl.classList.add('warning');
                 if(timeRemaining <= 0) { clearInterval(timerInterval); window.submitTest(true); }
-            }, 1000);
+            };
+            clearInterval(timerInterval);
+            timerInterval = setInterval(tick,1000);
+            tick();
         };
 
         // --- REVIEW MODE INJECTION ---
@@ -854,12 +833,11 @@
 
         window.saveTestState = function() {
             if (window.isReviewMode) return; // Don't save state if just reviewing
-            const storageKey = `medpyq_test_${window.currentUserUid || 'guest'}_${testFileName}`;
-            localStorage.setItem(storageKey, JSON.stringify({
-                state: state,
-                currentQIndex: currentQIndex,
-                endTime: window.testEndTime
-            }));
+            try {
+                localStorage.setItem(storageKey(window.currentUserUid,config.testId), JSON.stringify({
+                    state, currentQIndex, endTime:window.testEndTime, attemptId:window.attemptId, questionIds:questions.map(q=>q.uid)
+                }));
+            } catch(e) { console.warn('Unable to back up test on this device',e); }
         };
 
         window.selectOption = function(char) { if(window.isReviewMode) return; state[currentQIndex].ans = char; renderQuestion(currentQIndex); window.saveTestState(); };
@@ -951,10 +929,9 @@
             if(autoSubmit || confirm("Are you sure you want to submit the test?")) {
                 clearInterval(timerInterval);
                 
-                // Clear the saved state backup so they can't resume a submitted test
-                const storageKey = `medpyq_test_${window.currentUserUid || 'guest'}_${testFileName}`;
-                localStorage.removeItem(storageKey);
-                
+                if (window.submittingTest) return;
+                window.submittingTest = true;
+                window.saveTestState();
                 generateReport(true); 
             }
         };
@@ -999,14 +976,17 @@
             
             window.scrollTo(0,0);
 
-            if(saveToDatabase && auth.currentUser && !window.isCustomTest) {
+            if(saveToDatabase && auth.currentUser?.uid === window.currentUserUid) {
                 const now = new Date();
                 const formattedDate = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute:'2-digit' });
                 // Use a dynamically generated ID so multiple attempts don't overwrite each other
-                const historyId = "TEST_" + Date.now();
+                const historyId = window.attemptId;
                 
                 const testRecord = {
-                    testFile: config.testId, // Crucial for analytics matching
+                    testFile: config.testId,
+                    exam: config.exam,
+                    questionIds: questions.map(q=>q.uid),
+                    kind: config.livePaper ? "fmge-paper" : window.isCustomTest ? "custom" : "mock",
                     title: config.title,
                     score: parseFloat(score.toFixed(2)),
                     maxScore: maxScore,
@@ -1020,7 +1000,26 @@
                 };
 
                 const historyRef = ref(db, `users/${auth.currentUser.uid}/testHistory/${historyId}`);
-                set(historyRef, testRecord).catch(err => console.error("Database Sync Error:", err));
+                const status = document.getElementById('rep-status');
+                const save = async () => {
+                    if(auth.currentUser?.uid !== window.currentUserUid) { status.textContent = 'Sign in again to save this result.'; return; }
+                    status.textContent = 'Saving your result…';
+                    try {
+                        await set(historyRef,testRecord);
+                        try { localStorage.removeItem(storageKey(window.currentUserUid,config.testId)); } catch {}
+                        status.textContent = 'Test completed — result saved';
+                    } catch(err) {
+                        console.error('Database Sync Error:',err);
+                        status.textContent = 'Result not saved yet. ';
+                        const retry = document.createElement('button');
+                        retry.textContent = 'Retry save';
+                        retry.onclick = save;
+                        status.appendChild(retry);
+                    }
+                };
+                save();
+            } else if (saveToDatabase) {
+                document.getElementById('rep-status').textContent = 'Result not saved. Sign in again to resume and submit.';
             }
         }
 

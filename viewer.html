@@ -1497,8 +1497,8 @@
                     grantAccess();
                 } else {
                     try {
-                        const snapshot = await get(ref(db, `users/${user.uid}`));
-                        const userData = snapshot.val();
+                        const [level,expiry] = await Promise.all(['accessLevel','planExpiry'].map(key=>get(ref(db,`users/${user.uid}/${key}`))));
+                        const userData = {accessLevel:level.val(),planExpiry:expiry.val()};
                         const now = Date.now();
                         
                         if (userData && userData.accessLevel === 'pro' && userData.planExpiry > now) {
@@ -1540,8 +1540,14 @@
         async function fetchData() {
             try {
                 const user = auth.currentUser;
+                const dbPath = `question_banks/${activeExam}/${activeSubject}`;
+                const [snapshot,bSnap,solvedSnap] = await Promise.all([
+                    get(ref(db,dbPath)),
+                    user ? get(ref(db,`users/${user.uid}/bookmarks`)) : Promise.resolve(null),
+                    user ? get(ref(db,`users/${user.uid}/solved/${activeExam}/${activeSubject}`)) : Promise.resolve(null)
+                ]);
+                if(auth.currentUser?.uid !== user?.uid) return;
                 if(user) {
-                    const bSnap = await get(ref(db, `users/${user.uid}/bookmarks`));
                     window.userBookmarks = Object.keys(bSnap.val() || {});
 
                     const cacheKey = `medpyq_solved_${user.uid}_${activeExam}_${activeSubject}`;
@@ -1550,16 +1556,13 @@
                         try { window.deckState.userStatus = JSON.parse(localCache) || {}; } catch(e){}
                     }
 
-                    const solvedSnap = await get(ref(db, `users/${user.uid}/solved/${activeExam}/${activeSubject}`));
                     const cloudSolved = solvedSnap.val() || {};
                     for (let qid in cloudSolved) {
                         window.deckState.userStatus[qid] = cloudSolved[qid].ans;
                     }
-                    localStorage.setItem(cacheKey, JSON.stringify(window.deckState.userStatus));
+                    try { localStorage.setItem(cacheKey, JSON.stringify(window.deckState.userStatus)); } catch(e) { console.warn('Local progress cache unavailable',e); }
                 }
 
-                const dbPath = `question_banks/${activeExam}/${activeSubject}`;
-                const snapshot = await get(ref(db, dbPath));
                 
                 if (snapshot.exists()) {
                     processData(snapshot.val());
@@ -3363,6 +3366,7 @@
                 btn.innerHTML = '<i class="fas fa-list"></i>'; 
                 window.UD_renderCard(); 
             } else { 
+                stopComments();
                 deck.style.display = 'none'; 
                 main.style.display = 'block'; 
                 document.body.style.overflow = ''; 
@@ -3373,6 +3377,7 @@
         };
 
         window.UD_renderCard = function(animateFade = false) {
+            stopComments();
             const area = document.getElementById('ud-card-area');
             if(!window.deckState.activeDb || window.deckState.activeDb.length === 0) { 
                 area.innerHTML = '<div style="text-align:center;margin-top:50px;color:#64748b; font-weight:bold;">No questions match filters.</div>'; 
@@ -3741,58 +3746,47 @@
         };
         window.UD_closeDrawers = function() { document.querySelectorAll('.ud-drawer').forEach(d => d.classList.remove('open')); };
 
-        window.UD_toggleComments = async function(q_id) {
+        let unsubscribeComments = null;
+        function stopComments() {
+            if (unsubscribeComments) { unsubscribeComments(); unsubscribeComments = null; }
+        }
+        window.UD_toggleComments = function(q_id) {
             const box = document.getElementById('ud-comments-box');
-            if (box.style.display === 'none') {
-                box.style.display = 'block';
-                const list = document.getElementById('ud-comments-list');
-                
-                onValue(ref(db, `comments/${activeExam}/${activeSubject}/${q_id}`), (snapshot) => {
-                    const data = snapshot.val();
-                    if (!data) {
-                        list.innerHTML = '<div style="text-align:center; color:#94a3b8; font-size:0.9rem; padding:20px 0;"><i class="fas fa-hands-helping" style="font-size:2rem; opacity:0.3; margin-bottom:10px; display:block;"></i>Be the first to share a mnemonic or start a discussion!</div>';
-                        return;
-                    }
-                    
-                    let html = '';
-                    const currentUser = auth.currentUser;
-                    const isAdmin = currentUser && ADMIN_EMAILS.includes(currentUser.email);
-                    
-                    const comments = Object.keys(data).map(key => ({ ...data[key], id: key })).sort((a,b) => a.timestamp - b.timestamp);
-                    
-                    comments.forEach(c => {
-                        const dateStr = new Date(c.timestamp).toLocaleDateString('en-GB', { day:'numeric', month:'short' });
-                        const isMe = currentUser && c.uid === currentUser.uid;
-                        const badgeHtml = c.author.includes('Admin') ? `<span style="background:#fee2e2; color:#dc2626; font-size:0.6rem; padding:2px 6px; border-radius:4px; margin-left:5px; font-weight:800;">ADMIN</span>` : '';
-                        
-                        let actionsHtml = '';
-                        if (isMe || isAdmin) {
-                            actionsHtml += `<div style="display:flex; gap:12px; margin-top:8px; padding-top:8px; border-top:1px dashed #cbd5e1;">`;
-                            if (isMe) {
-                                const safeText = c.text.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-                                actionsHtml += `<button onclick="window.UD_editComment('${q_id}', '${c.id}', '${safeText}')" style="background:none; border:none; color:#0ea5e9; font-size:0.75rem; font-weight:bold; cursor:pointer; padding:0; transition:0.2s;"><i class="fas fa-edit"></i> Edit</button>`;
-                            }
-                            actionsHtml += `<button onclick="window.UD_deleteComment('${q_id}', '${c.id}')" style="background:none; border:none; color:#ef4444; font-size:0.75rem; font-weight:bold; cursor:pointer; padding:0; transition:0.2s;"><i class="fas fa-trash-alt"></i> Delete</button>`;
-                            actionsHtml += `</div>`;
-                        }
-                        
-                        html += `
-                        <div style="margin-bottom: 12px; border-radius: 8px; background: ${isMe ? '#f0f9ff' : '#f8fafc'}; padding: 12px; border: 1px solid ${isMe ? '#bae6fd' : '#e2e8f0'};">
-                            <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px;">
-                                <strong style="color:var(--app-blue); font-size:0.85rem;"><i class="fas fa-user-circle" style="color:#94a3b8; margin-right:4px;"></i> ${isMe ? 'You' : c.author} ${badgeHtml}</strong>
-                                <span style="font-size:0.7rem; color:#94a3b8; font-weight:600;">${dateStr}</span>
-                            </div>
-                            <div style="color:#334155; font-size:0.9rem; line-height:1.5; word-wrap: break-word;">${c.text}</div>
-                            ${actionsHtml}
-                        </div>`;
-                    });
-                    
-                    list.innerHTML = html;
-                    list.scrollTop = list.scrollHeight;
+            stopComments();
+            if (box.style.display !== 'none') { box.style.display = 'none'; return; }
+            box.style.display = 'block';
+            const list = document.getElementById('ud-comments-list');
+            list.textContent = 'Loading discussion…';
+            unsubscribeComments = onValue(ref(db,`comments/${activeExam}/${activeSubject}/${q_id}`), snapshot => {
+                if (!list.isConnected) return;
+                const comments = Object.entries(snapshot.val() || {}).filter(([,c])=>c && typeof c.text==='string')
+                    .map(([id,c])=>({...c,id})).sort((a,b)=>a.timestamp-b.timestamp);
+                list.replaceChildren();
+                if(!comments.length) { list.textContent = 'Be the first to share a mnemonic or start a discussion!'; return; }
+                const user = auth.currentUser;
+                const admin = user && ADMIN_EMAILS.includes(user.email);
+                comments.forEach(c=>{
+                    const mine = user && c.uid === user.uid;
+                    const card = document.createElement('div');
+                    card.style.cssText='margin-bottom:12px;border-radius:8px;background:#f8fafc;padding:12px;border:1px solid #e2e8f0';
+                    const header = document.createElement('strong');
+                    header.style.cssText='color:var(--app-blue);font-size:.85rem';
+                    header.textContent = (mine ? 'You' : String(c.author || 'Member')) + ' · ' + new Date(c.timestamp).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+                    const body = document.createElement('div');
+                    body.style.cssText='color:#334155;font-size:.9rem;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap';
+                    body.textContent = c.text;
+                    card.append(header,body);
+                    const addButton = (label,handler) => {
+                        const button=document.createElement('button');
+                        button.textContent=label; button.style.cssText='margin:8px 10px 0 0;cursor:pointer;color:var(--app-blue)';
+                        button.onclick=handler; card.append(button);
+                    };
+                    if(mine) addButton('Edit',()=>window.UD_editComment(q_id,c.id,c.text));
+                    if(mine || admin) addButton('Delete',()=>window.UD_deleteComment(q_id,c.id));
+                    list.append(card);
                 });
-            } else {
-                box.style.display = 'none';
-            }
+                list.scrollTop=list.scrollHeight;
+            },()=>{ if(list.isConnected) list.textContent='Unable to load discussion. Close and reopen to retry.'; });
         };
 
         window.UD_postComment = async function(event, q_id) {

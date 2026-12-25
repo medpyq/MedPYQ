@@ -176,6 +176,7 @@
     </div>
 
     <script type="module">
+        import {mapLimit} from "./app-core.mjs";
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
@@ -194,6 +195,8 @@
         let allBookmarksData = {};
         let dueQueue = [];
         let totalDue = 0;
+        let missingCards = 0;
+        let queueRequest = 0;
         let currentQData = null;
         let currentBookmark = null;
         let daysToExam = 90; 
@@ -238,6 +241,9 @@
 
         // THE ULTRA-FAST QUEUE BUILDER
         window.buildQueue = async function() {
+            const request = ++queueRequest;
+            const uid = auth.currentUser?.uid;
+            missingCards = 0;
             document.getElementById('loading-state').style.display = 'flex';
             document.getElementById('done-state').style.display = 'none';
             document.getElementById('active-review-state').style.display = 'none';
@@ -280,52 +286,29 @@
 
             totalDue = filteredItems.length;
 
-            // ULTRA-FAST PARALLEL REST API FETCHING (Bypasses WebSocket limits)
-            let subjectCache = {};
-            let uniqueSubjects = new Set();
-            
-            for (const [qid, data] of filteredItems) {
-                uniqueSubjects.add(`${data.exam}_${data.subject}`);
-            }
-
-            const user = auth.currentUser;
-            let idToken = "";
-            if (user) {
-                try { idToken = await user.getIdToken(); } catch(e) {}
-            }
-
-            const fetchPromises = Array.from(uniqueSubjects).map(async (combo) => {
-                const [exam, subject] = combo.split('_');
-                // Uses standard HTTP fetch which supports native parallel connections and gzip
-                const url = `https://medpyq-elearning-default-rtdb.firebaseio.com/question_banks/${exam}/${subject}.json` + (idToken ? `?auth=${idToken}` : "");
-                
+            // Use authenticated SDK reads and index each fetched subject once.
+            const groups = [...new Set(filteredItems.map(([,d])=>`${d.exam}_${d.subject}`))];
+            const banks = await mapLimit(groups,4,async combo=>{
+                const [exam,subject] = combo.split('_');
                 try {
-                    const res = await fetch(url);
-                    subjectCache[combo] = await res.json() || [];
-                } catch (err) {
-                    console.error("HTTP Fetch failed for", combo, err);
-                    subjectCache[combo] = [];
-                }
+                    const snap = await get(ref(db,`question_banks/${exam}/${subject}`));
+                    const lookup = new Map();
+                    for (const q of Object.values(snap.val() || {})) {
+                        if (!q || !Array.isArray(q.options) || !/^[A-F]$/.test(q.ans_key||'') || q.ans_key.charCodeAt(0)-65 >= q.options.length) continue;
+                        for(const id of [q.q,q.legacy_qid]) if(id) lookup.set(id,q);
+                    }
+                    return [combo,lookup];
+                } catch(err) { console.warn('Recall bank unavailable',combo,err); return [combo,new Map()]; }
             });
-
-            await Promise.all(fetchPromises);
-
-            // Assemble Queue
-            for (const [qid, data] of filteredItems) {
-                const cacheKey = `${data.exam}_${data.subject}`;
-                const qDataArray = subjectCache[cacheKey];
-                
-                let qData = null;
-                if (Array.isArray(qDataArray)) {
-                    qData = qDataArray.find(q => q && (q.q === qid || q.legacy_qid === qid));
-                } else if (qDataArray) {
-                    qData = Object.values(qDataArray).find(q => q && (q.q === qid || q.legacy_qid === qid));
-                }
-
-                if (qData) {
-                    dueQueue.push({ bookmark: { q_id: qid, ...data }, question: qData });
-                }
+            if (request !== queueRequest || auth.currentUser?.uid !== uid) return;
+            const lookup = new Map(banks);
+            dueQueue = [];
+            for (const [qid,data] of filteredItems) {
+                const question = lookup.get(`${data.exam}_${data.subject}`)?.get(qid);
+                if (question) dueQueue.push({bookmark:{q_id:qid,...data},question});
             }
+            missingCards = filteredItems.length - dueQueue.length;
+            totalDue = dueQueue.length;
 
             document.getElementById('loading-state').style.display = 'none';
             document.getElementById('active-review-state').style.display = 'flex';
@@ -353,9 +336,9 @@
             if (dueQueue.length === 0) {
                 document.getElementById('active-review-state').style.display = 'none';
                 document.getElementById('done-state').style.display = 'flex';
-                document.getElementById('done-text').innerText = window.isCramMode 
-                    ? "You have reviewed every single question in your vault! Excellent work." 
-                    : "You have completed all active recall sessions for today. Your neuroplasticity is optimized.";
+                document.getElementById('done-text').innerText = missingCards
+                    ? `${missingCards} bookmarked question(s) could not be loaded. Retry by switching modes or refreshing. They have not been marked reviewed.`
+                    : window.isCramMode ? "You have reviewed every single question in your vault!" : "You have completed all active recall sessions for today.";
                 return;
             }
 
