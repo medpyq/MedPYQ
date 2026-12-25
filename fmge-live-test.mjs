@@ -7,7 +7,8 @@ export const FMGE_SESSIONS = Object.freeze([
   Object.freeze({key:'january-2025',year:'2025 January',title:'FMGE January 2025',offset:600}),
   Object.freeze({key:'july-2024',year:'2024 July',title:'FMGE July 2024',offset:900}),
   Object.freeze({key:'january-2024',year:'2024 January',title:'FMGE January 2024',offset:1200}),
-  Object.freeze({key:'july-2023',year:'2023 July',title:'FMGE July 2023',offset:1500})
+  Object.freeze({key:'july-2023',year:'2023 July',title:'FMGE July 2023',offset:1500}),
+  Object.freeze({key:'january-2023',year:'2023 January',title:'FMGE January 2023',offset:1800})
 ]);
 function paperFor(q) {
   return FMGE_SESSIONS.find(p=>p.year===q?.year_paper);

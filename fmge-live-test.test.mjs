@@ -73,3 +73,11 @@ for(const [session,offset] of [['january-2026',0],['july-2025',300],['january-20
 }
 assert.equal(fmgePaperQuestions({cfm:[july23('F1501')]},'july-2023',2).length,0);
 console.log('All twelve ranges pass; July 2023 papers isolated.');
+
+const jan23=id=>q(id,'2023 January');
+const seven={...six,anaesthesia:Array.from({length:300},(_,i)=>jan23('F'+(1801+i))),ent:[jan23('F1801'),jan23('F1950'),jan23('F1951'),jan23('F2100'),jan23('F1800'),jan23('F2101'),july23('F1801')]};
+for(const [session,offset] of [['january-2026',0],['july-2025',300],['january-2025',600],['july-2024',900],['january-2024',1200],['july-2023',1500],['january-2023',1800]]) {
+ for(const part of [1,2])assert.deepEqual(fmgePaperQuestions(seven,session,part).map(x=>x.q),Array.from({length:150},(_,i)=>'F'+(offset+(part-1)*150+i+1)));
+}
+assert.equal(fmgePaperQuestions({cfm:[jan23('F1801')]},'january-2023',2).length,0);
+console.log('All fourteen ranges passed; January 2023 papers isolated.');
