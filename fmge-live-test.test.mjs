@@ -81,3 +81,10 @@ for(const [session,offset] of [['january-2026',0],['july-2025',300],['january-20
 }
 assert.equal(fmgePaperQuestions({cfm:[jan23('F1801')]},'january-2023',2).length,0);
 console.log('All fourteen ranges passed; January 2023 papers isolated.');
+
+const july22=id=>q(id,'2022 July');
+const eight={...seven,july2022:Array.from({length:300},(_,i)=>july22('F'+(2101+i))),pathology:[july22('F2101'),july22('F2250'),july22('F2251'),july22('F2400'),july22('F2100'),july22('F2401'),jan23('F2101')]};
+const {FMGE_SESSIONS}=await import('./fmge-live-test.mjs');
+for(const {key,offset} of FMGE_SESSIONS) for(const part of [1,2]) assert.deepEqual(fmgePaperQuestions(eight,key,part).map(x=>x.q),Array.from({length:150},(_,i)=>'F'+(offset+(part-1)*150+i+1)));
+assert.equal(fmgePaperQuestions({cfm:[july22('F2101')]},'july-2022',2).length,0);
+console.log('All sixteen test ranges passed; July 2022 papers isolated.');
