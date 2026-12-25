@@ -64,3 +64,12 @@ for(const [session,offset] of [['january-2026',0],['july-2025',300],['january-20
 assert.equal(fmgePaperQuestions({cfm:[jan24('F1201')]},'january-2024',2).length,0);
 assert.equal(dedupeFmgePool([jan24('F1201'),jan24('F1201'),july24('F1201')]).length,2);
 console.log('All ten ranges passed; January 2024 papers isolated.');
+
+
+const july23=id=>q(id,'2023 July');
+const six={...five,orthopaedics:Array.from({length:300},(_,i)=>july23('F'+(1501+i))),dermatology:[july23('F1501'),july23('F1650'),july23('F1651'),july23('F1800'),july23('F1500'),july23('F1801'),jan24('F1501')]};
+for(const [session,offset] of [['january-2026',0],['july-2025',300],['january-2025',600],['july-2024',900],['january-2024',1200],['july-2023',1500]]) {
+ for(const part of [1,2])assert.deepEqual(fmgePaperQuestions(six,session,part).map(x=>x.q),Array.from({length:150},(_,i)=>'F'+(offset+(part-1)*150+i+1)));
+}
+assert.equal(fmgePaperQuestions({cfm:[july23('F1501')]},'july-2023',2).length,0);
+console.log('All twelve ranges pass; July 2023 papers isolated.');
