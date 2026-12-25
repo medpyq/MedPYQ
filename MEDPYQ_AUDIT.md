@@ -45,3 +45,9 @@ Local checks: `node --test app-core.test.mjs` (7 tests) and `node --check` for e
 - Firebase billing depends on stored bytes and outbound traffic. Keep images/static papers off RTDB, use per-paper reads, keep advanced reads lazy, avoid recurring polling, and monitor RTDB Usage. Verify monthly usage against Spark quotas (1 GB stored / 10 GB downloaded at the time checked); Blaze budget alerts are not hard spending limits. No guarantee of zero cost without measured usage.
 
 Follow-up local regression suite: `node --test app-core.test.mjs question-sync.test.mjs` (18 tests). All modified page scripts pass syntax checks. Firebase emulator rules tests and signed-in WebView/browser tests remain mandatory before deployment.
+
+## Supplied live rules and payment/Plus follow-up
+
+The full replacement candidate is now `database.rules.json` (supersedes the previous additive example). The supplied rules allowed users to set their own subscription status and other entitlement fields; publishing only the new path additions would not solve it. The existing checkout also granted Pro directly in the browser. Added secure server order creation and captured-payment verification, a signed webhook, transaction-based idempotent expiry updates, and verified admin-controlled complimentary Plus grants with a name and expiry. All four study pages now recognize the same access policy, while preserving legacy paid fields and providing Plus without purchase. Existing status-only subscriptions need independent reconciliation before deployment.
+
+See `PAYMENT_AND_RULES_DEPLOYMENT.md` for staged tests, secrets, billing and cutover. The supplied three administrator addresses are now aligned and require email verification. Local 24 tests and JS syntax checks have passed; no production rules, membership data, payment credentials, or Functions have been deployed. Emulator and signed-in browser/Flutter testing are still required.

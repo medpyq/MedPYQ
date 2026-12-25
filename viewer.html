@@ -717,7 +717,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, update, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
-        import {plusEmailKey,hasPlusGrant,advancedStudyAllowed} from './roles.mjs';
+        import {plusEmailKey,hasPlusGrant,advancedStudyAllowed,isAdminUser,studyMembership} from './roles.mjs';
         import {planAnswerUpdate,applyCorrection,correctionFor,indexConcepts,uniqueConceptMembers,examFromId,findConceptCandidates} from './question-sync.mjs';
         import {questionRefId,displayQuestionId,matchesQuestionId} from './fmge-ids.mjs';
         
@@ -767,10 +767,6 @@
         const db = getDatabase(app);
 
         // --- SECURITY CONSTANTS ---
-        const ADMIN_EMAILS = [
-            "educateindiainstitute@gmail.com",
-            "pankajkumarmahto1009@gmail.com"
-        ];
 
         // --- ALIAS SPELLING MAP ---
         const urlParams = new URLSearchParams(window.location.search);
@@ -1324,8 +1320,8 @@
             ]
         };
 // --- CROSS-EXAM HELPERS & ADMIN 4-EXAM PRELOADER ---
-        const adminAuthorized = () => !!auth.currentUser && ADMIN_EMAILS.includes(auth.currentUser.email) && window.isAdminUser === true;
-        const advancedAuthorized=()=>!!auth.currentUser && advancedStudyAllowed({admin:adminAuthorized(),pro:window.viewerPro===true,plus:window.isPlusUser===true});
+        const adminAuthorized = () => !!auth.currentUser && isAdminUser(auth.currentUser) && window.isAdminUser === true;
+        const advancedAuthorized=()=>!!auth.currentUser && advancedStudyAllowed({admin:adminAuthorized(),pro:window.viewerPro===true,plus:window.isPlusUser===true&&window.plusExpiresAt>Date.now()});
         let plusUnsubscribe=null;
         let preloadPromise=null;
         window.examBanks = {
@@ -1491,31 +1487,19 @@
                     console.error("Session sync error:", err);
                 }
 
-                const isAdmin = ADMIN_EMAILS.includes(user.email);
-                
-                // Track admin status globally for image protection & extended Teen Patti decks
-                window.isAdminUser = isAdmin;
-                if (isAdmin) document.body.classList.add('admin-mode');
-                else document.body.classList.remove('admin-mode');
-
-                if (isAdmin) {
-                    grantAccess();
-                } else {
-                    try {
-                        const [level,expiry] = await Promise.all(['accessLevel','planExpiry'].map(key=>get(ref(db,`users/${user.uid}/${key}`))));
-                        const userData = {accessLevel:level.val(),planExpiry:expiry.val()};
-                        const now = Date.now();
-                        
-                        if(auth.currentUser?.uid!==user.uid)return;
-                        if (userData && userData.accessLevel === 'pro' && userData.planExpiry > now) {
-                            grantAccess();
-                        } else {
-                            denyAccess("Subscription Expired", "Your Pro subscription is not active. Please renew from the homepage.");
-                        }
-                    } catch (error) {
-                        console.error("Error verifying subscription:", error);
-                        denyAccess("Verification Error", "Error verifying subscription. Please refresh the page.");
-                    }
+                try{
+                    const membership=await studyMembership(user,async path=>(await get(ref(db,path))).val());
+                    if(auth.currentUser?.uid!==user.uid)return;
+                    window.isAdminUser=membership.admin;
+                    window.isPlusUser=membership.plus;
+                    window.plusExpiresAt=membership.grant?.expiresAt||0;
+                    window.paidStudyAccess=membership.paid;
+                    document.body.classList.toggle('admin-mode',membership.admin);
+                    if(membership.pro)grantAccess();
+                    else denyAccess("Subscription Expired","Your study membership is not active. Please renew from the homepage.");
+                }catch(error){
+                    console.error('Membership verification failed',error);
+                    denyAccess("Verification Error","Unable to verify membership. Please refresh the page.");
                 }
             } else {
                 denyAccess("Pro Access Required", "Please log in from the homepage to access this Question Bank.");
@@ -1523,21 +1507,35 @@
         });
 
         function clearExtendedAccess(){
-            window.isPlusUser=false;preloadPromise=null;
+            window.isPlusUser=false;window.plusExpiresAt=0;preloadPromise=null;
             for(const ex of Object.keys(window.examBanks||{}))if(ex!==activeExam)window.examBanks[ex]=[];
             Object.keys(window.allExamLookup||{}).forEach(id=>{if(window.allExamLookup[id]?.examKey!==activeExam)delete window.allExamLookup[id];});
             window.deckState.overrideQid=null;window.deckState.adminTopFilter='all';window.deckState.fanViewOpen=false;
         }
+        let plusExpiryTimer;
+        function handleLostPlus(){
+            clearExtendedAccess();
+            if(!window.paidStudyAccess){denyAccess('Plus access ended','Your complimentary membership has expired or been revoked.');return;}
+            if(window.deckState.isOpen)window.UD_renderCard(false);
+        }
+        function schedulePlusExpiry(user,expiresAt){
+            clearTimeout(plusExpiryTimer);
+            plusExpiryTimer=setTimeout(()=>{
+                if(auth.currentUser?.uid!==user.uid)return;
+                if(expiresAt<=Date.now())handleLostPlus();else schedulePlusExpiry(user,expiresAt);
+            },Math.min(Math.max(expiresAt-Date.now()+50,0),2147483647));
+        }
         function watchPlus(user) {
+            clearTimeout(plusExpiryTimer);
             if(plusUnsubscribe){plusUnsubscribe();plusUnsubscribe=null;}
             if(!user?.emailVerified||adminAuthorized())return;
             try {
                 plusUnsubscribe=onValue(ref(db,'plus_members/'+plusEmailKey(user.email)),snapshot=>{
                     if(auth.currentUser?.uid!==user.uid)return;
                     const next=hasPlusGrant(user,snapshot.val());
-                    if(!next&&window.isPlusUser){clearExtendedAccess();if(window.deckState.isOpen)window.UD_renderCard(false);}
-                    else window.isPlusUser=next;
-                },()=>{if(window.isPlusUser){clearExtendedAccess();if(window.deckState.isOpen)window.UD_renderCard(false);}});
+                    if(!next&&window.isPlusUser)handleLostPlus();
+                    else if(next){window.isPlusUser=true;window.plusExpiresAt=snapshot.val().expiresAt;schedulePlusExpiry(user,window.plusExpiresAt);}
+                },()=>{if(window.isPlusUser)handleLostPlus();});
             }catch{}
         }
         function grantAccess() {
@@ -1552,7 +1550,7 @@
         }
 
         function denyAccess(title, message) {
-            window.isAdminUser = false;window.viewerPro=false;
+            clearTimeout(plusExpiryTimer);window.isAdminUser = false;window.viewerPro=false;
             if(plusUnsubscribe){plusUnsubscribe();plusUnsubscribe=null;}
             clearExtendedAccess();
             if(unsubscribeEdits) {unsubscribeEdits();unsubscribeEdits=null;}
@@ -3785,7 +3783,7 @@
                 list.replaceChildren();
                 if(!comments.length) { list.textContent = 'Be the first to share a mnemonic or start a discussion!'; return; }
                 const user = auth.currentUser;
-                const admin = user && ADMIN_EMAILS.includes(user.email);
+                const admin = user && isAdminUser(user);
                 comments.forEach(c=>{
                     const mine = user && c.uid === user.uid;
                     const card = document.createElement('div');
@@ -3828,7 +3826,7 @@
             const commentId = 'C_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
             let authorName = user.displayName || user.email.split('@')[0];
             
-            if (ADMIN_EMAILS.includes(user.email)) authorName += " (Admin)";
+            if (isAdminUser(user)) authorName += " (Admin)";
 
             try {
                 await set(ref(db, `comments/${window.resolveQuestionByQid(q_id)?.examKey||activeExam}/${activeSubject}/${q_id}/${commentId}`), {

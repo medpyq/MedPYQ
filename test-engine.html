@@ -370,6 +370,7 @@
         import {fmgeTestId, storageKey, remainingSeconds, validExam, sameQuestionOrder, restoreAnswers} from './app-core.mjs';
         import {readCorrections,refreshCorrections,canonicalSubject,readHandoff,handoffKey} from './question-sync.mjs';
         import {questionRefId} from './fmge-ids.mjs';
+        import {studyMembership} from "./roles.mjs";
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
@@ -379,7 +380,6 @@
         const auth = getAuth(app);
         const db = getDatabase(app);
 
-        const ADMIN_EMAILS = ["educateindiainstitute@gmail.com", "pankajkumarmahto1009@gmail.com"];
 
         let questions = [];
         let state = {}; 
@@ -482,22 +482,12 @@
                     console.error("Session sync error:", err);
                 }
 
-                if (ADMIN_EMAILS.includes(user.email)) {
-                    loadTest(user.uid);
-                } else {
-                    try {
-                        const [level, expiry] = await Promise.all(['accessLevel','planExpiry'].map(key => get(ref(db, `users/${user.uid}/${key}`))));
-                        if(auth.currentUser?.uid !== user.uid) return;
-                        const data = {accessLevel:level.val(),planExpiry:expiry.val()};
-                        if (data.accessLevel === 'pro' && data.planExpiry > Date.now()) {
-                            loadTest(user.uid);
-                        } else {
-                            alert("Pro Access Required for Tests."); window.location.href = "premium.html";
-                        }
-                    } catch(err) {
-                        console.error(err); alert("Unable to verify membership. Please try again."); window.location.href = "index.html";
-                    }
-                }
+                try{
+                    const membership=await studyMembership(user,async path=>(await get(ref(db,path))).val());
+                    if(auth.currentUser?.uid!==user.uid)return;
+                    if(membership.pro)loadTest(user.uid);
+                    else{alert("Study membership required for tests.");window.location.href="premium.html";}
+                }catch(err){console.error(err);alert("Unable to verify membership. Please try again.");window.location.href="index.html";}
             } else {
                 alert("Please log in to access tests."); window.location.href = "index.html";
             }

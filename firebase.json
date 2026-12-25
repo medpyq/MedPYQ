@@ -1,0 +1,5 @@
+{
+ "database":{"rules":"database.rules.json"},
+ "functions":{"source":"functions","runtime":"nodejs22","ignore":["node_modules",".git",".env*",".secret.local","*.log","**/*.test.cjs"]},
+ "emulators":{"database":{"port":9000},"ui":{"enabled":false}}
+}

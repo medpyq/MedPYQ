@@ -30,9 +30,9 @@ import {SUBJECTS,allowedSubjects,validateImport,makePlan,stable,uniqueQuestions,
 import {planFmgeIdMigration} from './fmge-ids.mjs';
 const app=initializeApp({apiKey:'AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE',authDomain:'medpyq-elearning.firebaseapp.com',databaseURL:'https://medpyq-elearning-default-rtdb.firebaseio.com',projectId:'medpyq-elearning'});
 const auth=getAuth(app),db=getDatabase(app),$=id=>document.getElementById(id);
-const ADMINS=new Set(['educateindiainstitute@gmail.com','pankajkumarmahto1009@gmail.com']);
+import {isAdminUser} from './roles.mjs';
 let state=null, busy=false, version=0, chapters=null, draftAssignments={};
-const adminsOnly=()=>!!auth.currentUser&&ADMINS.has(auth.currentUser.email);
+const adminsOnly=()=>isAdminUser(auth.currentUser);
 function result(msg,kind=''){const e=$('result');e.hidden=false;e.className='status '+kind;e.textContent=msg;}
 function reset(){version++;state=null;$('review').hidden=true;$('commitPanel').hidden=true;$('rights').checked=false;$('commit').disabled=true;$('result').hidden=true;}
 function updateSubjects(){const list=$('exam').value==='upsc-cms'?['medicine','paediatrics','surgery','obg','cfm']:SUBJECTS;$('subject').replaceChildren(...list.map(s=>new Option(s,s)));}

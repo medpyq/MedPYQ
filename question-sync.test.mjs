@@ -50,13 +50,14 @@ test('concept links are reciprocal and separate overlapping concepts; missing ca
  assert.deepEqual(uniqueConceptMembers(['N1','bad','IN1','N1'],id=>map.get(id)),['N1','IN1']);
  assert.deepEqual(findConceptCandidates(fixture('N1'),[fixture('N1'),fixture('IN1','inicet'),fixture('CMS1','upsc-cms')],'mitral stenosis').map(x=>x.id).sort(),['CMS1','IN1']);
 });
-test('Plus is verified email and active Pro, never admin authority',async()=>{
+test('Plus is verified, time-limited and never admin authority',async()=>{
  const email='Member.Example@example.com',user={email,emailVerified:true};
  const key=plusEmailKey(email);
  assert.ok(!/[.#$\[\]/]/.test(key));
- assert.equal(hasPlusGrant(user,{email:email.toLowerCase(),enabled:true}),true);
- assert.equal(hasPlusGrant({...user,emailVerified:false},{email:email.toLowerCase(),enabled:true}),false);
- assert.equal(await readPlusGrant(user,async()=>({email:email.toLowerCase(),enabled:false})),false);
+ assert.equal(hasPlusGrant(user,{email:email.toLowerCase(),enabled:true,expiresAt:Date.now()+86400000}),true);
+ assert.equal(hasPlusGrant({...user,emailVerified:false},{email:email.toLowerCase(),enabled:true,expiresAt:Date.now()+86400000}),false);
+ assert.equal(await readPlusGrant(user,async()=>({email:email.toLowerCase(),enabled:false,expiresAt:Date.now()+86400000})),false);
+ assert.equal(hasPlusGrant(user,{email:email.toLowerCase(),enabled:true,expiresAt:Date.now()-1}),false);
  assert.equal(await readPlusGrant(user,async()=>{throw Error('Permission denied');}),false);
  assert.equal(advancedStudyAllowed({pro:true,plus:true}),true);
  assert.equal(advancedStudyAllowed({pro:false,plus:true}),false);

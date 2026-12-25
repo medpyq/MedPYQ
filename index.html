@@ -803,9 +803,13 @@
             <button class="btn-primary" id="btn-generate-test" onclick="window.generateTestJSON()" style="background:#dc2626; margin-bottom: 10px;">Generate & Download</button>
             <details style="text-align:left;margin:12px 0;padding:12px;border:1px solid #e2e8f0;border-radius:10px">
                 <summary style="cursor:pointer;font-weight:800;color:#0f2b52;">Plus members</summary>
-                <p style="font-size:.82rem">Grant verified Pro members read-only access to advanced cross-exam study views. No admin editing or imports.</p>
+                <p style="font-size:.82rem">Grant a close friend complimentary Pro and advanced study access until an expiry date. No admin editing or imports.</p>
                 <label for="plus-email" class="auth-label">Member email</label>
                 <input id="plus-email" type="email" class="auth-input" placeholder="member@example.com" autocomplete="off">
+                <label for="plus-name" class="auth-label" style="margin-top:8px">Member name</label>
+                <input id="plus-name" type="text" class="auth-input" maxlength="100" placeholder="Friend's name" autocomplete="off">
+                <label for="plus-expiry" class="auth-label" style="margin-top:8px">Access through (end of local day)</label>
+                <input id="plus-expiry" type="date" class="auth-input">
                 <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
                     <button type="button" class="btn-primary" onclick="window.managePlus('grant')">Grant Plus</button>
                     <button type="button" class="btn-secondary" onclick="window.managePlus('revoke')">Revoke Plus</button>
@@ -1097,7 +1101,7 @@
     <script type="module">
         import {fmgeTestId, recordsForExam, mapLimit, shuffle, escapeHTML} from './app-core.mjs';
         import {storeHandoff,applyCorrection,correctionFor} from './question-sync.mjs';
-        import {plusEmailKey,readPlusGrant} from './roles.mjs';
+        import {plusEmailKey,isAdminUser,studyMembership} from './roles.mjs';
         import {buildFmgePaperCache,validateFmgeCache} from './paper-cache.mjs';
         import {questionRefId} from './fmge-ids.mjs';
         import {FMGE_SESSIONS, fmgePaperQuestions, dedupeFmgePool} from './fmge-live-test.mjs?v=13';
@@ -1123,8 +1127,6 @@
                 });
             }).catch((error) => { console.warn("Analytics blocked by browser or extension"); });
             
-        const ADMIN_EMAILS = ["educateindiainstitute@gmail.com", "pankajkumarmahto1009@gmail.com"];
-        const SUB_DB = { 'pankajmahto109@gmail.com': '2025-12-31', 'pankajkumarmahto1009@gmail.com': '2026-12-31', 'educateindiainstitute@gmail.com': '2029-01-31' };
         
         window.authApp = {
             mode: 'signup',
@@ -1585,40 +1587,22 @@
                     });
                 }
                 
-                if (ADMIN_EMAILS.includes(email)) {
-                    isPro = true; validityText = "Lifetime Access";
-                    if(adminFab) adminFab.style.display = "flex";
-                } else if (SUB_DB[email]) {
-                    const today = new Date(); today.setHours(0,0,0,0); const expiry = new Date(SUB_DB[email]); expiry.setHours(0,0,0,0);
-                    const daysLeft = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
-                    if (daysLeft >= 0) { isPro = true; validityText = `${daysLeft} Days Left`; }
-                    if(adminFab) adminFab.style.display = "none";
-                }
-                
-                if (!isPro && !ADMIN_EMAILS.includes(email)) {
-                    if(adminFab) adminFab.style.display = "none";
-                    try {
-                        const [level,expiry] = await Promise.all(['accessLevel','planExpiry'].map(key=>get(ref(db,`users/${user.uid}/${key}`))));
-                        const userData = {accessLevel:level.val(),planExpiry:expiry.val()};
-                        if (userData && userData.accessLevel === 'pro' && userData.planExpiry > Date.now()) {
-                            isPro = true;
-                            const daysLeft = Math.ceil((userData.planExpiry - Date.now()) / (1000 * 60 * 60 * 24));
-                            validityText = `${daysLeft} Days Left`;
-                        }
-                    } catch(e) { console.error(e); }
-                }
-                
-                if(auth.currentUser?.uid !== user.uid) return;
-                window.isUserPro = isPro;
-                if(isPro&&!ADMIN_EMAILS.includes(email)){
-                    window.isPlusUser=await readPlusGrant(user,async key=>(await get(ref(db,'plus_members/'+key))).val());
-                    if(auth.currentUser?.uid!==user.uid)return;
-                }
+                let membership={admin:false,pro:false,plus:false,grant:null};
+                try{membership=await studyMembership(user,async path=>(await get(ref(db,path))).val());}
+                catch(err){console.error('Membership verification failed',err);}
+                if(auth.currentUser?.uid!==user.uid)return;
+                isPro=membership.pro;
+                window.isUserPro=isPro;window.isPlusUser=membership.plus;
+                if(adminFab)adminFab.style.display=membership.admin?'flex':'none';
+                if(membership.admin)validityText="Lifetime Access";
+                else if(membership.plus)validityText="Plus until "+new Date(membership.grant.expiresAt).toLocaleDateString();
+                else if(membership.expiry)validityText=Math.ceil((membership.expiry-Date.now())/86400000)+" Days Left";
+                else if(isPro)validityText="Active subscription";
                 if(window.loadInlineQOTD) window.loadInlineQOTD();
                 
                 if (isPro) {
                     updateSidebarDisplay(displayName, null, false, validityText); updateExamUI();
-                    if(window.isPlusUser) document.querySelector('.user-info h3').textContent='Plus Member';
+                    if(window.isPlusUser) document.querySelector('.user-info h3').textContent=membership.grant.name+' · Plus';
                     if(loginBtn) loginBtn.style.display = 'none'; if(payBtn) payBtn.style.display = 'none';
                 } else {
                     updateSidebarDisplay(displayName, 'Expired/Free Plan', true, null); updateExamUI();
@@ -1650,29 +1634,42 @@
         window.managePlus = async function(action) {
             const user=auth.currentUser;
             const status=document.getElementById('plus-status');
-            if(!user||!ADMIN_EMAILS.includes(user.email)||plusBusy)return;
+            if(!user||!isAdminUser(user)||plusBusy)return;
             if(!user.emailVerified){status.textContent='Verify your administrator email from your account profile first.';return;}
             plusBusy=true;
             try {
                 const email=document.getElementById('plus-email').value.trim().toLowerCase();
                 const key=plusEmailKey(email);
                 const grantRef=ref(db,'plus_members/'+key);
+                const grant=(await get(grantRef)).val();
                 if(action==='check'){
-                    const grant=(await get(grantRef)).val();
-                    status.textContent=grant?.enabled===true?'Plus grant is active.':'No active Plus grant.';
+                    if(!grant){status.textContent='No Plus grant.';return;}
+                    document.getElementById('plus-name').value=grant.name||'';
+                    if(grant.expiresAt){const d=new Date(grant.expiresAt);document.getElementById('plus-expiry').value=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
+                    status.textContent=grant.enabled&&grant.expiresAt>Date.now()?'Active until '+new Date(grant.expiresAt).toLocaleString():'Expired or revoked.';
                     return;
                 }
                 if(!['grant','revoke'].includes(action))return;
-                if(!confirm((action==='grant'?'Grant read-only Plus for ':'Revoke Plus for ')+email+'?'))return;
+                if(action==='revoke'){
+                    if(!grant){status.textContent='No Plus grant to revoke.';return;}
+                    if(!confirm('Revoke Plus for '+email+'?'))return;
+                    if(auth.currentUser?.uid!==user.uid)return;
+                    await set(grantRef,{...grant,enabled:false,updatedAt:Date.now(),updatedBy:user.uid});
+                    status.textContent='Plus revoked. Any separately paid Pro access remains active.';return;
+                }
+                const name=document.getElementById('plus-name').value.trim();
+                const expiresAt=new Date(document.getElementById('plus-expiry').value+'T23:59:59.999').getTime();
+                if(!name||name.length>100||!Number.isFinite(expiresAt)||expiresAt<=Date.now())throw Error('Enter a name and a future expiry date.');
+                if(!confirm('Grant complimentary Plus to '+name+' ('+email+') until '+new Date(expiresAt).toLocaleString()+'?'))return;
                 if(auth.currentUser?.uid!==user.uid)return;
-                await set(grantRef,{email,enabled:action==='grant',updatedAt:Date.now(),updatedBy:user.uid});
-                status.textContent=action==='grant'?'Plus granted. Member must sign in with this verified email and active Pro access.':'Plus revoked.';
+                await set(grantRef,{email,name,expiresAt,enabled:true,updatedAt:Date.now(),updatedBy:user.uid});
+                status.textContent='Plus granted. Member signs in with this verified email.';
             } catch(err){status.textContent='Not saved: '+err.message+' (check server rules).';}
             finally{plusBusy=false;}
         };
         window.buildPaperCache = async function() {
             const user=auth.currentUser;
-            if(!user||!ADMIN_EMAILS.includes(user.email))return;
+            if(!user||!isAdminUser(user))return;
             const status=document.getElementById('paper-cache-status'),btn=document.getElementById('paper-cache-button');
             if(!user.emailVerified){status.textContent='Verify your administrator email first.';return;}
             btn.disabled=true;
@@ -1697,7 +1694,7 @@
             finally{btn.disabled=false;}
         };
         window.generateTestJSON = async function() {
-            if(!auth.currentUser || !ADMIN_EMAILS.includes(auth.currentUser.email)) return;
+            if(!auth.currentUser || !isAdminUser(auth.currentUser)) return;
             const btn = document.getElementById('btn-generate-test');
             btn.innerText = "Fetching Database..."; btn.disabled = true;
             const targetExam = document.getElementById('admin-exam-select').value;

@@ -179,7 +179,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-        import { getDatabase, ref, get, update } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+        import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 
         // --- 1. CONFIGURATION ---
         const firebaseConfig = {
@@ -190,9 +190,11 @@
         };
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
-        const db = getDatabase(app);
+        const functions = getFunctions(app, "us-central1");
+        const createPaymentOrder = httpsCallable(functions, "createPaymentOrder");
+        const verifyPaymentOrder = httpsCallable(functions, "verifyPaymentOrder");
 
-        const RZP_KEY_ID = "rzp_live_SDVpg3TnFNQeS5"; 
+ 
         
         const GOOGLE_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLScmD2mnN4Iosoz_AFrgJwg9c3SCXek2tg11njRarHjrh6uuow/formResponse";
         
@@ -337,91 +339,50 @@
         }
 
         // --- 5. RAZORPAY PAYMENT ---
-        window.initiatePayment = function() {
+        window.initiatePayment = async function() {
             const name = document.getElementById('inp-name').value;
             const city = document.getElementById('inp-city').value;
             const phone = document.getElementById('inp-phone').value;
-
-            if(!name || !city || !phone) { alert("Please complete all fields."); return; }
-
+            const user=auth.currentUser, plan=selectedPlan, country=selectedCountry;
+            if(!user || !plan || !name || !city || !phone) { alert("Please sign in and complete all fields."); return; }
             const btn = document.getElementById('btn-pay-text');
-            btn.disabled = true; btn.innerText = "Connecting to Secure Gateway...";
-
-            var options = {
-                "key": RZP_KEY_ID,
-                "amount": Math.round(selectedPlan.price * 100), 
-                "currency": isIndia ? "INR" : "USD",
-                "name": "MedPYQ Pro",
-                "description": `${selectedPlan.name} (${selectedCountry})`,
-                "image": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgmZCvBG0AQGL_GETLyEhJk2AFjghV6myUYLndf7t7Ev0s7n2v3TGtrhnLo8pGCpW2AdN6FYNEzXLRSr1wGUfqwJOxmP4GMX_5O-Mm0TYjGbiXLYzB-E_2JnZwUzaNiWLsxN4zNO8wSDRe9_BgYm-D5ufatVrKQqu5BnWz57KPiOXq6iTuQTCUqSNMCxJ0/s1024/1763696369451.jpg",
-                "handler": function (response){ window.handleSuccess(response.razorpay_payment_id); },
-                "prefill": { "name": name, "email": currentUserEmail, "contact": phone },
-                "theme": { "color": "#0f2b52" },
-                "modal": { "ondismiss": function() { btn.disabled = false; updatePayButton(); } }
-            };
-
-            var rzp = new Razorpay(options);
-            rzp.on('payment.failed', function (response){ 
-                alert("Payment Failed: " + response.error.description); 
-                btn.disabled = false; updatePayButton();
-            });
-            rzp.open();
-        }
-
-        // --- 6. FIREBASE UPGRADE & SILENT SUBMIT (WITH STACKING LOGIC) ---
-        window.handleSuccess = async function(paymentId) {
-            document.getElementById('view-pricing').classList.add('hidden');
-            document.getElementById('view-loading').classList.remove('hidden');
-
-            const name = document.getElementById('inp-name').value;
-            const city = document.getElementById('inp-city').value;
-            const phone = document.getElementById('inp-phone').value;
-
-            // Convert selected plan months to milliseconds
-            const timeToAdd = selectedPlan.months * 30 * 24 * 60 * 60 * 1000;
-
+            if(btn.disabled)return;
+            btn.disabled=true; btn.innerText="Connecting to Secure Gateway...";
+            let order;
             try {
-                // Fetch the user's current data to implement stacking
-                const userRef = ref(db, `users/${currentUserUid}`);
-                const snapshot = await get(userRef);
-                const userData = snapshot.val() || {};
-                
-                let currentExpiry = userData.planExpiry || 0;
-                let baseTime = Date.now();
-                
-                // STACKING LOGIC: If the user still has an active subscription, stack the new days on top
-                if (currentExpiry > Date.now()) {
-                    baseTime = currentExpiry;
+                order=(await createPaymentOrder({planId:plan.id})).data;
+                if(auth.currentUser?.uid!==user.uid || !order?.orderId || order.amount!==Math.round(plan.price*100) || order.currency!==(isIndia?"INR":"USD")){
+                    throw new Error("Account or price changed. Refresh before paying.");
                 }
-                
-                const newExpiryTimestamp = baseTime + timeToAdd;
-
-                // Update Firebase Realtime Database with the new stacked expiry date
-                await update(userRef, {
-                    email: currentUserEmail,
-                    accessLevel: 'pro',
-                    plan: selectedPlan.name,
-                    planExpiry: newExpiryTimestamp,
-                    lastPaymentId: paymentId,
-                    updatedAt: Date.now()
+                const rzp=new Razorpay({
+                    key:order.keyId, order_id:order.orderId, amount:order.amount, currency:order.currency,
+                    name:"MedPYQ Pro", description:plan.name,
+                    prefill:{name,email:user.email,contact:phone}, theme:{color:"#0f2b52"},
+                    handler:async response=>{
+                        document.getElementById('view-pricing').classList.add('hidden');
+                        document.getElementById('view-loading').classList.remove('hidden');
+                        const paymentId=response.razorpay_payment_id;
+                        try {
+                            const result=(await verifyPaymentOrder({orderId:order.orderId,paymentId,signature:response.razorpay_signature})).data;
+                            if(result.status!=='active')throw Error('Capture pending');
+                            silentGoogleFormSubmit(name,user.email,city,phone,country,plan.name+" ("+plan.display+")",paymentId);
+                            alert("Payment verified. Your Pro access has been activated or extended.");
+                        } catch(error) {
+                            console.error("Verification pending",error.code||error.message);
+                            alert("Payment verification is pending. Do not pay again. Your access will activate automatically when the captured payment is confirmed. If needed, contact support with Payment ID: "+paymentId);
+                        }
+                        window.location.href="index.html";
+                    },
+                    modal:{ondismiss:()=>{btn.disabled=false;updatePayButton();}}
                 });
-
-                // Submit silently to Google Forms
-                silentGoogleFormSubmit(name, currentUserEmail, city, phone, selectedCountry, selectedPlan.name + " (" + selectedPlan.display + ")", paymentId);
-
-                // Redirect back to Home Page
-                setTimeout(() => { 
-                    alert("Success! Your Pro Access has been activated/extended.");
-                    window.location.href = "index.html"; 
-                }, 2000);
-
-            } catch (error) {
-                console.error(error);
-                alert("Payment was successful but database update failed. Please contact support with Payment ID: " + paymentId);
-                document.getElementById('view-loading').classList.add('hidden');
-                document.getElementById('view-pricing').classList.remove('hidden');
+                rzp.on('payment.failed',()=>{alert("Payment not completed. Check your payment status before retrying.");});
+                rzp.open();
+            } catch(error) {
+                console.error("Order creation failed",error.code||error.message);
+                alert("Unable to start secure checkout. No payment was requested. Please try again later.");
+                btn.disabled=false;updatePayButton();
             }
-        }
+        };
 
         // --- 7. HIDDEN IFRAME FORM SUBMITTER ---
         function silentGoogleFormSubmit(name, email, city, phone, country, plan, payId) {

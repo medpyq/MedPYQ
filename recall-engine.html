@@ -178,6 +178,7 @@
     <script type="module">
         import {canonicalSubject,readCorrections,refreshCorrections,examFromId,SUBJECT_KEYS} from './question-sync.mjs';
         import {mapLimit} from "./app-core.mjs";
+        import {studyMembership} from "./roles.mjs";
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, update } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
@@ -217,6 +218,9 @@
             if (!user) { window.location.href = "index.html"; return; }
 
             try {
+                const membership=await studyMembership(user,async path=>(await get(ref(db,path))).val());
+                if(auth.currentUser?.uid!==user.uid)return;
+                if(!membership.pro){alert("Study membership required.");window.location.href="premium.html";return;}
                 // Fetch the tiny bookmarks payload over normal WebSocket
                 const snap = await get(ref(db, `users/${user.uid}/bookmarks`));
                 allBookmarksData = snap.val() || {};
