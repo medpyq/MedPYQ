@@ -1073,6 +1073,7 @@
     
     <script type="module">
         import {questionRefId} from './fmge-ids.mjs';
+        import {FMGE_SESSIONS, fmgePaperQuestions, dedupeFmgePool} from './fmge-live-test.mjs?v=8';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
@@ -1195,7 +1196,7 @@
             const filteredTests = AVAILABLE_TESTS.filter(t => t.exam === selectedExam);
             
             if (selectedExam === 'FMGE') {
-                for (const session of [{key:'january-2026',title:'FMGE January 2026'},{key:'july-2025',title:'FMGE July 2025'}]) for (const part of [1, 2]) {
+                for (const session of FMGE_SESSIONS) for (const part of [1, 2]) {
                     const range = part === 1 ? 'Q1–150' : 'Q151–300';
                     html += `<div class="test-card">
                         <div class="test-header"><div class="test-title">${session.title} Part ${part}</div><div class="tag-pro">PRO</div></div>
@@ -1246,7 +1247,6 @@
             if (window.isUserPro !== true || !auth.currentUser) { document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
             btn.disabled = true; btn.textContent = 'Loading questions...';
             try {
-                const {fmgePaperQuestions, FMGE_SESSIONS} = await import('./fmge-live-test.mjs?v=7');
                 const paper = FMGE_SESSIONS.find(p => p.key === session);
                 if (!paper) throw new Error('Unknown FMGE session');
                 const snap = await get(ref(db, 'question_banks/fmge'));
@@ -1592,7 +1592,6 @@
                     }
                 });
                 if (targetExam === 'fmge') {
-                    const {dedupeFmgePool} = await import('./fmge-live-test.mjs?v=7');
                     finalQuestions = dedupeFmgePool(finalQuestions);
                 }
                 finalQuestions.sort(() => 0.5 - Math.random());
@@ -1665,7 +1664,6 @@
                     btn.innerHTML = 'Generate & Start Test'; btn.disabled = false; return;
                 }
                 if (selectedExam === 'FMGE') {
-                    const {dedupeFmgePool} = await import('./fmge-live-test.mjs?v=7');
                     pool = dedupeFmgePool(pool);
                 }
                 pool.sort(() => 0.5 - Math.random());

@@ -31,3 +31,16 @@ assert.equal(fmgePaperQuestions({anatomy:[july('F301')]},'july-2025',2).length,0
 assert.equal(dedupeFmgePool([july('F301'),july('F301'),q('F301'),q('F301')]).length,2);
 assert.throws(()=>fmgePaperQuestions(combined,'wrong',1),RangeError);
 console.log('July Part 1 and 2: 150 unique questions each, exact boundaries, separate dates, January regression passed.');
+
+// January 2025 occupies F601–F900 and cannot overlap earlier sessions.
+const jan25=id=>q(id,'2025 January');
+const three={...combined,physiology:Array.from({length:300},(_,i)=>jan25('F'+(601+i))),pathology:[jan25('F601'),jan25('F750'),jan25('F751'),jan25('F900'),jan25('F600'),jan25('F901'),july('F601')]};
+for(const [session,offset] of [['january-2026',0],['july-2025',300],['january-2025',600]]){
+ for(const part of [1,2]){
+  const got=fmgePaperQuestions(three,session,part).map(x=>x.q);
+  assert.deepEqual(got,Array.from({length:150},(_,i)=>'F'+(offset+(part-1)*150+i+1)));
+ }
+}
+assert.equal(dedupeFmgePool([jan25('F601'),jan25('F601'),july('F601')]).length,2);
+assert.equal(fmgePaperQuestions({anatomy:[jan25('F601')]},'january-2025',2).length,0);
+console.log('All six test ranges pass; January 2025 has isolated ID ranges and duplicate filtering.');
