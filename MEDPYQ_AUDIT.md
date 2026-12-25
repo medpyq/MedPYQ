@@ -1,0 +1,53 @@
+# MedPYQ reliability and performance audit
+
+Scope: home, QBank navigation, exam tests, custom quizzes, analytics, recall, discussions, membership and importer. Guest navigation was checked on the live GitHub Pages project URL. Authenticated flows and production Firebase rules could not be verified. No existing questions, assets, paid accounts, database records or rules have been modified by this change.
+
+## First pass (this PR)
+
+- Dashboard: load Chart.js only on Analysis; short-lived, account-scoped read coalescing; no medicine-bank request for guests; explicit retry and empty state for QOTD; subject mastery visible even before first mock.
+- Tests: stable test IDs including each FMGE session/part, correct exam metadata for history and bookmarks, absolute deadline, paper-specific recovery, save status and retry, review validation against stored question order, explicit incomplete-paper prompt. Custom quiz records appear in Analysis but historical random-quiz replay is not included. Existing custom-practice scoring (+4/-1) is preserved; FMGE full papers remain +1/0. Custom quiz handoff uses sessionStorage instead of unscoped persistent question payloads.
+- Custom quiz: four concurrent subject reads, fair shuffle, CMS subject list restricted to supported subjects.
+- QBank: parallel independent reads for questions/bookmarks/solved progress; only the membership fields are requested rather than the full account node.
+- Active Recall: authenticated SDK reads and bounded concurrency, indexed lookup per subject, stale request guard, and truthful completion if cards cannot be loaded.
+- Discussions: plain-text rendering and scoped listener cleanup on card changes/close. Existing discussion authorship and authorization rules remain unchanged.
+
+## Next improvements (separate migration)
+
+1. Verify all deployed Firebase security rules with the Emulator Suite (guest, free, paid, expired, admin, other user's UID). Separate server-owned subscription/role data from user-writable progress; use consistent server-authoritative entitlements. Review public static mock JSON and image access against the desired licensing/access policy. UI gates are not access-control rules.
+2. Create a paper-specific read model for each FMGE session and part, backed by one canonical question record per ID. Keep subject/chapter indexes as references. Update the importer to maintain the read model atomically and run a non-destructive reconciliation before switching readers. Existing full-bank reads are still expensive; caching only avoids repeated reads during a short dashboard session.
+3. Add paginated QBank and search indexes, separate test summaries from answer sheets, lazy-load linked question data, compress images and load below-the-fold assets on demand. Avoid caching premium content in shared/public caches.
+4. Split the large HTML files into shared modules for data access, authentication, exam catalog, rendering and UI. Add automated browser tests and a Firebase emulator fixture. Measure first-load time, downloaded bytes, QBank open time and test start time on a representative mobile connection before/after.
+5. Review device-session concurrency, transactional streak updates, payment fulfillment, comment/report moderation, bookmarks across multi-tagged question IDs and importer validation/rollback. Do not change production subscription rules or data until these are tested.
+
+## Regression checklist before merge
+
+- Guest: home, QBank, Tests, QOTD message, login gate.
+- Free/expired/paid/admin: access behavior agrees across dashboard, viewer and test engine.
+- Test: start, background/reopen, reload and resume, submit, fail/retry save, review and reattempt; check correct/incorrect/skipped calculations; verify FMGE Part 1 and Part 2 are distinct in history.
+- Quiz: all/unattempted/incorrect, supported CMS subjects and empty selection, FMGE deduplication, custom quiz summary and current-session review.
+- Analysis: no mocks but QBank practice, several exam histories, chart CDN failure, fast exam switching.
+- Recall: due/all modes, missing or inaccessible questions, legacy January references, save review schedule.
+- QBank: filters, bookmarks, solved persistence, discussion edit/delete, switching cards and links.
+- Importer: preview and dry-run with a synthetic fixture; no real import in this audit.
+
+Local checks: `node --test app-core.test.mjs` (7 tests) and `node --check` for extracted JS scripts from all four modified HTML documents. These are not substitutes for signed-in browser tests or rules tests.
+
+## Follow-up: all exams, Flutter compatibility, read-only Plus, and cost control
+
+- Verified all 25 listed static JSON files (9 NEET-PG, 10 INI-CET, 6 CMS) exist at their existing repository paths and begin with a JSON array; inspected representative ID/subject fields across the catalog. This is not an end-to-end medical-content or authenticated test run. FMGE has 16 dynamic paper identities.
+- Kept static JSON on GitHub Pages; moving it to Firebase would add database storage/download consumption, with no demonstrated speed advantage. FMGE uses optional complete per-paper snapshots generated once by the admin dashboard. The reader checks the requested cache first and falls back to the existing bank if missing, invalid, or denied. No caches have been written to production in this PR. Rebuild after question bank imports or structural edits. Answers/explanations are checked from live corrections when grading/reviewing; existing attempts retain their recorded score while historical explanation screens show current keys.
+- New shared correction logic matches exam and question ID, including legacy FMGE references; maps the corrected option text to the corresponding letter in each copy to avoid grading a reordered test incorrectly. Admin Save/Undo/Redo write matching bank copies and existing subject override nodes in one multi-location update. If any copy is ambiguous the plan aborts before write. Current deployed rules must allow the atomic update and authorize read-only override reads for entitled students. Do not run a bulk importer concurrently with question edits. Existing past edits are read at test submission/review, QOTD and Active Recall; older inconsistent or missing metadata requires admin reconciliation, not speculative changes.
+- Concept clusters now reconstruct reciprocal membership from existing curated links. Overlapping named concepts stay distinct. Broken links are excluded instead of fabricating questions. Admin-only concept search proposes candidates across the four banks for explicit review and selection; it does not automatically create medically unreliable links. The full concept coverage still depends on curated links; unlinked questions have not been falsely linked.
+- Plus is a distinct **read-only advanced study entitlement** layered on an active Pro subscription. Admin enters a verified email, grants/revokes/checks access. Plus may view and navigate advanced cross-exam decks, but never receives the admin writer role, bulk export/import, membership management, or content-editor capabilities. Members can still write their own progress, bookmarks and discussions. Existing ordinary Pro access is unchanged. If Plus is intended to include complimentary Pro, that needs an explicit entitlement/rules decision. Email verification is required to prevent an unverified user claiming someone else's grant.
+- Advanced study banks load only on opening the fan deck or the editor and are reused in that page. Home avoids reading full mock history until Tests/Analysis are opened. QOTD uses a bounded daily indexed key query with a small 31-question fallback (short banks may cycle more frequently). Existing answers, bookmarks, progress and IDs are preserved. Recall now saves grade and schedule together, repairs old test bookmark exam/subject aliases when possible and does not advance after a failed save.
+- Web routes, existing query parameters, Firebase paths for actual bank/history/progress, and existing Flutter wrapper are unchanged. Custom quiz handoff uses session storage plus UID-scoped local fallback expiring after 24h; no Flutter build is needed when the wrapper loads the hosted site. Native Android WebView must still be tested, including back, refresh, background resume, email verification and session persistence.
+- The Firebase example is **only an additive rules fragment** for the two new paths. Do not publish it as the full database rule set. Before merge, retrieve the current deployed rules and integrate/test these additions while preserving all existing paths. If a permissive ancestor grants writes, restrictive child rules cannot override it. Verify actual regular/Plus/expired/admin access and prevent unauthorized writes to role grants, bank edits and paper caches. Do not make existing premium questions public. No live rules or data have been changed.
+- Firebase billing depends on stored bytes and outbound traffic. Keep images/static papers off RTDB, use per-paper reads, keep advanced reads lazy, avoid recurring polling, and monitor RTDB Usage. Verify monthly usage against Spark quotas (1 GB stored / 10 GB downloaded at the time checked); Blaze budget alerts are not hard spending limits. No guarantee of zero cost without measured usage.
+
+Follow-up local regression suite: `node --test app-core.test.mjs question-sync.test.mjs` (18 tests). All modified page scripts pass syntax checks. Firebase emulator rules tests and signed-in WebView/browser tests remain mandatory before deployment.
+
+## Supplied live rules and payment/Plus follow-up
+
+The full replacement candidate is now `database.rules.json` (supersedes the previous additive example). The supplied rules allowed users to set their own subscription status and other entitlement fields; publishing only the new path additions would not solve it. The existing checkout also granted Pro directly in the browser. Added secure server order creation and captured-payment verification, a signed webhook, transaction-based idempotent expiry updates, and verified admin-controlled complimentary Plus grants with a name and expiry. All four study pages now recognize the same access policy, while preserving legacy paid fields and providing Plus without purchase. Existing status-only subscriptions need independent reconciliation before deployment.
+
+See `PAYMENT_AND_RULES_DEPLOYMENT.md` for staged tests, secrets, billing and cutover. The supplied three administrator addresses are now aligned and require email verification. Local 24 tests and JS syntax checks have passed; no production rules, membership data, payment credentials, or Functions have been deployed. Emulator and signed-in browser/Flutter testing are still required.

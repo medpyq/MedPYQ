@@ -1,0 +1,1 @@
+{"name":"medpyq-rules-tests","private":true,"type":"module","dependencies":{"@firebase/rules-unit-testing":"^4.0.1","firebase":"^11.0.2"},"scripts":{"test":"node --test rules.test.mjs"}}

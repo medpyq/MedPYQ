@@ -12,7 +12,7 @@
     <link href='https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap' rel='stylesheet'/>
     <link href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css' rel='stylesheet'/>
     
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
 
     <style>
     :root {
@@ -782,7 +782,7 @@
         </div>
     </div>
     <div id="admin-modal-overlay">
-        <div class="modal-card">
+        <div class="modal-card" style="max-height:86vh;overflow:auto">
             <div class="modal-icon" style="background:#fef2f2; color:#dc2626;"><i class="fas fa-file-code"></i></div>
             <h2 style="color:#0f2b52;">Generate Mock Test</h2>
             <p><a href="admin-importer.html" style="font-weight:700;color:#0f2b52;">Open Admin Question Importer</a></p>
@@ -801,7 +801,29 @@
                 <input type="number" id="admin-num-qs" class="auth-input" value="200" min="10" max="300"/>
             </div>
             <button class="btn-primary" id="btn-generate-test" onclick="window.generateTestJSON()" style="background:#dc2626; margin-bottom: 10px;">Generate & Download</button>
-            <button class="btn-secondary" onclick="document.getElementById('admin-modal-overlay').style.display='none'">Cancel</button>
+            <details style="text-align:left;margin:12px 0;padding:12px;border:1px solid #e2e8f0;border-radius:10px">
+                <summary style="cursor:pointer;font-weight:800;color:#0f2b52;">Plus members</summary>
+                <p style="font-size:.82rem">Grant a close friend complimentary Pro and advanced study access until an expiry date. No admin editing or imports.</p>
+                <label for="plus-email" class="auth-label">Member email</label>
+                <input id="plus-email" type="email" class="auth-input" placeholder="member@example.com" autocomplete="off">
+                <label for="plus-name" class="auth-label" style="margin-top:8px">Member name</label>
+                <input id="plus-name" type="text" class="auth-input" maxlength="100" placeholder="Friend's name" autocomplete="off">
+                <label for="plus-expiry" class="auth-label" style="margin-top:8px">Access through (end of local day)</label>
+                <input id="plus-expiry" type="date" class="auth-input">
+                <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+                    <button type="button" class="btn-primary" onclick="window.managePlus('grant')">Grant Plus</button>
+                    <button type="button" class="btn-secondary" onclick="window.managePlus('revoke')">Revoke Plus</button>
+                    <button type="button" class="btn-secondary" onclick="window.managePlus('check')">Check</button>
+                </div>
+                <p id="plus-status" role="status" style="font-size:.8rem;overflow-wrap:anywhere"></p>
+            </details>
+            <details style="text-align:left;margin:12px 0;padding:12px;border:1px solid #e2e8f0;border-radius:10px">
+                <summary style="cursor:pointer;font-weight:800;color:#0f2b52;">FMGE paper cache</summary>
+                <p style="font-size:.82rem">Preview complete papers and build small per-paper Firebase caches. Existing question banks are not changed.</p>
+                <button id="paper-cache-button" class="btn-primary" onclick="window.buildPaperCache()">Preview &amp; build</button>
+                <p id="paper-cache-status" role="status" style="font-size:.8rem;white-space:pre-wrap"></p>
+            </details>
+            <button class="btn-secondary" onclick="document.getElementById('admin-modal-overlay').style.display='none'">Close</button>
         </div>
     </div>
 
@@ -959,7 +981,8 @@
             if(activeCard) activeCard.classList.add('active');
             
             closeSidebar();
-            if (window.renderPerformance && window.currentUserUid) {
+            if (document.getElementById('view-home').classList.contains('active') && window.loadInlineQOTD) window.loadInlineQOTD();
+            if (window.renderPerformance && window.currentUserUid && (document.getElementById('view-tests').classList.contains('active')||document.getElementById('view-performance').classList.contains('active'))) {
                 window.renderPerformance(window.currentUserUid);
             } else if (window.renderTestsTab) {
                 window.renderTestsTab([]);
@@ -1010,7 +1033,7 @@
         
         window.navigateToSubject = function(subject) {
             if (!navigator.onLine) { showOfflineScreen(); return; }
-            if (window.isUserPro === false) { document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
+            if (window.isUserPro !== true) { document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
             const currentExam = localStorage.getItem('selectedExam') || 'NEET-PG';
             const formattedSubject = subject.toLowerCase().replace(/\s+/g, '-');
             window.location.href = `viewer.html?exam=${currentExam}&subject=${formattedSubject}`;
@@ -1018,7 +1041,7 @@
         
         window.navigateToTest = function(testFile, reviewId = null) {
             if (!navigator.onLine) { showOfflineScreen(); return; }
-            if (window.isUserPro === false) { document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
+            if (window.isUserPro !== true) { document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
             
             let url = `test-engine.html?testFile=${testFile}`;
             if(reviewId) url += `&reviewId=${reviewId}`;
@@ -1029,6 +1052,8 @@
             document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
             document.getElementById('view-' + screenName).classList.add('active');
             window.scrollTo(0,0);
+            if (['performance','tests'].includes(screenName) && window.currentUserUid && window.renderPerformance) window.renderPerformance(window.currentUserUid);
+            if(screenName==='home'&&window.loadInlineQOTD)window.loadInlineQOTD();
             document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
             if(element) {
                 element.classList.add('active');
@@ -1045,6 +1070,8 @@
         window.addEventListener('offline', showOfflineScreen);
         
         function updateSidebarDisplay(email, statusText, isExpired, validityDays) {
+            const safeEmailNode = document.createElement('span'); safeEmailNode.textContent = email;
+            const safeEmail = safeEmailNode.innerHTML;
             const userTitle = document.querySelector('.user-info h3');
             const userSub = document.querySelector('.user-info p');
             
@@ -1052,7 +1079,7 @@
                 if(userTitle) { userTitle.innerText = "Pro Member"; }
                 if(userSub) { 
                     userSub.innerHTML = `
-                        <div style='color: white; font-size: 0.85rem; margin-bottom: 5px;'>${email}</div>
+                        <div style='color: white; font-size: 0.85rem; margin-bottom: 5px;'>${safeEmail}</div>
                         <div style='color: #22c55e; font-weight: bold; margin-bottom: 8px;'>Validity: ${validityDays}</div>
                         <button onclick="window.openSecureCheckout('premium.html')" style="background: var(--app-gold); color: var(--app-blue); border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.75rem; font-weight: 800; cursor: pointer; text-transform: uppercase; width: 100%; text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">Extend</button>
                     `; 
@@ -1072,11 +1099,15 @@
     </script>
     
     <script type="module">
+        import {fmgeTestId, recordsForExam, mapLimit, shuffle, escapeHTML} from './app-core.mjs';
+        import {storeHandoff,applyCorrection,correctionFor} from './question-sync.mjs';
+        import {plusEmailKey,isAdminUser,studyMembership} from './roles.mjs';
+        import {buildFmgePaperCache,validateFmgeCache} from './paper-cache.mjs';
         import {questionRefId} from './fmge-ids.mjs';
         import {FMGE_SESSIONS, fmgePaperQuestions, dedupeFmgePool} from './fmge-live-test.mjs?v=13';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-        import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+        import { getDatabase, ref, get, set, onValue, query, orderByKey, startAt, limitToFirst } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
         
         const firebaseConfig = { 
             apiKey: "AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE", 
@@ -1096,8 +1127,6 @@
                 });
             }).catch((error) => { console.warn("Analytics blocked by browser or extension"); });
             
-        const ADMIN_EMAILS = ["educateindiainstitute@gmail.com", "pankajkumarmahto1009@gmail.com"];
-        const SUB_DB = { 'pankajmahto109@gmail.com': '2025-12-31', 'pankajkumarmahto1009@gmail.com': '2026-12-31', 'educateindiainstitute@gmail.com': '2029-01-31' };
         
         window.authApp = {
             mode: 'signup',
@@ -1146,6 +1175,15 @@
                 });
             },
             logout: function() { signOut(auth).then(() => location.reload()); },
+            verifyEmail: async function() {
+                const user=auth.currentUser;if(!user)return;
+                try {
+                    await user.reload();
+                    if(user.emailVerified){await user.getIdToken(true);location.reload();return;}
+                    await sendEmailVerification(user);
+                    alert('Verification email sent. Open the link, then return and tap Verify email again.');
+                } catch(err){alert('Verification failed: '+err.message);}
+            },
             renderUI: function() {
                 const container = document.getElementById('auth-box-content');
                 if(!container) return;
@@ -1153,7 +1191,7 @@
                 
                 if (user) {
                     const displayName = user.displayName || user.email.split('@')[0];
-                    container.innerHTML = `<div class="modal-icon" style="background:#dcfce7; color:#166534;"><i class="fas fa-user-check"></i></div><h2>${displayName}</h2><p>${user.email}</p><button class="btn-primary" onclick="window.authApp.logout()">Sign Out</button><button class="btn-secondary" onclick="window.authApp.close()">Close</button>`;
+                    container.innerHTML = `<div class="modal-icon" style="background:#dcfce7; color:#166534;"><i class="fas fa-user-check"></i></div><h2>${escapeHTML(displayName)}</h2><p>${escapeHTML(user.email)}</p>${!user.emailVerified?'<button class="btn-secondary" onclick="window.authApp.verifyEmail()">Verify email</button>':''}<button class="btn-primary" onclick="window.authApp.logout()">Sign Out</button><button class="btn-secondary" onclick="window.authApp.close()">Close</button>`;
                 } else {
                     let html = '<div class="modal-icon"><i class="fas fa-lock"></i></div>';
                     
@@ -1198,10 +1236,12 @@
             if (selectedExam === 'FMGE') {
                 for (const session of FMGE_SESSIONS) for (const part of [1, 2]) {
                     const range = part === 1 ? 'Q1–150' : 'Q151–300';
+                    const attempt = historyArr.find(h => h.testFile === fmgeTestId(session.key,part) && /^[a-zA-Z0-9_-]+$/.test(h.id));
                     html += `<div class="test-card">
-                        <div class="test-header"><div class="test-title">${session.title} Part ${part}</div><div class="tag-pro">PRO</div></div>
+                        <div class="test-header"><div class="test-title">${session.title} Part ${part}</div><div class="tag-pro">${attempt?'Attempted':'PRO'}</div></div>
                         <div class="test-meta" style="margin-bottom:15px;">${range} &bull; Imported questions &bull; +1 / 0</div>
-                        <button onclick="window.startLiveFmgePaper(this, '${session.key}', ${part})" style="width:100%;padding:10px;border-radius:8px;border:none;background:var(--app-blue);color:white;font-weight:bold;cursor:pointer;">Start Test</button>
+                        ${attempt ? `<button onclick="window.startLiveFmgePaper(this, '${session.key}', ${part}, '${attempt.id}')" style="width:100%;padding:10px;border:0;border-radius:8px;background:var(--app-blue);color:white;font-weight:bold;margin-bottom:8px;">Review Test</button>` : ''}
+                        <button onclick="window.startLiveFmgePaper(this, '${session.key}', ${part})" style="width:100%;padding:10px;border-radius:8px;border:none;background:var(--app-blue);color:white;font-weight:bold;cursor:pointer;">${attempt?'Reattempt / Resume':'Start Test'}</button>
                     </div>`;
                 }
             }
@@ -1210,7 +1250,7 @@
                 return;
             }
             filteredTests.forEach(test => {
-                const attempts = historyArr.filter(h => h.testFile === test.file);
+                const attempts = historyArr.filter(h => h.testFile === test.file && /^[a-zA-Z0-9_-]+$/.test(h.id));
                 const hasAttempted = attempts.length > 0;
                 
                 if(hasAttempted) {
@@ -1242,51 +1282,73 @@
             container.innerHTML = html;
         };
 
-        window.startLiveFmgePaper = async function(btn, session, part = 1) {
+        window.startLiveFmgePaper = async function(btn, session, part = 1, reviewId = null) {
             if (part !== 1 && part !== 2) return;
             if (window.isUserPro !== true || !auth.currentUser) { document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
+            const uid = auth.currentUser.uid;
+            const originalLabel = btn.textContent;
             btn.disabled = true; btn.textContent = 'Loading questions...';
             try {
                 const paper = FMGE_SESSIONS.find(p => p.key === session);
                 if (!paper) throw new Error('Unknown FMGE session');
-                const snap = await get(ref(db, 'question_banks/fmge'));
-                const questions = fmgePaperQuestions(snap.val(), session, part);
+                let questions=null;
+                try {
+                    const cachePath='test_papers/fmge/'+fmgeTestId(session,part);
+                    const cached=await cachedRead(uid,cachePath);
+                    questions=validateFmgeCache(cached.val(),session,part);
+                } catch(err) { console.debug('Paper cache unavailable, using existing bank',err); }
+                if (!questions) {
+                    const snap=await cachedRead(uid,'question_banks/fmge');
+                    questions=fmgePaperQuestions(snap.val(),session,part);
+                }
                 if (!questions.length) { alert(`No ${paper.title} Part ${part} questions have been imported yet.`); return; }
-                localStorage.setItem('medpyq_custom_quiz', JSON.stringify(questions));
-                localStorage.setItem('medpyq_custom_config', JSON.stringify({
-                    title: `${paper.title} Part ${part}`, time: questions.length, exam: 'fmge', livePaper: true, session, part
-                }));
-                window.location.href = 'test-engine.html?customTest=true';
+                if (auth.currentUser?.uid !== uid || window.isUserPro !== true) return;
+                if (!reviewId && questions.length !== 150 && !confirm(`This paper currently contains ${questions.length}/150 questions. Start the available questions?`)) return;
+                storeHandoff(sessionStorage,localStorage,{uid,questions,config:{
+                    title: `${paper.title} Part ${part}`, time: questions.length, exam: 'fmge', livePaper: true, session, part, testId: fmgeTestId(session,part)
+                }});
+                window.location.href = 'test-engine.html?customTest=true' + (reviewId ? '&reviewId='+encodeURIComponent(reviewId) : '');
             } catch (err) { console.error(err); alert('Unable to load the FMGE test. Check access and try again.'); }
-            finally { btn.disabled = false; btn.textContent = 'Start Test'; }
+            finally { btn.disabled = false; btn.textContent = originalLabel; }
         };
 
         window.startLiveFmgeJanuary = (btn, part = 1) => window.startLiveFmgePaper(btn, 'january-2026', part);
 
+        // Scope temporary reads to the signed-in account. Never persist question banks.
+        const reads = new Map();
+        function cachedRead(uid,path) {
+            const key = uid + ':' + path;
+            const cached = reads.get(key);
+            if (cached && cached.expires > Date.now()) return cached.promise;
+            const entry = {expires:Date.now()+30000,promise:null};
+            entry.promise = get(ref(db,path)).catch(e=>{ if(reads.get(key)===entry) reads.delete(key); throw e; });
+            reads.set(key,entry);
+            setTimeout(()=>{if(reads.get(key)===entry) reads.delete(key);},30000);
+            return entry.promise;
+        }
+        let chartPromise;
+        function loadCharts() {
+            if (window.Chart) return Promise.resolve();
+            if (!chartPromise) chartPromise = new Promise((resolve,reject)=>{
+                const script = document.createElement('script');
+                script.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js';
+                script.onload = resolve;
+                script.onerror = ()=>{script.remove(); chartPromise=null; reject(new Error('Charts unavailable'));};
+                document.head.appendChild(script);
+            });
+            return chartPromise;
+        }
+        let performanceRequest = 0;
         window.renderPerformance = async function(uid) {
             const container = document.getElementById('performance-list');
+            const exam = selectedExam, request = ++performanceRequest;
+            const current = () => request === performanceRequest && auth.currentUser?.uid === uid && selectedExam === exam;
             try {
-                const historySnap = await get(ref(db, `users/${uid}/testHistory`));
-                const historyObj = historySnap.val();
-                
-                if(!historyObj) {
-                    window.renderTestsTab([]); 
-                    container.innerHTML = '<div style="text-align:center; padding:40px; color:#94a3b8; background:white; border-radius:12px; box-shadow: 0 2px 10px rgba(0,0,0,0.02);"><i class="fas fa-chart-pie" style="font-size:3rem; margin-bottom:15px; opacity:0.5;"></i><br>No test history found. Take a mock test to unlock elite analytics.</div>';
-                    return;
-                }
-                
-                const allHistoryArr = Object.keys(historyObj).map(key => ({...historyObj[key], id: key})).reverse();
-                
-                const historyArr = allHistoryArr.filter(record => {
-                    const testDef = AVAILABLE_TESTS.find(t => t.file === record.testFile);
-                    return testDef && testDef.exam === selectedExam;
-                });
-                
+                const historySnap = await cachedRead(uid,`users/${uid}/testHistory`);
+                if (!current()) return;
+                const historyArr = recordsForExam(historySnap.val(),AVAILABLE_TESTS,exam);
                 window.renderTestsTab(historyArr);
-                if(historyArr.length === 0) {
-                    container.innerHTML = `<div style="text-align:center; padding:40px; color:#94a3b8; background:white; border-radius:12px; box-shadow: 0 2px 10px rgba(0,0,0,0.02);"><i class="fas fa-chart-pie" style="font-size:3rem; margin-bottom:15px; opacity:0.5;"></i><br>No test history found for ${selectedExam}. Take a mock test to unlock elite analytics.</div>`;
-                    return;
-                }
+                if (!document.getElementById('view-performance').classList.contains('active')) return;
                 let totalCorrect = 0; let totalWrong = 0; let totalSkipped = 0;
                 let scoreLabels = []; let scoreData = [];
                 historyArr.forEach(record => {
@@ -1297,11 +1359,12 @@
                 
                 const recentTests = historyArr.slice(0, 5).reverse();
                 recentTests.forEach(t => {
-                    scoreLabels.push(t.title.substring(0, 10));
+                    scoreLabels.push(String(t.title || 'Test').substring(0, 10));
                     scoreData.push(t.accuracy);
                 });
                 
-                const solvedSnap = await get(ref(db, `users/${uid}/solved/${selectedExam.toLowerCase()}`));
+                const solvedSnap = await cachedRead(uid,`users/${uid}/solved/${exam.toLowerCase()}`);
+                if (!current()) return;
                 const solvedData = solvedSnap.val() || {};
                 
                 let subjectHtml = `<h3 style="color:var(--app-blue); font-size:1.1rem; margin-top:30px; margin-bottom:15px;"><i class="fas fa-bullseye" style="color:var(--app-gold);"></i> Subject Mastery</h3><div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:15px; margin-bottom: 30px;">`;
@@ -1323,7 +1386,7 @@
                         subjectHtml += `
                         <div style="background:white; border-radius:12px; padding:15px; border:1px solid #e2e8f0; box-shadow:0 4px 15px rgba(0,0,0,0.02); transition: 0.2s;">
                             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                                <strong style="text-transform:capitalize; color:var(--app-blue); font-size:0.9rem;">${formattedSub}</strong>
+                                <strong style="text-transform:capitalize; color:var(--app-blue); font-size:0.9rem;">${escapeHTML(formattedSub)}</strong>
                                 <span style="font-weight:900; color:${color}; font-size:1rem; background:${bgLight}; padding:4px 8px; border-radius:8px;">${acc}%</span>
                             </div>
                             <div style="width:100%; background:#f1f5f9; border-radius:10px; height:8px; overflow:hidden;">
@@ -1356,29 +1419,38 @@
                     html += `
                     <div style="background:white; border-radius:12px; padding:20px; margin-bottom:15px; border:1px solid #e2e8f0; box-shadow:0 2px 10px rgba(0,0,0,0.02);">
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; border-bottom:1px solid #f1f5f9; padding-bottom:10px;">
-                            <div style="font-weight:800; color:var(--app-blue); font-size:1rem;">${record.title}</div>
-                            <div style="font-size:0.8rem; color:#64748b; font-weight:600; background:#f8fafc; padding:4px 10px; border-radius:6px;">${record.date}</div>
+                            <div style="font-weight:800; color:var(--app-blue); font-size:1rem;">${escapeHTML(record.title)}</div>
+                            <div style="font-size:0.8rem; color:#64748b; font-weight:600; background:#f8fafc; padding:4px 10px; border-radius:6px;">${escapeHTML(record.date)}</div>
                         </div>
                         <div style="display:flex; justify-content:space-between; text-align:center;">
                             <div>
-                                <div style="font-size:1.2rem; font-weight:800; color:var(--app-blue);">${record.score}</div>
+                                <div style="font-size:1.2rem; font-weight:800; color:var(--app-blue);">${escapeHTML(record.score)}</div>
                                 <div style="font-size:0.7rem; font-weight:700; color:#64748b; text-transform:uppercase;">Score</div>
                             </div>
                             <div>
-                                <div style="font-size:1.2rem; font-weight:800; color:#16a34a;">${record.accuracy}%</div>
+                                <div style="font-size:1.2rem; font-weight:800; color:#16a34a;">${escapeHTML(record.accuracy)}%</div>
                                 <div style="font-size:0.7rem; font-weight:700; color:#64748b; text-transform:uppercase;">Accuracy</div>
                             </div>
                             <div>
-                                <div style="font-size:1.2rem; font-weight:800; color:#ef4444;">${record.wrong}</div>
+                                <div style="font-size:1.2rem; font-weight:800; color:#ef4444;">${escapeHTML(record.wrong)}</div>
                                 <div style="font-size:0.7rem; font-weight:700; color:#64748b; text-transform:uppercase;">Incorrect</div>
                             </div>
                         </div>
                     </div>`;
                 });
                 
-                container.innerHTML = html;
                 if(window.accChartInstance) window.accChartInstance.destroy();
                 if(window.scoreChartInstance) window.scoreChartInstance.destroy();
+                container.innerHTML = html;
+                if (!historyArr.length) {
+                    container.querySelector('.chart-dashboard').innerHTML = '<p>No test attempts yet. Your QBank mastery is shown below.</p>';
+                    return;
+                }
+                try { await loadCharts(); } catch {
+                    if(current()) container.querySelector('.chart-dashboard').textContent = 'Charts unavailable. Your history and mastery remain available below.';
+                    return;
+                }
+                if(!current()) return;
                 const ctxAcc = document.getElementById('accChart').getContext('2d');
                 window.accChartInstance = new Chart(ctxAcc, {
                     type: 'doughnut',
@@ -1399,7 +1471,7 @@
                 });
             } catch (e) {
                 console.log(e);
-                window.renderTestsTab([]);
+                if(!current()) return;
                 container.innerHTML = '<div style="text-align:center; padding:40px; color:#ef4444;">Failed to load analytics.</div>';
             }
         };
@@ -1431,6 +1503,10 @@
         };
 
         onAuthStateChanged(auth, async (user) => {
+            reads.clear(); performanceRequest++;
+            qotdLoadedKey=null;
+            window.isUserPro = null;
+            window.isPlusUser = false;
             const loginBtn = document.getElementById('paywall-btn-login');
             const payBtn = document.getElementById('paywall-btn-pay');
             const adminFab = document.getElementById('admin-fab');
@@ -1478,11 +1554,10 @@
                 
                 let isPro = false; let validityText = null;
                 
-                window.renderPerformance(user.uid);
+                if(document.getElementById('view-tests').classList.contains('active')||document.getElementById('view-performance').classList.contains('active'))window.renderPerformance(user.uid);
+                else window.renderTestsTab([]);
                 if(window.loadDueFlashcards) window.loadDueFlashcards();
                 if(window.calculateDailyStreak) window.calculateDailyStreak(user.uid);
-                if(window.loadInlineQOTD) window.loadInlineQOTD();
-                
                 if ('Notification' in window && 'serviceWorker' in navigator) {
                     Notification.requestPermission().then(async permission => {
                         if (permission === 'granted') {
@@ -1512,33 +1587,22 @@
                     });
                 }
                 
-                if (ADMIN_EMAILS.includes(email)) {
-                    isPro = true; validityText = "Lifetime Access";
-                    if(adminFab) adminFab.style.display = "flex";
-                } else if (SUB_DB[email]) {
-                    const today = new Date(); today.setHours(0,0,0,0); const expiry = new Date(SUB_DB[email]); expiry.setHours(0,0,0,0);
-                    const daysLeft = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
-                    if (daysLeft >= 0) { isPro = true; validityText = `${daysLeft} Days Left`; }
-                    if(adminFab) adminFab.style.display = "none";
-                }
-                
-                if (!isPro && !ADMIN_EMAILS.includes(email)) {
-                    if(adminFab) adminFab.style.display = "none";
-                    try {
-                        const snapshot = await get(ref(db, `users/${user.uid}`));
-                        const userData = snapshot.val();
-                        if (userData && userData.accessLevel === 'pro' && userData.planExpiry > Date.now()) {
-                            isPro = true;
-                            const daysLeft = Math.ceil((userData.planExpiry - Date.now()) / (1000 * 60 * 60 * 24));
-                            validityText = `${daysLeft} Days Left`;
-                        }
-                    } catch(e) { console.error(e); }
-                }
-                
-                window.isUserPro = isPro;
+                let membership={admin:false,pro:false,plus:false,grant:null};
+                try{membership=await studyMembership(user,async path=>(await get(ref(db,path))).val());}
+                catch(err){console.error('Membership verification failed',err);}
+                if(auth.currentUser?.uid!==user.uid)return;
+                isPro=membership.pro;
+                window.isUserPro=isPro;window.isPlusUser=membership.plus;
+                if(adminFab)adminFab.style.display=membership.admin?'flex':'none';
+                if(membership.admin)validityText="Lifetime Access";
+                else if(membership.plus)validityText="Plus until "+new Date(membership.grant.expiresAt).toLocaleDateString();
+                else if(membership.expiry)validityText=Math.ceil((membership.expiry-Date.now())/86400000)+" Days Left";
+                else if(isPro)validityText="Active subscription";
+                if(window.loadInlineQOTD) window.loadInlineQOTD();
                 
                 if (isPro) {
                     updateSidebarDisplay(displayName, null, false, validityText); updateExamUI();
+                    if(window.isPlusUser) document.querySelector('.user-info h3').textContent=membership.grant.name+' · Plus';
                     if(loginBtn) loginBtn.style.display = 'none'; if(payBtn) payBtn.style.display = 'none';
                 } else {
                     updateSidebarDisplay(displayName, 'Expired/Free Plan', true, null); updateExamUI();
@@ -1566,7 +1630,71 @@
             'upsc-cms': { 'medicine': 0.40, 'pediatrics': 0.10, 'surgery': 0.166, 'obg': 0.166, 'cfm': 0.168 }
         };
         
+        let plusBusy=false;
+        window.managePlus = async function(action) {
+            const user=auth.currentUser;
+            const status=document.getElementById('plus-status');
+            if(!user||!isAdminUser(user)||plusBusy)return;
+            if(!user.emailVerified){status.textContent='Verify your administrator email from your account profile first.';return;}
+            plusBusy=true;
+            try {
+                const email=document.getElementById('plus-email').value.trim().toLowerCase();
+                const key=plusEmailKey(email);
+                const grantRef=ref(db,'plus_members/'+key);
+                const grant=(await get(grantRef)).val();
+                if(action==='check'){
+                    if(!grant){status.textContent='No Plus grant.';return;}
+                    document.getElementById('plus-name').value=grant.name||'';
+                    if(grant.expiresAt){const d=new Date(grant.expiresAt);document.getElementById('plus-expiry').value=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
+                    status.textContent=grant.enabled&&grant.expiresAt>Date.now()?'Active until '+new Date(grant.expiresAt).toLocaleString():'Expired or revoked.';
+                    return;
+                }
+                if(!['grant','revoke'].includes(action))return;
+                if(action==='revoke'){
+                    if(!grant){status.textContent='No Plus grant to revoke.';return;}
+                    if(!confirm('Revoke Plus for '+email+'?'))return;
+                    if(auth.currentUser?.uid!==user.uid)return;
+                    await set(grantRef,{...grant,enabled:false,updatedAt:Date.now(),updatedBy:user.uid});
+                    status.textContent='Plus revoked. Any separately paid Pro access remains active.';return;
+                }
+                const name=document.getElementById('plus-name').value.trim();
+                const expiresAt=new Date(document.getElementById('plus-expiry').value+'T23:59:59.999').getTime();
+                if(!name||name.length>100||!Number.isFinite(expiresAt)||expiresAt<=Date.now())throw Error('Enter a name and a future expiry date.');
+                if(!confirm('Grant complimentary Plus to '+name+' ('+email+') until '+new Date(expiresAt).toLocaleString()+'?'))return;
+                if(auth.currentUser?.uid!==user.uid)return;
+                await set(grantRef,{email,name,expiresAt,enabled:true,updatedAt:Date.now(),updatedBy:user.uid});
+                status.textContent='Plus granted. Member signs in with this verified email.';
+            } catch(err){status.textContent='Not saved: '+err.message+' (check server rules).';}
+            finally{plusBusy=false;}
+        };
+        window.buildPaperCache = async function() {
+            const user=auth.currentUser;
+            if(!user||!isAdminUser(user))return;
+            const status=document.getElementById('paper-cache-status'),btn=document.getElementById('paper-cache-button');
+            if(!user.emailVerified){status.textContent='Verify your administrator email first.';return;}
+            btn.disabled=true;
+            let saved=0;
+            try{
+                status.textContent='Reading existing FMGE bank for preview…';
+                const bank=(await get(ref(db,'question_banks/fmge'))).val();
+                const records=buildFmgePaperCache(bank);
+                const complete=records.filter(p=>p.count===150);
+                const preview=records.map(p=>p.title+': '+p.count+'/150').join('\n');
+                const bytes=new TextEncoder().encode(JSON.stringify(complete)).length;
+                status.textContent=preview+'\nEstimated new cache payload: '+(bytes/1e6).toFixed(2)+' MB.';
+                if(!complete.length||!confirm('Build '+complete.length+' complete paper caches (~'+(bytes/1e6).toFixed(2)+' MB)? Incomplete papers are not cached. Existing question banks stay unchanged.'))return;
+                for(const paper of complete){
+                    if(auth.currentUser?.uid!==user.uid)throw new Error('Admin session changed');
+                    await set(ref(db,'test_papers/fmge/'+paper.id),{...paper,builtAt:Date.now()});
+                    saved++;
+                    status.textContent=preview+'\nSaved '+saved+'/'+complete.length+' caches.';
+                }
+                status.textContent=preview+'\nCompleted '+saved+' caches. Test launches now try these first.';
+            } catch(err){status.textContent='Stopped after '+saved+' successful cache writes: '+err.message;}
+            finally{btn.disabled=false;}
+        };
         window.generateTestJSON = async function() {
+            if(!auth.currentUser || !isAdminUser(auth.currentUser)) return;
             const btn = document.getElementById('btn-generate-test');
             btn.innerText = "Fetching Database..."; btn.disabled = true;
             const targetExam = document.getElementById('admin-exam-select').value;
@@ -1605,9 +1733,9 @@
         };
 
         window.openCustomQuizModal = function() {
-            if (window.isUserPro === false) { document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
+            if (window.isUserPro !== true) { document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
             
-            const subs = ['Anatomy','Physiology','Biochemistry','Pharmacology','Microbiology','Pathology','FMT','CFM','ENT','Ophthalmology','Medicine','Surgery','OBG','Pediatrics','Orthopaedics','Psychiatry','Dermatology','Anesthesiology','Radiology'];
+            const subs = selectedExam === 'UPSC-CMS' ? ['Medicine','Pediatrics','Surgery','OBG','CFM'] : ['Anatomy','Physiology','Biochemistry','Pharmacology','Microbiology','Pathology','FMT','CFM','ENT','Ophthalmology','Medicine','Surgery','OBG','Pediatrics','Orthopaedics','Psychiatry','Dermatology','Anesthesiology','Radiology'];
             
             let subHtml = `<label style="font-size:0.9rem; font-weight:800; cursor:pointer; color:#0f2b52; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:5px; display:flex; align-items:center; gap:8px;"><input type="checkbox" id="cq-sel-all" checked onchange="document.querySelectorAll('.cq-sub-chk').forEach(c=>c.checked=this.checked)" style="width:16px; height:16px; accent-color:#0f2b52;"> Select All</label>`;
             
@@ -1620,6 +1748,8 @@
         };
         
         window.generateCustomQuiz = async function() {
+            if(window.isUserPro !== true || !auth.currentUser) return;
+            const exam = selectedExam;
             const btn = document.getElementById('btn-start-custom');
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Assembling Quiz...';
             btn.disabled = true;
@@ -1637,18 +1767,18 @@
                 let userSolved = {};
                 
                 if(user) {
-                    const solvedSnap = await get(ref(db, `users/${user.uid}/solved/${selectedExam.toLowerCase()}`));
+                    const solvedSnap = await get(ref(db, `users/${user.uid}/solved/${exam.toLowerCase()}`));
                     userSolved = solvedSnap.val() || {};
                 }
-                for(let selectedSub of selectedSubs) {
+                const groups = await mapLimit(selectedSubs,4,async selectedSub => {
                     const sub = ({pediatrics:'paediatrics',anesthesiology:'anaesthesia',anesthesia:'anaesthesia',orthopedics:'orthopaedics'})[selectedSub] || selectedSub;
-                    const snap = await get(ref(db, `question_banks/${selectedExam.toLowerCase()}/${sub}`));
+                    const snap = await cachedRead(user.uid,`question_banks/${exam.toLowerCase()}/${sub}`);
                     const data = snap.val();
                     
                     if(data) {
                         let qs = Array.isArray(data) ? data : Object.values(data);
                         qs = qs.filter(q => q && typeof q === 'object' && typeof q.q === 'string' && typeof q.stem === 'string' && Array.isArray(q.options));
-                        qs = qs.map((q, i) => ({ ...q, uid: questionRefId(q,"Q"+i) }));
+                        qs = qs.map((q, i) => ({ ...q, uid: questionRefId(q,"Q"+i),bankSubject:sub }));
                         const subSolved = userSolved[sub] || {};
                         qs = qs.filter(q => {
                             const attempt = subSolved[q.uid];
@@ -1656,23 +1786,25 @@
                             if(mode === 'incorrect') return attempt && attempt.correct === false;
                             return true; 
                         });
-                        pool.push(...qs);
+                        return qs;
                     }
-                }
+                    return [];
+                });
+                pool = groups.flat();
                 if(pool.length === 0) {
                     alert(`We couldn't find any questions matching your criteria (${mode}) in the selected subjects. Try selecting more subjects or changing the mode.`);
                     btn.innerHTML = 'Generate & Start Test'; btn.disabled = false; return;
                 }
-                if (selectedExam === 'FMGE') {
+                if (exam === 'FMGE') {
                     pool = dedupeFmgePool(pool);
                 }
-                pool.sort(() => 0.5 - Math.random());
+                shuffle(pool);
                 const finalQuiz = pool.slice(0, count);
-                localStorage.setItem('medpyq_custom_quiz', JSON.stringify(finalQuiz));
-                localStorage.setItem('medpyq_custom_config', JSON.stringify({
-                    title: `Custom ${selectedExam} Quiz`,
-                    time: finalQuiz.length 
-                }));
+                if (!finalQuiz.length || auth.currentUser?.uid !== user.uid || window.isUserPro !== true || exam !== selectedExam) return;
+                storeHandoff(sessionStorage,localStorage,{uid:user.uid,questions:finalQuiz,config:{
+                    title:`Custom ${exam} Quiz`,time:finalQuiz.length,exam:exam.toLowerCase(),
+                    testId:'custom-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)
+                }});
                 window.location.href = `test-engine.html?customTest=true`;
             } catch(e) {
                 console.error(e);
@@ -1718,18 +1850,52 @@
         window.qotdData = null;
         window.qotdAnswered = false;
 
+        let qotdRequest = 0, qotdLoadedKey=null;
         window.loadInlineQOTD = async function() {
+            if(!document.getElementById('view-home').classList.contains('active'))return;
+            const exam=selectedExam,uid=auth.currentUser?.uid;
+            const key=uid+':'+exam+':'+new Date().toDateString();
+            if(window.isUserPro===true&&qotdLoadedKey===key&&window.qotdData)return;
+            const request=++qotdRequest;
+            const current = () => request === qotdRequest && exam === selectedExam && auth.currentUser?.uid === uid;
+            const loading = document.getElementById('qotd-loading');
+            window.qotdData = null; window.qotdAnswered = false;
+            document.getElementById('qotd-content').style.display='none';
+            document.getElementById('qotd-btn-expl').style.display='none';
+            document.getElementById('qotd-flipper').style.transform='rotateY(0deg)';
+            document.getElementById('qotd-img-container').style.display='none';
+            document.getElementById('qotd-img').removeAttribute('src');
+            document.getElementById('qotd-stem').textContent='';
+            document.getElementById('qotd-options').textContent='';
+            document.getElementById('qotd-expl-text').textContent='';
+            loading.style.display='block';
+            if (!uid || window.isUserPro !== true) {
+                loading.textContent = !uid ? 'Sign in with a Pro membership to view today’s question.' : window.isUserPro === null ? 'Checking membership…' : 'Pro membership is required for today’s question.';
+                return;
+            }
+            loading.textContent = 'Loading today’s question…';
             try {
-                const snap = await get(ref(db, `question_banks/${selectedExam.toLowerCase()}/medicine`));
+                const bankRef=ref(db,`question_banks/${exam.toLowerCase()}/medicine`);
+                const dayOfYear=Math.floor((Date.now()-new Date(new Date().getFullYear(),0,0))/86400000);
+                let snap=await get(query(bankRef,orderByKey(),startAt(String(dayOfYear)),limitToFirst(1)));
+                let numeric=false;
+                snap.forEach(child=>{numeric=/^\d+$/.test(child.key);});
+                if(!numeric)snap=await get(query(bankRef,orderByKey(),limitToFirst(31)));
+                if(!current()) return;
                 const data = snap.val();
                 
                 if(data) {
                     let qs = Array.isArray(data) ? data : Object.values(data);
-                    qs = qs.filter(q => q && typeof q === 'object' && typeof q.q === 'string' && typeof q.stem === 'string' && Array.isArray(q.options));
-                    
-                    const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / (1000 * 60 * 60 * 24));
+                    qs = qs.filter(q => q && typeof q === 'object' && typeof q.q === 'string' && typeof q.stem === 'string' && Array.isArray(q.options) && /^[A-F]$/.test(q.ans_key||'') && q.ans_key.charCodeAt(0)-65<q.options.length);
+                    if (!qs.length) { loading.textContent='No daily question is available for this exam.'; return; }
                     const qotdIndex = dayOfYear % qs.length;
                     window.qotdData = qs[qotdIndex];
+                    try {
+                        const overrides=(await get(ref(db,'question_edits/medicine/overrides'))).val()||{};
+                        if(!current()) return;
+                        window.qotdData=applyCorrection(window.qotdData,correctionFor(window.qotdData,exam.toLowerCase(),Object.entries(overrides).map(([id,edit])=>({id,edit}))));
+                    } catch(err) { if(!current()) return; console.warn('Daily question correction unavailable',err); }
+
                     window.qotdData.uid = window.qotdData.q || ("QOTD" + dayOfYear);
                     
                     document.getElementById('qotd-stem').innerHTML = window.qotdData.stem;
@@ -1753,10 +1919,13 @@
                     
                     document.getElementById('qotd-loading').style.display = 'none';
                     document.getElementById('qotd-content').style.display = 'block';
-                }
+                    qotdLoadedKey=key;
+                } else loading.textContent='No daily question is available for this exam.';
             } catch (err) {
                 console.error(err);
-                document.getElementById('qotd-loading').innerHTML = "Could not load today's question. Check connection and retry.";
+                if (!current()) return;
+                loading.textContent = "Could not load today's question. ";
+                const retry = document.createElement('button'); retry.textContent='Retry'; retry.onclick=window.loadInlineQOTD; loading.appendChild(retry);
             }
         };
 

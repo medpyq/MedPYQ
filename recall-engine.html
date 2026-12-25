@@ -176,9 +176,12 @@
     </div>
 
     <script type="module">
+        import {canonicalSubject,readCorrections,refreshCorrections,examFromId,SUBJECT_KEYS} from './question-sync.mjs';
+        import {mapLimit} from "./app-core.mjs";
+        import {studyMembership} from "./roles.mjs";
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-        import { getDatabase, ref, get, set } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+        import { getDatabase, ref, get, update } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 
         const firebaseConfig = { 
             apiKey: "AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE", 
@@ -194,6 +197,10 @@
         let allBookmarksData = {};
         let dueQueue = [];
         let totalDue = 0;
+        let missingCards = 0;
+        let queueRequest = 0;
+        let grading=false;
+        let correctionWarning='';
         let currentQData = null;
         let currentBookmark = null;
         let daysToExam = 90; 
@@ -211,6 +218,9 @@
             if (!user) { window.location.href = "index.html"; return; }
 
             try {
+                const membership=await studyMembership(user,async path=>(await get(ref(db,path))).val());
+                if(auth.currentUser?.uid!==user.uid)return;
+                if(!membership.pro){alert("Study membership required.");window.location.href="premium.html";return;}
                 // Fetch the tiny bookmarks payload over normal WebSocket
                 const snap = await get(ref(db, `users/${user.uid}/bookmarks`));
                 allBookmarksData = snap.val() || {};
@@ -238,6 +248,10 @@
 
         // THE ULTRA-FAST QUEUE BUILDER
         window.buildQueue = async function() {
+            const request = ++queueRequest;
+            const uid = auth.currentUser?.uid;
+            missingCards = 0;
+            correctionWarning='';
             document.getElementById('loading-state').style.display = 'flex';
             document.getElementById('done-state').style.display = 'none';
             document.getElementById('active-review-state').style.display = 'none';
@@ -280,52 +294,45 @@
 
             totalDue = filteredItems.length;
 
-            // ULTRA-FAST PARALLEL REST API FETCHING (Bypasses WebSocket limits)
-            let subjectCache = {};
-            let uniqueSubjects = new Set();
-            
-            for (const [qid, data] of filteredItems) {
-                uniqueSubjects.add(`${data.exam}_${data.subject}`);
-            }
-
-            const user = auth.currentUser;
-            let idToken = "";
-            if (user) {
-                try { idToken = await user.getIdToken(); } catch(e) {}
-            }
-
-            const fetchPromises = Array.from(uniqueSubjects).map(async (combo) => {
-                const [exam, subject] = combo.split('_');
-                // Uses standard HTTP fetch which supports native parallel connections and gzip
-                const url = `https://medpyq-elearning-default-rtdb.firebaseio.com/question_banks/${exam}/${subject}.json` + (idToken ? `?auth=${idToken}` : "");
-                
+            // Use authenticated SDK reads and index each fetched subject once.
+            const normalized=filteredItems.map(([id,d])=>[id,{...d,exam:examFromId(id)||d.exam,subject:canonicalSubject(d.subject)}]);
+            const groups = [...new Set(normalized.filter(([,d])=>d.subject).map(([,d])=>`${d.exam}_${d.subject}`))];
+            const fetchSubject = async combo=>{
+                const [exam,subject] = combo.split('_');
                 try {
-                    const res = await fetch(url);
-                    subjectCache[combo] = await res.json() || [];
-                } catch (err) {
-                    console.error("HTTP Fetch failed for", combo, err);
-                    subjectCache[combo] = [];
-                }
-            });
-
-            await Promise.all(fetchPromises);
-
-            // Assemble Queue
-            for (const [qid, data] of filteredItems) {
-                const cacheKey = `${data.exam}_${data.subject}`;
-                const qDataArray = subjectCache[cacheKey];
-                
-                let qData = null;
-                if (Array.isArray(qDataArray)) {
-                    qData = qDataArray.find(q => q && (q.q === qid || q.legacy_qid === qid));
-                } else if (qDataArray) {
-                    qData = Object.values(qDataArray).find(q => q && (q.q === qid || q.legacy_qid === qid));
-                }
-
-                if (qData) {
-                    dueQueue.push({ bookmark: { q_id: qid, ...data }, question: qData });
+                    const snap = await get(ref(db,`question_banks/${exam}/${subject}`));
+                    const lookup = new Map();
+                    for (const q of Object.values(snap.val() || {})) {
+                        if (!q || !Array.isArray(q.options) || !/^[A-F]$/.test(q.ans_key||'') || q.ans_key.charCodeAt(0)-65 >= q.options.length) continue;
+                        for(const id of [q.q,q.legacy_qid]) if(id) lookup.set(id,{...q,bankSubject:subject});
+                    }
+                    return [combo,lookup];
+                } catch(err) { console.warn('Recall bank unavailable',combo,err); return [combo,new Map()]; }
+            };
+            const banks=await mapLimit(groups,4,fetchSubject);
+            if (request !== queueRequest || auth.currentUser?.uid !== uid) return;
+            const lookup = new Map(banks);
+            const missing=normalized.filter(([id,d])=>!lookup.get(`${d.exam}_${d.subject}`)?.has(id));
+            // Older test bookmarks sometimes contain a chapter title in place of a subject.
+            // Read the remaining subject banks only for affected exams.
+            const extra=[...new Set(missing.flatMap(([,d])=>SUBJECT_KEYS.filter(s=>!lookup.has(`${d.exam}_${s}`)).map(s=>`${d.exam}_${s}`)))];
+            for(const [key,bank] of await mapLimit(extra,4,fetchSubject)) lookup.set(key,bank);
+            if (request !== queueRequest || auth.currentUser?.uid !== uid) return;
+            const corrections=await readCorrections(async subject=>(await get(ref(db,`question_edits/${subject}/overrides`))).val());
+            if (request !== queueRequest || auth.currentUser?.uid !== uid) return;
+            if(corrections.failed.length) correctionWarning=' Some answer corrections could not be verified.';
+            dueQueue = [];
+            for (const [qid,data] of normalized) {
+                let question = lookup.get(`${data.exam}_${data.subject}`)?.get(qid);
+                if(!question) for(const [combo,bank] of lookup) { if(combo.startsWith(data.exam+'_')&&bank.has(qid)){question=bank.get(qid);break;} }
+                if (question) {
+                    const refreshed=refreshCorrections([question],data.exam,corrections.entries);
+                    if(refreshed.issues) correctionWarning=' Some answer corrections could not be verified.';
+                    dueQueue.push({bookmark:{q_id:qid,...data,subject:question.bankSubject},question:refreshed.questions[0]});
                 }
             }
+            missingCards = filteredItems.length - dueQueue.length;
+            totalDue = dueQueue.length;
 
             document.getElementById('loading-state').style.display = 'none';
             document.getElementById('active-review-state').style.display = 'flex';
@@ -353,16 +360,16 @@
             if (dueQueue.length === 0) {
                 document.getElementById('active-review-state').style.display = 'none';
                 document.getElementById('done-state').style.display = 'flex';
-                document.getElementById('done-text').innerText = window.isCramMode 
-                    ? "You have reviewed every single question in your vault! Excellent work." 
-                    : "You have completed all active recall sessions for today. Your neuroplasticity is optimized.";
+                document.getElementById('done-text').innerText = missingCards
+                    ? `${missingCards} bookmarked question(s) could not be loaded. Retry by switching modes or refreshing. They have not been marked reviewed.`
+                    : window.isCramMode ? "You have reviewed every single question in your vault!" : "You have completed all active recall sessions for today.";
                 return;
             }
 
             document.getElementById('fc-flipper').style.transform = 'rotateY(0deg)';
             
             const completed = totalDue - dueQueue.length;
-            document.getElementById('prog-text').innerText = `${completed} / ${totalDue} Synapses Fired`;
+            document.getElementById('prog-text').innerText = `${completed} / ${totalDue} Synapses Fired`+correctionWarning;
             document.getElementById('prog-fill').style.width = `${(completed / totalDue) * 100}%`;
             
             const brain = document.getElementById('brain-glow');
@@ -436,44 +443,32 @@
         };
 
         window.gradeNeuro = async function(gradeCode) {
-            const user = auth.currentUser;
-            if (!user) return;
-
-            document.querySelectorAll('.btn-state').forEach(el => el.classList.remove('active'));
-
-            let step = currentBookmark.current_step;
-            let nextIntervalDays = 0;
-
-            if (gradeCode === 0) { 
-                step = 1; 
-                nextIntervalDays = 0; 
-            } else if (gradeCode === 1) { 
-                step = step + 1;
-                nextIntervalDays = window.calcGuessDays;
-            } else if (gradeCode === 2) { 
-                step = step + 2;
-                nextIntervalDays = window.calcMasteredDays;
-            }
-
-            const nextReview = Date.now() + (nextIntervalDays * 24 * 60 * 60 * 1000);
-            const item = dueQueue.shift(); 
-            
-            window.sessionAnswered.push(currentBookmark.q_id);
-
-            if (gradeCode === 0) {
-                item.bookmark.current_step = step;
-                dueQueue.push(item);
-            } else {
-                allBookmarksData[currentBookmark.q_id].current_step = step;
-                allBookmarksData[currentBookmark.q_id].next_review_date = nextReview;
-
-                try {
-                    await set(ref(db, `users/${user.uid}/bookmarks/${currentBookmark.q_id}/current_step`), step);
-                    await set(ref(db, `users/${user.uid}/bookmarks/${currentBookmark.q_id}/next_review_date`), nextReview);
-                } catch(e) { console.error("Neural sync error", e); }
-            }
-
-            loadNextCard();
+            const user=auth.currentUser;
+            if(!user||grading||!currentBookmark||!dueQueue.length) return;
+            grading=true;
+            try {
+                const item=dueQueue[0], request=queueRequest;
+                const bookmark=item.bookmark;
+                let step=Number(bookmark.current_step)||1;
+                let days=0;
+                if(gradeCode===0) step=1;
+                else if(gradeCode===1){step++;days=window.calcGuessDays;}
+                else if(gradeCode===2){step+=2;days=window.calcMasteredDays;}
+                else return;
+                const nextReview=Date.now()+days*86400000;
+                await update(ref(db,`users/${user.uid}/bookmarks/${bookmark.q_id}`),{
+                    current_step:step,next_review_date:nextReview,exam:bookmark.exam,subject:bookmark.subject
+                });
+                if(request!==queueRequest||auth.currentUser?.uid!==user.uid) return;
+                Object.assign(allBookmarksData[bookmark.q_id],{current_step:step,next_review_date:nextReview,exam:bookmark.exam,subject:bookmark.subject});
+                dueQueue.shift();
+                if(gradeCode===0){item.bookmark.current_step=step;dueQueue.push(item);}
+                else window.sessionAnswered.push(bookmark.q_id);
+                loadNextCard();
+            } catch(err) {
+                console.error('Recall save failed',err);
+                alert('Review not saved. Please retry before moving on.');
+            } finally { grading=false; }
         };
     </script>
     <script src="./medical-images.js?v=2" defer></script>

@@ -24,13 +24,13 @@ export function fmgePaperQuestions(bank, session, part=1) {
   if(!paper||(part!==1&&part!==2)) throw new RangeError('Invalid FMGE test session or part.');
   const first=paper.offset+(part===1?1:151), last=first+149;
   const byId=new Map();
-  for(const entries of Object.values(bank||{}))for(const q of Object.values(entries||{})){
+  for(const [bankSubject,entries] of Object.entries(bank||{}))for(const q of Object.values(entries||{})){
     const id=paperId(q,paper);
     if(!id||typeof q.stem!=='string'||!Array.isArray(q.options)||q.options.length<2||
       !/^[A-F]$/.test(q.ans_key||'')||q.ans_key.charCodeAt(0)-65>=q.options.length)continue;
     const number=Number(id.slice(1));
     if(number<first||number>last)continue;
-    if(!byId.has(id))byId.set(id,{...q,q:id,uid:questionRefId(q)});
+    if(!byId.has(id))byId.set(id,{...q,q:id,uid:questionRefId(q),bankSubject});
   }
   return [...byId.values()].sort((a,b)=>Number(a.q.slice(1))-Number(b.q.slice(1)));
 }

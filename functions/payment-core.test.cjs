@@ -1,0 +1,9 @@
+const test=require('node:test'),assert=require('node:assert/strict'),{createHmac}=require('node:crypto');
+const {planFor,verifyHmac,checkCaptured,applyPayment}=require('./payment-core.cjs');
+const record={...planFor('in_1m'),planId:'in_1m',orderId:'order_abc',uid:'u'};
+const order={id:'order_abc',status:'paid',amount:2900,amount_paid:2900,currency:'INR'};
+const payment={id:'pay_abc',order_id:'order_abc',status:'captured',amount:2900,currency:'INR',amount_refunded:0};
+test('server plan prices and currencies fixed',()=>{assert.equal(planFor('gl_3m').amount,129);assert.equal(planFor('fake'),null);assert.equal(planFor('__proto__'),null);});
+test('only valid order-bound HMAC accepted',()=>{const h=createHmac('sha256','test-only').update('order_abc|pay_abc').digest('hex');assert.ok(verifyHmac('order_abc|pay_abc',h,'test-only'));assert.equal(verifyHmac('order_bad|pay_abc',h,'test-only'),false);assert.equal(verifyHmac('order_abc|pay_abc','x','test-only'),false);});
+test('requires paid order, captured exact payment, matching currency, no refund',()=>{assert.ok(checkCaptured(record,order,payment));for(const diff of [{status:'authorized'},{currency:'USD'},{amount:1},{order_id:'order_other'},{amount_refunded:1}])assert.equal(checkCaptured(record,order,{...payment,...diff}),false);assert.equal(checkCaptured(record,{...order,status:'attempted'},payment),false);});
+test('payment stacks exactly once and preserves progress and both legacy fields',()=>{const now=1000,old={planExpiry:2000,solved:{key:true}};const activated=applyPayment(old,record,'pay_abc',now);assert.equal(activated.planExpiry,2000+30*86400000);assert.equal(activated.subscription.status,'active');assert.equal(activated.subscription.planExpiry,activated.planExpiry);assert.deepEqual(activated.solved,old.solved);assert.deepEqual(applyPayment(activated,record,'pay_abc',now+10),activated);});
