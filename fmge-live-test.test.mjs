@@ -44,3 +44,13 @@ for(const [session,offset] of [['january-2026',0],['july-2025',300],['january-20
 assert.equal(dedupeFmgePool([jan25('F601'),jan25('F601'),july('F601')]).length,2);
 assert.equal(fmgePaperQuestions({anatomy:[jan25('F601')]},'january-2025',2).length,0);
 console.log('All six test ranges pass; January 2025 has isolated ID ranges and duplicate filtering.');
+
+// July 2024 has two separate global ranges, following January 2025.
+const july24=id=>q(id,'2024 July');
+const four={...three,cfm:Array.from({length:300},(_,i)=>july24('F'+(901+i))),surgery:[july24('F901'),july24('F1050'),july24('F1051'),july24('F1200'),july24('F900'),july24('F1201'),jan25('F901')]};
+for(const [session,offset] of [['january-2026',0],['july-2025',300],['january-2025',600],['july-2024',900]]){
+ for(const part of [1,2])assert.deepEqual(fmgePaperQuestions(four,session,part).map(x=>x.q),Array.from({length:150},(_,i)=>'F'+(offset+(part-1)*150+i+1)));
+}
+assert.equal(fmgePaperQuestions({cfm:[july24('F901')]},'july-2024',2).length,0);
+assert.equal(dedupeFmgePool([july24('F901'),july24('F901'),jan25('F901')]).length,2);
+console.log('All eight test ranges and previous sessions pass; July 2024 is isolated.');
