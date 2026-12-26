@@ -13,6 +13,35 @@
         * { box-sizing: border-box; }
         #combined-back[hidden],#combined-back-table[hidden],#combined-deck-notice[hidden]{display:none!important}
 
+        /* Combined deck presentation only: keep native QBank untouched. */
+        .combined-viewer .ud-option{display:grid;grid-template-columns:26px minmax(0,1fr);align-items:start;gap:12px}
+        .combined-viewer .ud-option .opt-char{width:26px;height:26px;min-width:26px;line-height:1;flex:none}
+        .combined-viewer .ud-option .ud-option-content{min-width:0;line-height:max(26px,1.5em);overflow-wrap:anywhere}
+        .combined-viewer .ud-option-content > :first-child{margin-top:0}
+        .combined-viewer .ud-option-content > :last-child{margin-bottom:0}
+        .combined-viewer .ud-option-content img{max-width:100%;height:auto}
+        .combined-viewer #deck-dynamic-filters{min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+        .combined-viewer #deck-dynamic-filters .combined-filter-section{display:block;width:100%;min-width:0;border-bottom:1px solid #e2e8f0;margin:0;background:#fff}
+        .combined-viewer #deck-dynamic-filters .combined-filter-section > summary,.combined-viewer #deck-dynamic-filters .combined-filter-subsection > summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;cursor:pointer;min-width:0;padding:15px 20px;color:#0f2b52;font-weight:800;font-size:14px}
+        .combined-viewer #deck-dynamic-filters summary::-webkit-details-marker{display:none}
+        .combined-viewer #deck-dynamic-filters summary::after{content:'';width:7px;height:7px;flex:none;border:solid #64748b;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}
+        .combined-viewer #deck-dynamic-filters details[open]>summary::after{transform:rotate(45deg)}
+        .combined-viewer #deck-dynamic-filters .combined-filter-subsection{display:block;width:100%;border-top:1px solid #e2e8f0;background:#f8fafc}
+        .combined-viewer #deck-dynamic-filters .combined-filter-subsection > summary{font-size:12px;padding:12px 20px;font-weight:700}
+        .combined-viewer #deck-dynamic-filters .ms-label{display:grid!important;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:12px;width:100%!important;min-width:0;max-width:100%;height:auto;min-height:48px;padding:12px 20px;white-space:normal;overflow-wrap:anywhere;border-bottom:1px solid #f1f5f9;font-size:14px;line-height:1.4}
+        .combined-viewer #deck-dynamic-filters .ms-label input{width:16px;height:16px;margin:0;flex:none}
+        .combined-viewer #deck-dynamic-filters .ms-label span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+        .combined-viewer #deck-dynamic-filters .combined-filter-list{display:block!important;width:100%;min-width:0;max-width:100%}
+        .combined-viewer #ud-filter-drawer.open{z-index:1000000}
+        #combined-dialog{width:min(380px,calc(100% - 32px));max-height:85vh;max-height:85dvh;overflow:auto;border:0;border-radius:20px;padding:24px;color:#334155;background:#fff;box-shadow:0 20px 60px #0f172a40;font-family:Inter,Roboto,sans-serif;box-sizing:border-box}
+        #combined-dialog::backdrop{background:#0f172a99;backdrop-filter:blur(2px)}
+        #combined-dialog h3{font-size:18px;font-weight:800;margin:0 0 10px;color:#0f2b52}
+        #combined-dialog p{font-size:14px;line-height:1.5;overflow-wrap:anywhere;margin:0 0 18px}
+        #combined-dialog textarea{width:100%;min-height:100px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;resize:vertical;margin:0 0 16px;box-sizing:border-box}
+        #combined-dialog .combined-dialog-actions{display:flex;gap:10px;justify-content:flex-end}
+        #combined-dialog .combined-dialog-actions button{flex:1;max-width:none;padding:12px;border-radius:10px}
+        #combined-dialog [hidden]{display:none!important}
+
         /* --- PAYWALL MODAL --- */
         #paywall-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.95); z-index: 99999; display: none; align-items: center; justify-content: center; flex-direction: column; color: white; text-align: center; padding: 20px; }
         .paywall-card { background: white; padding: 40px 30px; border-radius: 24px; color: #0f2b52; max-width: 400px; width: 100%; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
@@ -633,6 +662,18 @@
         <i class="fas fa-layer-group"></i>
     </button>
 
+    <dialog id="combined-dialog" aria-labelledby="combined-dialog-title">
+        <form method="dialog">
+            <h3 id="combined-dialog-title"></h3>
+            <p id="combined-dialog-message"></p>
+            <textarea id="combined-dialog-input" aria-label="Personal note" maxlength="500" hidden></textarea>
+            <div class="combined-dialog-actions">
+                <button type="submit" value="cancel" id="combined-dialog-cancel" class="ud-btn ud-btn-prev" hidden>Cancel</button>
+                <button type="submit" value="ok" id="combined-dialog-ok" class="ud-btn ud-btn-next">OK</button>
+            </div>
+        </form>
+    </dialog>
+
     <!-- Report Modal -->
     <div class="ud-modal-backdrop" id="ud-report-modal">
         <div class="ud-modal-card">
@@ -725,7 +766,7 @@
         import {plusEmailKey,hasPlusGrant,isSharedStudyAdmin,advancedStudyAllowed,isAdminUser,studyMembership} from './roles.mjs';
         import {planAnswerUpdate,applyCorrection,correctionFor,indexConcepts,uniqueConceptMembers,examFromId,findConceptCandidates} from './question-sync.mjs';
         import {questionRefId,displayQuestionId,matchesQuestionId} from './fmge-ids.mjs';
-        import {selectionFromURL,selectionURL,sameSelection,isProf,originalProfURL} from './combined-selection.mjs';
+        import {selectionFromURL,selectionURL,sameSelection,isProf} from './combined-selection.mjs';
         import {createCombinedAdapter} from './combined-native-adapter.mjs?v=20261226-2';
         
         // GLOBAL APPLICATION STATE
@@ -789,7 +830,23 @@
 
         const activeSubject = subjectAliases[rawSubject] || rawSubject;
         const combinedMode=urlParams.get('combined')==='1';
+        if(combinedMode)document.body.classList.add('combined-viewer');
         const combinedSelection=combinedMode?selectionFromURL(urlParams):null;
+        function combinedDialog(title,message,initial=null){
+            const d=document.getElementById('combined-dialog'),input=document.getElementById('combined-dialog-input'),editing=initial!==null;
+            if(d.open)return Promise.resolve(null);
+            document.getElementById('combined-dialog-title').textContent=title;
+            document.getElementById('combined-dialog-message').textContent=message;
+            input.hidden=!editing;input.value=editing?initial:'';
+            document.getElementById('combined-dialog-cancel').hidden=!editing;
+            document.getElementById('combined-dialog-ok').textContent=editing?'Save':'OK';
+            d.returnValue='cancel';
+            return new Promise(resolve=>{
+                d.addEventListener('close',()=>resolve(d.returnValue==='ok'?(editing?input.value:true):null),{once:true});
+                d.showModal();if(editing)input.focus();
+            });
+        }
+        function viewerAlert(message){if(combinedMode){combinedDialog('MedPYQ',message);return;}alert(message);}
         const activeExam = (urlParams.get('exam') || 'neet-pg').toLowerCase();
         let combinedAdapter=null,combinedNotes={},combinedOwner=null,combinedLoadRun=0;
         const combinedValid=()=>combinedMode&&window.viewerPro===true&&auth.currentUser?.uid===combinedOwner&&
@@ -809,7 +866,7 @@
           const owner=combinedOwner;pendingCombined.add(q.uid);
           try{const record=await combinedAdapter.mark(q,value);if(!combinedValid()||owner!==combinedOwner)return false;applyRecord(q,record);
             if(render&&window.UD_getAnchorAndDisplayedQ().displayedQ?.uid===q.uid)window.UD_renderCard(false);return true;
-          }catch(e){if(combinedValid()){if(!quiet)alert('Progress not saved: '+e.message);else{const n=document.getElementById('combined-deck-notice');n.textContent='Progress not saved: '+e.message;n.hidden=false;}}return false;}finally{pendingCombined.delete(q.uid);}
+          }catch(e){if(combinedValid()){if(!quiet)viewerAlert('Progress not saved: '+e.message);else{const n=document.getElementById('combined-deck-notice');n.textContent='Progress not saved: '+e.message;n.hidden=false;}}return false;}finally{pendingCombined.delete(q.uid);}
         }
         async function fetchCombined(){
           const owner=auth.currentUser?.uid,run=++combinedLoadRun;
@@ -1825,7 +1882,7 @@
 
                 const isSaved = window.userBookmarks.includes(q_id);
                 const q=window.resolveQuestionByQid(q_id);
-                if(combinedMode&&q?.source){if(!combinedValid())return;try{await combinedAdapter.bookmark(q,!isSaved,window.calculateNextReviewDate(1));if(!combinedValid())return;window.userBookmarks=isSaved?window.userBookmarks.filter(x=>x!==q_id):[...window.userBookmarks,q_id];if(window.deckState.isOpen)window.UD_renderCard();else window.renderTable(window.deckState.activeDb);}catch(e){alert('Bookmark not saved: '+e.message);}return;}
+                if(combinedMode&&q?.source){if(!combinedValid())return;try{await combinedAdapter.bookmark(q,!isSaved,window.calculateNextReviewDate(1));if(!combinedValid())return;window.userBookmarks=isSaved?window.userBookmarks.filter(x=>x!==q_id):[...window.userBookmarks,q_id];if(window.deckState.isOpen)window.UD_renderCard();else window.renderTable(window.deckState.activeDb);}catch(e){viewerAlert('Bookmark not saved: '+e.message);}return;}
 
                 if (isSaved) {
                     if(confirm("Remove this question from your Active Recall deck?")) {
@@ -1891,6 +1948,8 @@
             
             // 2. Units (If Curriculum is Nested)
             let tableUnitHtml = '';
+            const quickHtml=deckHtml;
+            let combinedChapterHtml='';
             if (curriculum && typeof curriculum[0] === 'object') {
                 document.getElementById('unit-dropdown-container').style.display = 'block';
                 deckHtml += `<div style="padding: 15px 20px 5px; font-size:12px; font-weight:800; color:#94a3b8; text-transform:uppercase; border-top:1px solid #eee; margin-top:10px;">Units</div>`;
@@ -1915,13 +1974,16 @@
                     const unitHeader = `<div style="padding: 8px 15px; font-size:11px; font-weight:800; color:#0f2b52; background:#f1f5f9; text-transform:uppercase; margin-top:5px;">${escapeText(unitObj.unit)}</div>`;
                     tableChapHtml += unitHeader;
                     deckHtml += unitHeader;
+                    if(combinedMode)combinedChapterHtml+=`<details class="combined-filter-subsection"><summary>${escapeText(unitObj.unit)}</summary><div class="combined-filter-list">`;
 
                     unitObj.chapters.forEach(c => {
                         const cleanVal = escapeText(c);
                         const row = `<label class="ms-label sync-chk-row" style="padding-left: 25px;"><input type="checkbox" data-filter-type="chapter" value="${cleanVal}" onchange="window.SYNC_updateState('chapter', this.value, this.checked)"> <span>${escapeText(c)}</span></label>`;
                         tableChapHtml += row;
                         deckHtml += row;
+                        if(combinedMode)combinedChapterHtml+=row;
                     });
+                    if(combinedMode)combinedChapterHtml+='</div></details>';
                 });
             } else {
                 chapters.forEach(c => {
@@ -1944,7 +2006,14 @@
                 deckHtml += row;
             });
             tableYearDiv.innerHTML = tableYearHtml;
-            deckFilterDiv.innerHTML = deckHtml;
+            if(combinedMode){
+                const section=(title,html,open=false)=>`<details class="combined-filter-section"${open?' open':''}><summary>${title}</summary><div class="combined-filter-list">${html}</div></details>`;
+                // Reuse the exact existing filter inputs, values and handlers; only the deck layout changes.
+                const quick=quickHtml.replace(/<div[^>]*>Quick Filters<\/div>/,'');
+                deckFilterDiv.innerHTML=section('Quick Filters',quick,true)+
+                    (tableUnitHtml?section('Units',tableUnitHtml):'')+
+                    section('Chapters',combinedChapterHtml||tableChapHtml)+section('Exams',tableYearHtml);
+            }else deckFilterDiv.innerHTML = deckHtml;
         }
 
         window.toggleDropdown = function(id) {
@@ -2274,7 +2343,7 @@
 
             if(combinedMode&&isProf(qObj)){
                 if(qObj.kind!=='Theory'&&(!/^[A-F]$/.test(newAnsKey)||newAnsKey.charCodeAt(0)-65>=qObj.options.length)){alert('Select a valid correct option.');return;}
-                try{await combinedAdapter.edit(qObj,newAnsKey,newExpl);await fetchCombined();alert('Saved in original Profs bank.');}catch(e){alert('Correction not saved: '+e.message);}return;
+                try{await combinedAdapter.edit(qObj,newAnsKey,newExpl);await fetchCombined();viewerAlert('Saved in original Profs bank.');}catch(e){viewerAlert('Correction not saved: '+e.message);}return;
             }
             const prevAnsKey = qObj.ans_key || 'A';
             const prevExpl = qObj.explanation || '';
@@ -3544,7 +3613,7 @@
                     else statusClass = 'disabled';
                 }
 
-                return `<div class="ud-option ${statusClass}" onclick="window.UD_checkAns(this,'${c}','${q.ans_key}','${q.uid}')"><div class="opt-char">${c}</div><div>${o}</div></div>`;
+                return `<div class="ud-option ${statusClass}" onclick="window.UD_checkAns(this,'${c}','${q.ans_key}','${q.uid}')"><div class="opt-char">${c}</div><div${combinedMode?' class="ud-option-content"':''}>${o}</div></div>`;
             }).join('');
             
             if(combinedMode&&isProf(q)&&q.kind==='Theory'){
@@ -3740,8 +3809,8 @@
             }
         };
 
-        window.UD_showProfAnswer=async()=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(!combinedValid()||!isProf(q))return;try{const html=await combinedAdapter.explanation(q);if(!combinedValid()||window.UD_getAnchorAndDisplayedQ().displayedQ?.uid!==q.uid)return;q.explanation=html;const box=document.getElementById('ud-expl-box');box.innerHTML='<b>Explanation:</b><br>'+html;box.style.display='block';}catch(e){alert('Answer unavailable: '+e.message);}};
-        window.UD_editCombinedNote=async()=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(!combinedValid()||!q)return;const text=prompt('Personal note (maximum 500 characters)',combinedNotes[q.uid]||'');if(text===null)return;try{combinedNotes[q.uid]=await combinedAdapter.note(q,text);if(combinedValid()&&window.UD_getAnchorAndDisplayedQ().displayedQ?.uid===q.uid)window.UD_renderCard();}catch(e){alert('Note not saved: '+e.message);}};
+        window.UD_showProfAnswer=async()=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(!combinedValid()||!isProf(q))return;try{const html=await combinedAdapter.explanation(q);if(!combinedValid()||window.UD_getAnchorAndDisplayedQ().displayedQ?.uid!==q.uid)return;q.explanation=html;const box=document.getElementById('ud-expl-box');box.innerHTML='<b>Explanation:</b><br>'+html;box.style.display='block';}catch(e){viewerAlert('Answer unavailable: '+e.message);}};
+        window.UD_editCombinedNote=async()=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(!combinedValid()||!q)return;const text=await combinedDialog('Personal note','Maximum 500 characters.',combinedNotes[q.uid]||'');if(text===null)return;try{combinedNotes[q.uid]=await combinedAdapter.note(q,text);if(combinedValid()&&window.UD_getAnchorAndDisplayedQ().displayedQ?.uid===q.uid)window.UD_renderCard();}catch(e){viewerAlert('Note not saved: '+e.message);}};
         window.UD_checkAns = async function(el, selectedOption, correctOption, id) {
             const current=window.resolveQuestionByQid(id);
             if(combinedMode&&current?.source){if(window.deckState.userStatus[id]||!/^[A-F]$/.test(correctOption)||!/^[A-F]$/.test(selectedOption))return;
@@ -3787,7 +3856,7 @@
         };
 
         window.resetAllProgress = async function() {
-            if(combinedMode){alert('Use Reset Question on individual cards in Combined QBank. To reset an entire native bank, open that bank directly.');return;}
+            if(combinedMode){viewerAlert('Use Reset Question on individual cards in Combined QBank. To reset an entire native bank, open that bank directly.');return;}
             const user = auth.currentUser;
             if (!user) {
                 alert("You must be logged in to reset progress.");
@@ -4005,7 +4074,7 @@
             const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.left = "-9999px";
             document.body.appendChild(ta); ta.focus(); ta.select();
             try { document.execCommand('copy'); document.getElementById('ai-interaction-overlay').style.display = 'flex'; } 
-            catch (err) { alert("Clipboard access denied. Copy manually."); }
+            catch (err) { viewerAlert("Clipboard access denied. Copy manually."); }
             document.body.removeChild(ta);
         }
 
@@ -4019,15 +4088,16 @@
             let shareText = `Do you know this answer? 🤔\n\n"${cleanQuestion}"${optionsText}\n\nThis has come in ${window.medpyqExam} ${q.year}.\n\nAvailable chapter-wise on MedPYQ.`;
             
             if (navigator.share) { navigator.share({ title: 'MedPYQ Challenge', text: shareText, url: "https://www.medpyq.com" }); } 
-            else if (navigator.clipboard) { navigator.clipboard.writeText(shareText + "\n\nLink: https://www.medpyq.com").then(() => alert("Question copied to clipboard to share with friends!")); }
+            else if (navigator.clipboard) { navigator.clipboard.writeText(shareText + "\n\nLink: https://www.medpyq.com").then(() => viewerAlert("Question copied to clipboard to share with friends!")); }
         };
 
-        let selectedReportType = "Other";
+        let selectedReportType = "Other", combinedReportQuestion=null;
         window.UD_openReportModal = function() {
             const q=window.UD_getAnchorAndDisplayedQ().displayedQ;
-            if(combinedMode&&isProf(q)){if(confirm('Open the original professional bank to report this question?'))window.open(originalProfURL(q),'_blank','noopener');return;}
+            if(combinedMode&&!q)return;
+            if(combinedMode){combinedReportQuestion=q;selectedReportType='Other';document.querySelectorAll('.rep-type-btn').forEach(b=>b.classList.toggle('selected',b.dataset.val==='Other'));}
             
-            document.getElementById('ud-report-id').innerText = `${window.medpyqSubject} | ${window.currentQIDForReport}`;
+            document.getElementById('ud-report-id').innerText = combinedMode?`${q.year||q.examKey} | ${window.medpyqSubject} | ${q.id||q.q||q.uid}`:`${window.medpyqSubject} | ${window.currentQIDForReport}`;
             document.getElementById('report-desc').value = "";
             document.getElementById('btn-submit-report').innerText = "Submit Report";
             document.getElementById('btn-submit-report').disabled = false;
@@ -4045,7 +4115,7 @@
             const btn = document.getElementById('btn-submit-report');
             btn.innerText = "Sending..."; btn.disabled = true;
 
-            const question=window.resolveQuestionByQid(window.currentQIDForReport);const combinedID = `${combinedMode?(question?.examKey||window.medpyqExam):window.medpyqExam} | ${window.medpyqSubject} | ${window.currentQIDForReport}`;
+            const question=combinedMode?combinedReportQuestion:window.resolveQuestionByQid(window.currentQIDForReport);const combinedID = combinedMode&&question?`${question.examKey||question.source||window.medpyqExam} | ${window.medpyqSubject} | ${question.id||question.q||question.uid}${isProf(question)?' | '+(question.matchedKey||'')+' | '+(question.year||''):''}`:`${window.medpyqExam} | ${window.medpyqSubject} | ${window.currentQIDForReport}`;
             const iframeName = 'hidden_iframe_' + Date.now();
             const iframe = document.createElement('iframe'); iframe.name = iframeName; iframe.style.display = 'none'; document.body.appendChild(iframe);
             const form = document.createElement('form'); form.method = 'POST'; form.action = `https://docs.google.com/forms/d/e/1FAIpQLSdlD9R2lA9sxESYE8dGeKTud5fo8Loqmj-FJpURQaRu9Dj5hA/formResponse`; form.target = iframeName; form.style.display = 'none';
@@ -4058,7 +4128,7 @@
 
             setTimeout(() => {
                 document.getElementById('ud-report-modal').style.display='none';
-                alert("Report sent successfully. Thank you!");
+                if(combinedMode)viewerAlert("Report submitted. Thank you!");else alert("Report sent successfully. Thank you!");
                 setTimeout(() => { iframe.remove(); form.remove(); }, 1000);
             }, 1000);
         };
