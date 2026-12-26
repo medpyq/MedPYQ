@@ -783,7 +783,7 @@
         import {planAnswerUpdate,applyCorrection,correctionFor,indexConcepts,uniqueConceptMembers as nativeUniqueConceptMembers,examFromId,findConceptCandidates} from './question-sync.mjs';
         import {questionRefId,displayQuestionId,matchesQuestionId} from './fmge-ids.mjs';
         import {selectionFromURL,selectionURL,sameSelection,isProf} from './combined-selection.mjs';
-        import {createCombinedAdapter} from './combined-native-adapter.mjs?v=20261226-2';
+        import {createCombinedAdapter} from './combined-native-adapter.mjs?v=20261226-3';
         
         // GLOBAL APPLICATION STATE
         window.appData = [];
@@ -1943,6 +1943,18 @@
         // ==========================================
 
         function escapeText(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+        function renderQuestionImages(value,cssClass){
+            const values=Array.isArray(value)?value:value&&typeof value==='object'?Object.keys(value).filter(k=>/^\d+$/.test(k)).sort((a,b)=>Number(a)-Number(b)).map(k=>value[k]):[value];
+            return values.filter(v=>typeof v==='string'&&v.trim()).map(v=>{
+                try{
+                    const url=new URL(v.trim(),document.baseURI);
+                    if(!['https:','http:'].includes(url.protocol)||url.username||url.password)return '';
+                    const src=escapeText(url.href);
+                    return '<a href="'+src+'" target="_blank" rel="noopener" class="img-link" onclick="event.preventDefault(); openLightbox(this.href)"><img src="'+src+'" class="'+cssClass+'" alt="Question figure"></a>';
+                }catch{return '';}
+            }).join('');
+        }
+
         function buildSynchronizedFilters(curriculum, chapters, years) {
             const tableUnitDiv = document.getElementById('table-unit-content');
             const tableChapDiv = document.getElementById('table-chap-content');
@@ -2234,7 +2246,7 @@
                     <td><strong style="color:#64748b;">${displayQuestionId(item)}</strong></td>
                     <td>
                         <div style="font-weight:600; margin-bottom:10px; font-size: 1rem; color:#1e293b;">${item.stem}</div>
-                        ${item.img ? `<a href="${item.img}" target="_blank" class="img-link" onclick="event.preventDefault(); openLightbox('${item.img}')"><img src="${item.img}" class="q-img"></a>` : ''}
+                        ${renderQuestionImages(item.img,"q-img")}
                         <div class="opt-grid">${opts}</div>
                     </td>
                     <td style="text-align:center;">
@@ -3627,7 +3639,7 @@
                 </div>`;
             }
 
-            let imgHtml = q.img ? `<a href="${q.img}" target="_blank" class="img-link" onclick="event.preventDefault(); openLightbox('${q.img}')"><img src="${q.img}" class="ud-img"></a>` : '';
+            let imgHtml = renderQuestionImages(q.img,"ud-img");
             let optsHtml = (q.options || []).map((o,i) => {
                 let c = String.fromCharCode(65+i);
                 let statusClass = '';
