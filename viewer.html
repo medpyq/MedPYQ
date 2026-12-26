@@ -519,6 +519,8 @@
             -webkit-user-drag: none;     /* Disables desktop click-and-drag */
             user-select: none;           /* Disables highlighting */
         }                                    
+    
+        .combined-viewer .ud-card-top { flex-wrap:wrap; gap:10px; }
     </style>
     <!-- BROKEN IMAGE SAFETY NET -->
     <style>
@@ -767,7 +769,7 @@
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, update, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
         import {plusEmailKey,hasPlusGrant,isSharedStudyAdmin,advancedStudyAllowed,isAdminUser,studyMembership} from './roles.mjs';
-        import {planAnswerUpdate,applyCorrection,correctionFor,indexConcepts,uniqueConceptMembers,examFromId,findConceptCandidates} from './question-sync.mjs';
+        import {planAnswerUpdate,applyCorrection,correctionFor,indexConcepts,uniqueConceptMembers as nativeUniqueConceptMembers,examFromId,findConceptCandidates} from './question-sync.mjs';
         import {questionRefId,displayQuestionId,matchesQuestionId} from './fmge-ids.mjs';
         import {selectionFromURL,selectionURL,sameSelection,isProf} from './combined-selection.mjs';
         import {createCombinedAdapter} from './combined-native-adapter.mjs?v=20261226-2';
@@ -833,6 +835,9 @@
 
         const activeSubject = subjectAliases[rawSubject] || rawSubject;
         const combinedMode=urlParams.get('combined')==='1';
+        // Concept references for professional questions must retain the college/bank namespace.
+        const conceptRecord=q=>combinedMode&&isProf(q)?{...q,q:q.uid,legacy_qid:undefined}:q;
+        const uniqueConceptMembers=(ids,resolve)=>nativeUniqueConceptMembers(ids,id=>conceptRecord(resolve(id)));
         if(combinedMode)document.body.classList.add('combined-viewer');
         const combinedSelection=combinedMode?selectionFromURL(urlParams):null;
         function combinedDialog(title,message,initial=null){
@@ -2437,6 +2442,7 @@
         // Maps any QID to its exam-specific border color (Blue=NEETPG, Purple=INICET, Gold=CMS, Green=FMGE)
         window.getExamBorderColor = function(qid) {
             const ex = window.inferExamFromQid(qid);
+            if (combinedMode&&String(ex).startsWith('prof:')) return '#0f2b52';
             if (ex === 'inicet') return '#9333ea';   // Purple
             if (ex === 'upsc-cms') return '#eab308'; // Yellow/Gold
             if (ex === 'fmge') return '#22c55e';     // Green
@@ -2562,8 +2568,7 @@
                 if (!qid) return;
                 const up = String(qid).trim().toUpperCase();
                 const q=window.resolveQuestionByQid(qid);
-                if(combinedMode&&isProf(q))return;
-                const aliases=[up,q?.q,q?.uid,q?.legacy_qid].filter(Boolean).map(x=>String(x).toUpperCase());
+                const aliases=(combinedMode&&isProf(q)?[up,q.uid]:[up,q?.q,q?.uid,q?.legacy_qid]).filter(Boolean).map(x=>String(x).toUpperCase());
                 const slugs=[...new Set(aliases.flatMap(x=>window.nodeTopicsMap[x]||[]))];
                 slugs.forEach(s => {
                     if (!seenSlugs.has(s) && window.crossClustersMap[s]) {
@@ -2777,13 +2782,15 @@
                     zIdx = 100 - d;
                 }
 
-                const cleanStem = window.TP_stripHtml(qObj.stem) || `Question ${qObj.uid}`;
+                const plainStem = window.TP_stripHtml(qObj.stem) || `Question ${displayQuestionId(qObj)}`;
+                const cleanStem = combinedMode?escapeText(plainStem):plainStem;
                 const opts = Array.isArray(qObj.options) ? qObj.options.slice(0, 4) : ["Option A", "Option B", "Option C", "Option D"];
                 const userAns = window.deckState.userStatus[qObj.uid];
 
                 const optsBarsHtml = opts.map((o, oIdx) => {
                     const char = String.fromCharCode(65 + oIdx);
-                    const cleanOpt = window.TP_stripHtml(o);
+                    const plainOpt = window.TP_stripHtml(o);
+                    const cleanOpt = combinedMode?escapeText(plainOpt):plainOpt;
                     let statusStyle = '';
                     let charStyle = '';
                     if (userAns) {
@@ -2887,6 +2894,8 @@
                 const offset = idx - safePos;
                 const d = Math.abs(offset);
                 const qid = cardEl.getAttribute('data-qid');
+                const resolvedCard=combinedMode?window.resolveQuestionByQid(qid):null;
+                const wingId=resolvedCard?escapeText(displayQuestionId(resolvedCard)):qid;
                 const cardColor = cardEl.getAttribute('data-card-color') || window.getExamBorderColor(qid);
 
                 let transformRule = 'translate3d(0px, 0px, 0px) rotate(0deg) scale(1)';
@@ -2914,7 +2923,7 @@
                     cardEl.insertAdjacentHTML('afterbegin', `
                         <div class="tp-wing-strip left">
                             <div class="tp-wing-seq">${idx + 1}/${total}</div>
-                            <div class="tp-wing-uid" style="color:${cardColor};">${qid}</div>
+                            <div class="tp-wing-uid" style="color:${cardColor};">${wingId}</div>
                             <div class="tp-wing-lines">
                                 <div class="tp-wing-line"></div>
                                 <div class="tp-wing-line" style="width:75%;"></div>
@@ -2928,7 +2937,7 @@
                     cardEl.insertAdjacentHTML('afterbegin', `
                         <div class="tp-wing-strip right">
                             <div class="tp-wing-seq">${idx + 1}/${total}</div>
-                            <div class="tp-wing-uid" style="color:${cardColor};">${qid}</div>
+                            <div class="tp-wing-uid" style="color:${cardColor};">${wingId}</div>
                             <div class="tp-wing-lines" style="align-items:flex-end;">
                                 <div class="tp-wing-line"></div>
                                 <div class="tp-wing-line" style="width:75%;"></div>
@@ -3079,7 +3088,7 @@
                 const panel=document.createElement('div');
                 panel.id='admin-concept-search-panel';
                 panel.style.cssText='margin-bottom:10px;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px';
-                panel.innerHTML='<label for="admin-concept-search" style="font-weight:bold;font-size:.8rem">Find concept candidates across four exams</label><div style="display:flex;gap:6px;margin:6px 0"><input id="admin-concept-search" placeholder="e.g. mitral stenosis" style="min-width:0;flex:1;padding:7px;border:1px solid #cbd5e1;border-radius:6px"><button type="button" onclick="window.ADMIN_findConceptCandidates()">Search</button></div><div id="admin-concept-results" style="max-height:180px;overflow-y:auto;font-size:.75rem;color:#475569">Search by a specific concept, then review suggested matches. No automatic links are saved.</div>';
+                panel.innerHTML='<label for="admin-concept-search" style="font-weight:bold;font-size:.8rem">Find concept candidates across '+(combinedMode?'loaded banks':'four exams')+'</label><div style="display:flex;gap:6px;margin:6px 0"><input id="admin-concept-search" placeholder="e.g. mitral stenosis" style="min-width:0;flex:1;padding:7px;border:1px solid #cbd5e1;border-radius:6px"><button type="button" onclick="window.ADMIN_findConceptCandidates()">Search</button></div><div id="admin-concept-results" style="max-height:180px;overflow-y:auto;font-size:.75rem;color:#475569">Search by a specific concept, then review suggested matches. No automatic links are saved.</div>';
                 inputEl.parentNode.insertBefore(panel,inputEl);
             }
         };
@@ -3092,14 +3101,16 @@
             output.replaceChildren();
             if(!anchor || phrase.length<3){output.textContent='Enter a specific medical concept (at least 3 characters).';return;}
             const all=Object.values(window.examBanks).flat();
-            const hits=findConceptCandidates(anchor,all,phrase);
+            if(combinedMode)all.push(...window.appData.filter(isProf));
+            const hits=findConceptCandidates(conceptRecord(anchor),all.map(conceptRecord),phrase);
             if(!hits.length){output.textContent='No matching candidates in the loaded subject banks.';return;}
             const choices=[];
             for(const hit of hits) {
                 const line=document.createElement('label');
                 line.style.cssText='display:flex;gap:7px;align-items:flex-start;font-size:.78rem;padding:5px 0';
                 const check=document.createElement('input');check.type='checkbox';check.value=hit.id;
-                const label=document.createElement('span');label.textContent=hit.id+' · '+hit.exam+' — '+hit.stem;
+                const label=document.createElement('span');const candidate=combinedMode?window.resolveQuestionByQid(hit.id):null;
+                label.textContent=(candidate&&isProf(candidate)?displayQuestionId(candidate)+' · '+candidate.year:hit.id+' · '+hit.exam)+' — '+hit.stem;
                 line.append(check,label);output.append(line);choices.push(check);
             }
             const append=document.createElement('button');append.type='button';append.textContent='Add selected to concept draft';
@@ -3739,7 +3750,7 @@
                 <div class="ud-card-top">
                    <div style="display: flex; align-items: center; gap: 8px;">
                        <div class="ud-label" style="background:#0f2b52; color:white;">Q. ${window.deckState.currentIndex + 1}</div>
-                       <div style="${combinedMode&&isProf(q)?'display:none':''}" class="ud-cluster-pill ${window.deckState.fanViewOpen ? 'pill-fan-active' : ''}"
+                       <div class="ud-cluster-pill ${window.deckState.fanViewOpen ? 'pill-fan-active' : ''}"
                             onmousedown="window.UD_startPillPress(event, '${q.uid}')"
                             onmouseup="window.UD_cancelPillPress()"
                             onmouseleave="window.UD_cancelPillPress()"
