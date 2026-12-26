@@ -537,7 +537,7 @@
     </script>
     <link rel="stylesheet" href="explanation-format.css">
     <link rel="stylesheet" href="./medical-images.css?v=1">
-<link rel="stylesheet" href="ishq-study-skin.css?v=1">
+<script src="combined-study-theme.js?v=1"></script><link rel="stylesheet" href="ishq-study-skin.css?v=2">
 </head>
 <body>
 
@@ -642,6 +642,7 @@
             <div class='ud-backdrop' onclick='window.UD_closeDrawers()'></div>
             <div class='ud-panel'>
                 <div style='padding: max(20px, env(safe-area-inset-top, 20px)) 20px 20px; border-bottom:1px solid #eee; font-weight:800; color:#0f2b52; display:flex; justify-content:space-between;'><span>Filters</span><span onclick='window.UD_closeDrawers()' style='cursor:pointer; font-size:20px;'>&times;</span></div>
+                <label class="combined-theme-control" id="combined-theme-deck"><span>Theme</span><select data-combined-theme-choice aria-label="Combined Study theme"><option value="ishq">Ishq</option><option value="classic">Classic MedPYQ</option></select></label>
                 <div id='deck-dynamic-filters' style='padding:0; overflow-y:auto; flex:1;'></div>
                 <div style='padding:15px; border-top:1px solid #eee; display:flex; gap:10px;'>
                     <button class='ud-btn' onclick='window.SYNC_resetFilters()' style='background:#f1f5f9; color:#64748b;'>Reset All</button>
