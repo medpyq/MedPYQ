@@ -1,5 +1,15 @@
 {
- "name":"medpyq-payment-functions","private":true,"main":"index.js","engines":{"node":"22"},
- "dependencies":{"firebase-admin":"^13.0.0","firebase-functions":"^6.0.0"},
- "scripts":{"test":"node --test payment-core.test.cjs"}
+  "name": "medpyq-payment-functions",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0"
+  },
+  "scripts": {
+    "test": "node --test *.test.cjs"
+  }
 }

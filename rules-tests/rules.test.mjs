@@ -15,7 +15,7 @@ before(async()=>{
   question_banks:{fmge:{medicine:{F1:{q:'F1'}}}},
   question_edits:{medicine:{overrides:{F1:{ans_key:'A'}},undoStack:{one:'private'}}},
   admin_private:{secret:'fixture'},settings:{ai_config:{secret:'fixture'}},
-  payment_orders:{order_fake:{uid:'paid'}},comments:{fmge:{medicine:{F1:{}}}}
+  payment_orders:{order_fake:{uid:'paid'}},payment_requests:{order_fake:{uid:'paid',status:'pending',amount:2900}},comments:{fmge:{medicine:{F1:{}}}}
  }));
 });
 after(async()=>env?.cleanup());
@@ -30,10 +30,10 @@ test('free user cannot grant paid access at child or ancestor',async()=>{
  await assertFails(get(ref(client,'users/paid')));
  await assertFails(get(ref(client,'question_banks')));
 });
-test('paid, legacy, and complimentary Plus can read banks, expired/free/unverified friend cannot',async()=>{
- const clients=[db('paid','paid@example.com'),db('legacy','legacy@example.com'),db('friend',plusEmail)];
+test('paid and complimentary Plus can read banks; status-only, expired, free and unverified friend cannot',async()=>{
+ const clients=[db('paid','paid@example.com'),db('friend',plusEmail)];
  for(const client of clients)await assertSucceeds(get(ref(client,'question_banks/fmge')));
- for(const client of [db('expired','expired@example.com'),db('friend',plusEmail,false),env.unauthenticatedContext().database()])await assertFails(get(ref(client,'question_banks/fmge')));
+ for(const client of [db('expired','expired@example.com'),db('legacy','legacy@example.com'),db('friend',plusEmail,false),env.unauthenticatedContext().database()])await assertFails(get(ref(client,'question_banks/fmge')));
 });
 test('Plus has no administrative write, private reads, role management, payment ledger access',async()=>{
  const friend=db('friend',plusEmail);
@@ -47,10 +47,39 @@ test('Plus has no administrative write, private reads, role management, payment 
  await assertSucceeds(set(ref(friend,'users/friend/solved/fmge/medicine/F1'),true));
 });
 test('only verified admin can manage invitations and revoke without changing paid membership',async()=>{
- const admin=db('admin','pankajmahto109@gmail.com');
- await assertFails(set(ref(db('unverified','pankajmahto109@gmail.com',false),'plus_members/'+plusKey+'/enabled'),false));
+ const admin=db('admin','educateindiainstitute@gmail.com');
+ await assertFails(set(ref(db('unverified','educateindiainstitute@gmail.com',false),'plus_members/'+plusKey+'/enabled'),false));
  await assertSucceeds(update(ref(admin,'plus_members/'+plusKey),{enabled:false,updatedAt:Date.now(),updatedBy:'admin'}));
  await assertFails(get(ref(db('friend',plusEmail),'question_banks/fmge')));
  await assertSucceeds(get(ref(db('paid','paid@example.com'),'question_banks/fmge')));
  await assertSucceeds(update(ref(admin,'plus_members/'+plusKey),{enabled:true,updatedAt:Date.now(),updatedBy:'admin'}));
+});
+
+test('server-only payment requests cannot be created, approved, or edited by any client',async()=>{
+ const paid=db('paid','paid@example.com'),admin=db('admin','educateindiainstitute@gmail.com'),other=db('free','free@example.com');
+ await assertSucceeds(get(ref(paid,'payment_requests/order_fake')));
+ await assertSucceeds(get(ref(admin,'payment_requests')));
+ await assertFails(get(ref(other,'payment_requests/order_fake')));
+ await assertFails(set(ref(paid,'payment_requests/order_fake/status'),'approved'));
+ await assertFails(set(ref(admin,'payment_requests/order_fake/status'),'approved'));
+ await assertFails(set(ref(admin,'users/paid/planExpiry'),date+86400000));
+ await assertFails(set(ref(other,'payment_requests/order_new'),{uid:'free',status:'pending'}));
+});
+
+test('guest can read only a current published QOTD; demo requires login and cannot expose premium bank',async()=>{
+ const guest=env.unauthenticatedContext().database(), free=db('free','free@example.com'), admin=db('admin','educateindiainstitute@gmail.com');
+ const now=Date.now();
+ await env.withSecurityRulesDisabled(async context=>update(ref(context.database()),{
+  'public_qotd/fmge/current':{startsAt:now-10000,expiresAt:now+60000,question:{q:'Today'}},
+  'public_qotd/fmge/future':{startsAt:now+100000,expiresAt:now+200000,question:{q:'Future'}},
+  'demo_catalog/fmge':{title:'Demo'},
+  'demo_papers/fmge':{questions:{F1:{q:'Demo'}}}
+ }));
+ await assertSucceeds(get(ref(guest,'public_qotd/fmge/current')));
+ for(const path of ['public_qotd','public_qotd/fmge','public_qotd/fmge/future','demo_catalog/fmge','demo_papers/fmge','question_banks/fmge'])await assertFails(get(ref(guest,path)));
+ await assertSucceeds(get(ref(free,'demo_papers/fmge')));
+ await assertFails(get(ref(free,'demo_papers')));
+ await assertFails(get(ref(free,'question_banks/fmge')));
+ await assertFails(set(ref(free,'demo_papers/fmge'),{questions:[]}));
+ await assertSucceeds(get(ref(admin,'public_qotd')));
 });

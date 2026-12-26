@@ -144,21 +144,7 @@
                 <label class="floating-label">Account Email (Auto-filled)</label>
                 <input type="email" id="inp-email" class="premium-input" disabled>
             </div>
-            <div class="input-group">
-                <label class="floating-label">Full Name</label>
-                <input type="text" id="inp-name" class="premium-input" placeholder="Dr. John Doe">
-            </div>
-            <div class="input-row">
-                <div class="input-col">
-                    <label class="floating-label">City</label>
-                    <input type="text" id="inp-city" class="premium-input" placeholder="Your City">
-                </div>
-                <div class="input-col">
-                    <label class="floating-label">Phone</label>
-                    <input type="tel" id="inp-phone" class="premium-input" placeholder="Mobile Number">
-                </div>
-            </div>
-
+            <p style="font-size:.85rem;color:#475569;line-height:1.5">Pay securely via Razorpay. Your confirmed payment is sent automatically to the administrator for approval. No payment ID or form submission is required.</p>
             <button onclick="initiatePayment()" class="pay-btn" id="btn-pay-text">
                 Proceed to Pay <i class="fa-solid fa-arrow-right"></i>
             </button>
@@ -168,10 +154,14 @@
             </div>
         </div>
 
+        <section id="payment-history" class="hidden" style="margin-top:24px">
+            <h2 style="font-size:1rem">Your payment requests</h2>
+            <div id="payment-history-list" style="font-size:.85rem;color:#475569"></div>
+        </section>
         <div id="view-loading" class="hidden fade-in" style="text-align: center; padding: 40px 0;">
             <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 40px; color: var(--app-blue); margin-bottom: 20px;"></i>
             <h2>Processing Payment</h2>
-            <p class="subtext">Please do not close or refresh this window.</p>
+            <p class="subtext">Your payment request will also be sent automatically if you close this page.</p>
         </div>
 
     </div>
@@ -179,6 +169,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+        import { getDatabase, ref, onValue, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
         import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
 
         // --- 1. CONFIGURATION ---
@@ -190,19 +181,13 @@
         };
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
+        const db=getDatabase(app);
         const functions = getFunctions(app, "us-central1");
         const createPaymentOrder = httpsCallable(functions, "createPaymentOrder");
         const verifyPaymentOrder = httpsCallable(functions, "verifyPaymentOrder");
 
  
         
-        const GOOGLE_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLScmD2mnN4Iosoz_AFrgJwg9c3SCXek2tg11njRarHjrh6uuow/formResponse";
-        
-        const FORM_IDS = {
-            name: "entry.80537101", email: "entry.2147321729", city: "entry.2037486442",
-            phone: "entry.774909092", country: "entry.1551773751", plan: "entry.1274324494", payId: "entry.2079800398"
-        };
-
         // --- 2. DATA (WITH MONTHS ADDED FOR FIREBASE CALCULATION) ---
         const topCountries = ["India", "United States", "United Kingdom", "Canada", "Australia", "Nepal", "Bangladesh", "UAE", "Saudi Arabia"];
         
@@ -252,7 +237,27 @@
         };
 
         // --- 3. AUTHENTICATION CHECK ---
+        let stopHistory=null;
+        function watchPaymentHistory(user){
+            if(stopHistory){stopHistory();stopHistory=null;}
+            const panel=document.getElementById('payment-history'),list=document.getElementById('payment-history-list');
+            list.replaceChildren();panel.classList.toggle('hidden',!user);
+            if(!user)return;
+            stopHistory=onValue(query(ref(db,'payment_requests'),orderByChild('uid'),equalTo(user.uid),limitToLast(20)),snapshot=>{
+                if(auth.currentUser?.uid!==user.uid)return;
+                list.replaceChildren();
+                const values=Object.values(snapshot.val()||{}).sort((a,b)=>b.receivedAt-a.receivedAt);
+                if(!values.length){list.textContent='No payment requests yet.';return;}
+                for(const record of values){
+                    const item=document.createElement('p');
+                    const status=record.status==='approved'?'Approved':record.status==='rejected'?'Needs administrator assistance':'Awaiting admin approval';
+                    item.textContent=record.name+' · '+record.currency+' '+(record.amount/100).toFixed(2)+' · '+status;
+                    list.appendChild(item);
+                }
+            },()=>{list.textContent='Payment request status unavailable. Please refresh later.';});
+        }
         onAuthStateChanged(auth, (user) => {
+            watchPaymentHistory(user);
             if (user) {
                 currentUserEmail = user.email;
                 currentUserUid = user.uid;
@@ -340,11 +345,8 @@
 
         // --- 5. RAZORPAY PAYMENT ---
         window.initiatePayment = async function() {
-            const name = document.getElementById('inp-name').value;
-            const city = document.getElementById('inp-city').value;
-            const phone = document.getElementById('inp-phone').value;
-            const user=auth.currentUser, plan=selectedPlan, country=selectedCountry;
-            if(!user || !plan || !name || !city || !phone) { alert("Please sign in and complete all fields."); return; }
+            const user=auth.currentUser, plan=selectedPlan;
+            if(!user || !plan) { alert("Please sign in and select a plan."); return; }
             const btn = document.getElementById('btn-pay-text');
             if(btn.disabled)return;
             btn.disabled=true; btn.innerText="Connecting to Secure Gateway...";
@@ -357,21 +359,22 @@
                 const rzp=new Razorpay({
                     key:order.keyId, order_id:order.orderId, amount:order.amount, currency:order.currency,
                     name:"MedPYQ Pro", description:plan.name,
-                    prefill:{name,email:user.email,contact:phone}, theme:{color:"#0f2b52"},
+                    prefill:{name:user.displayName||"",email:user.email||""}, theme:{color:"#0f2b52"},
                     handler:async response=>{
                         document.getElementById('view-pricing').classList.add('hidden');
                         document.getElementById('view-loading').classList.remove('hidden');
                         const paymentId=response.razorpay_payment_id;
                         try {
                             const result=(await verifyPaymentOrder({orderId:order.orderId,paymentId,signature:response.razorpay_signature})).data;
-                            if(result.status!=='active')throw Error('Capture pending');
-                            silentGoogleFormSubmit(name,user.email,city,phone,country,plan.name+" ("+plan.display+")",paymentId);
-                            alert("Payment verified. Your Pro access has been activated or extended.");
+                            if(result.status==='capture_pending')throw Error('Capture pending');
+                            alert(result.status==='approved'?'Your Pro access is approved.':'Payment confirmed. Your request was sent automatically to the administrator. You can check approval status here.');
                         } catch(error) {
                             console.error("Verification pending",error.code||error.message);
-                            alert("Payment verification is pending. Do not pay again. Your access will activate automatically when the captured payment is confirmed. If needed, contact support with Payment ID: "+paymentId);
+                            alert("Payment verification is pending. Do not pay again. Once Razorpay confirms capture, your payment request will be sent automatically for admin approval. If needed, contact support with Payment ID: "+paymentId);
                         }
-                        window.location.href="index.html";
+                        document.getElementById("view-loading").classList.add("hidden");
+                        document.getElementById("view-pricing").classList.add("hidden");
+                        document.getElementById("payment-history").classList.remove("hidden");
                     },
                     modal:{ondismiss:()=>{btn.disabled=false;updatePayButton();}}
                 });
@@ -384,41 +387,6 @@
             }
         };
 
-        // --- 7. HIDDEN IFRAME FORM SUBMITTER ---
-        function silentGoogleFormSubmit(name, email, city, phone, country, plan, payId) {
-            const iframeName = 'hidden_iframe_' + Date.now();
-            const iframe = document.createElement('iframe'); 
-            iframe.name = iframeName; 
-            iframe.style.display = 'none'; 
-            document.body.appendChild(iframe);
-            
-            const form = document.createElement('form'); 
-            form.method = 'POST'; 
-            form.action = GOOGLE_FORM_URL; 
-            form.target = iframeName; 
-            form.style.display = 'none';
-
-            const formData = {};
-            formData[FORM_IDS.name] = name;
-            formData[FORM_IDS.email] = email;
-            formData[FORM_IDS.city] = city;
-            formData[FORM_IDS.phone] = phone;
-            formData[FORM_IDS.country] = country;
-            formData[FORM_IDS.plan] = plan;
-            formData[FORM_IDS.payId] = payId;
-
-            for (let key in formData) {
-                let input = document.createElement('input'); 
-                input.name = key; 
-                input.value = formData[key]; 
-                form.appendChild(input);
-            }
-
-            document.body.appendChild(form); 
-            form.submit();
-            
-            setTimeout(() => { iframe.remove(); form.remove(); }, 3000);
-        }
     </script>
 </body>
 </html>

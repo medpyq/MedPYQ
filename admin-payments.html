@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payment approvals · MedPYQ</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#0f172a;font-family:system-ui,sans-serif}main{max-width:760px;margin:auto;padding:20px 16px 40px}h1{font-size:1.5rem;margin:16px 0 8px}h2{font-size:1.1rem}a{color:#0f2b52;font-weight:650}p{line-height:1.5}.muted{color:#64748b;font-size:.85rem}.panel{padding:16px;border:1px solid #e2e8f0;background:white;border-radius:14px;margin:12px 0}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}.btn{border:0;border-radius:9px;padding:11px 16px;background:#0f2b52;color:white;font-weight:700;cursor:pointer}.reject{background:#fff;color:#b91c1c;border:1px solid #fecaca}.btn:disabled{opacity:.5;cursor:not-allowed}.pill{font-size:.75rem;color:#92400e;background:#fef3c7;padding:6px 10px;border-radius:999px;white-space:nowrap}.detail{overflow-wrap:anywhere;font-size:.9rem;margin:8px 0}.check{display:flex;gap:8px;align-items:flex-start;margin:14px 0;font-size:.85rem}#status{overflow-wrap:anywhere}button:focus-visible,a:focus-visible{outline:3px solid #eebb4d}input{accent-color:#0f2b52}
+</style></head>
+<body><main>
+<a href="index.html">← MedPYQ home</a>
+<h1>Payment approvals</h1>
+<p class="muted">Only server-verified captured payments appear here. No student gains access until an administrator approves.</p>
+<p id="auth-status" role="status">Checking administrator access…</p>
+<section id="app" hidden>
+<div class="row"><h2>Awaiting review <span id="count"></span></h2><a href="https://dashboard.razorpay.com/" target="_blank" rel="noopener noreferrer">Open Razorpay dashboard ↗</a></div>
+<p class="muted">Confirm the account, payment ID, amount and capture status. Approving extends the existing expiry using the purchased plan. Rejecting does not automatically refund a payment.</p>
+<div id="status" role="status"></div>
+<div id="list" aria-live="polite"></div>
+</section>
+</main><script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import {getDatabase,ref,query,orderByChild,equalTo,limitToFirst,onValue} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
+import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js';
+import {isAdminUser} from './roles.mjs';
+const app=initializeApp({apiKey:'AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE',authDomain:'medpyq-elearning.firebaseapp.com',projectId:'medpyq-elearning',databaseURL:'https://medpyq-elearning-default-rtdb.firebaseio.com'});
+const auth=getAuth(app),db=getDatabase(app),review=httpsCallable(getFunctions(app,'us-central1'),'reviewPaymentOrder');
+const $=id=>document.getElementById(id);
+let unsub=[],pending={},processing={},busy=new Set(),clock;
+function el(tag,text,cls){const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;}
+function render(){
+ if(!isAdminUser(auth.currentUser))return;
+ const records=[...Object.values(pending),...Object.values(processing)].sort((a,b)=>a.receivedAt-b.receivedAt);
+ $('count').textContent='('+records.length+(records.length>=50?'+':'')+')';$('list').replaceChildren();
+ if(!records.length){$('list').append(el('div','No payments awaiting review.','panel'));return;}
+ for(const record of records){
+  const card=el('article',null,'panel'),head=el('div',null,'row');
+  head.append(el('strong',record.name+' · '+record.currency+' '+(record.amount/100).toFixed(2)),el('span',record.status==='processing'?'Processing / retry':'Captured · pending','pill'));card.append(head);
+  for(const [label,value] of [['Account',record.email||record.uid],['Payment ID',record.paymentId],['Order ID',record.orderId],['Received',new Date(record.receivedAt).toLocaleString()]])card.append(el('p',label+': '+value,'detail'));
+  const check=el('label',null,'check'),box=el('input');box.type='checkbox';check.append(box,el('span','I have checked this payment and confirmed the correct account and amount.'));card.append(check);
+  const row=el('div',null,'row'),approve=el('button',record.status==='processing'?'Retry approval':'Approve & activate','btn'),reject=el('button','Reject','btn reject');approve.type=reject.type='button';
+  const locked=record.status==='processing'&&record.processingUntil>Date.now();approve.disabled=true;reject.disabled=record.status!=='pending'||busy.has(record.orderId);
+  box.onchange=()=>{approve.disabled=!box.checked||locked||busy.has(record.orderId);};
+  approve.onclick=()=>act(record,'approve',box.checked,approve,reject);
+  reject.onclick=()=>{if(confirm('Reject this captured payment request? This will not refund it. Arrange a refund or support review if needed.'))act(record,'reject',true,approve,reject);};
+  row.append(approve,reject);card.append(row);
+  if(locked){const hint=el('p','An administrator is processing this request. Retry after the two-minute safety window if it does not finish.','muted');card.append(hint);}
+  $('list').append(card);
+ }
+}
+async function act(record,action,confirmReview,a,b){
+ if(!isAdminUser(auth.currentUser)||busy.has(record.orderId)||!confirmReview)return;
+ if(action==='approve'&&!confirm('Activate '+record.name+' for '+(record.email||record.uid)+'?'))return;
+ busy.add(record.orderId);a.disabled=b.disabled=true;$('status').textContent='Submitting review…';
+ try{const result=(await review({orderId:record.orderId,action,confirm:true})).data;$('status').textContent=result.status==='approved'?'Approved. Access extended until '+new Date(result.expiry).toLocaleDateString()+'.':'Rejected. No membership was changed.';}
+ catch(error){$('status').textContent=error.message||'Review not confirmed. Refresh and retry if needed.';}
+ finally{busy.delete(record.orderId);render();}
+}
+onAuthStateChanged(auth,user=>{
+ unsub.forEach(fn=>fn());unsub=[];clearInterval(clock);pending={};processing={};$('list').replaceChildren();$('status').textContent='';
+ const ok=isAdminUser(user);$('app').hidden=!ok;$('auth-status').textContent=ok?'Administrator signed in.':'Sign in with a verified administrator account on the MedPYQ homepage.';
+ if(!ok)return;
+ for(const status of ['pending','processing']){
+  unsub.push(onValue(query(ref(db,'payment_requests'),orderByChild('status'),equalTo(status),limitToFirst(50)),snapshot=>{if(auth.currentUser?.uid!==user.uid)return;if(status==='pending')pending=snapshot.val()||{};else processing=snapshot.val()||{};render();},err=>{$('status').textContent='Queue unavailable: '+err.message;}));
+ }
+ // Refresh only after the processing lease ends, without polling Firebase.
+ clock=setInterval(()=>{if(Object.values(processing).some(r=>r.processingUntil<=Date.now())&&!busy.size)render();},30000);
+});
+</script></body></html>

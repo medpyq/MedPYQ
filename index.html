@@ -745,7 +745,7 @@
         <div class="nav-item" onclick="switchTab('performance', this)"><i class="fas fa-chart-line"></i><span>Analysis</span></div>
     </div>
     <div id="admin-fab" onclick="document.getElementById('admin-modal-overlay').style.display='flex'">
-        <i class="fas fa-cog"></i>
+        <i class="fas fa-cog"></i><span id="payment-admin-badge" hidden style="position:absolute;right:-3px;top:-3px;background:#fbbf24;color:#172554;border-radius:999px;font-size:11px;padding:4px 7px;font-weight:800"></span>
     </div>
     <div id="offline-overlay">
         <div class="modal-card">
@@ -785,6 +785,10 @@
         <div class="modal-card" style="max-height:86vh;overflow:auto">
             <div class="modal-icon" style="background:#fef2f2; color:#dc2626;"><i class="fas fa-file-code"></i></div>
             <h2 style="color:#0f2b52;">Generate Mock Test</h2>
+            <p><a href="admin-free-access.html" style="font-weight:800;color:#0f2b52">Demo tests & daily questions</a></p>
+            <p><a href="admin-payments.html" id="payment-admin-link" style="font-weight:800;color:#0f2b52">Payment approvals</a></p>
+            <button type="button" class="btn-secondary" onclick="window.enablePaymentNotifications()">Enable payment notifications</button>
+            <p id="payment-notification-status" role="status" style="font-size:.8rem"></p>
             <p><a href="admin-importer.html" style="font-weight:700;color:#0f2b52;">Open Admin Question Importer</a></p>
             <p>Compile a balanced JSON test file.</p>
             <div class="auth-input-group">
@@ -1101,13 +1105,14 @@
     <script type="module">
         import {fmgeTestId, recordsForExam, mapLimit, shuffle, escapeHTML} from './app-core.mjs';
         import {storeHandoff,applyCorrection,correctionFor} from './question-sync.mjs';
-        import {plusEmailKey,isAdminUser,studyMembership} from './roles.mjs';
+        import {plusEmailKey,isAdminUser,studyMembership,loadPlusGrant} from './roles.mjs';
+        import {dayKey,validDaily,demoTestId} from './free-access.mjs';
         import {buildFmgePaperCache,validateFmgeCache} from './paper-cache.mjs';
         import {questionRefId} from './fmge-ids.mjs';
         import {FMGE_SESSIONS, fmgePaperQuestions, dedupeFmgePool} from './fmge-live-test.mjs?v=13';
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-        import { getDatabase, ref, get, set, onValue, query, orderByKey, startAt, limitToFirst } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+        import { getDatabase, ref, get, set, onValue, query, orderByKey, orderByChild, equalTo, startAt, limitToFirst } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
         
         const firebaseConfig = { 
             apiKey: "AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE", 
@@ -1128,6 +1133,16 @@
             }).catch((error) => { console.warn("Analytics blocked by browser or extension"); });
             
         
+        let profileTapTimes=[];
+        window.openCombinedStudy=async function(){
+            const user=auth.currentUser;if(!user)return;
+            const privileged=isAdminUser(user)||!!await loadPlusGrant(user,async key=>(await get(ref(db,'plus_members/'+key))).val());
+            if(auth.currentUser?.uid===user.uid&&privileged)location.href='combined-study.html';
+        };
+        window.profileWorldTap=function(){
+            const now=Date.now();profileTapTimes=profileTapTimes.filter(t=>now-t<3500);profileTapTimes.push(now);
+            if(profileTapTimes.length>=5){profileTapTimes=[];window.openCombinedStudy();}
+        };
         window.authApp = {
             mode: 'signup',
             open: function() { document.getElementById('auth-overlay').style.display = 'flex'; this.renderUI(); },
@@ -1191,7 +1206,7 @@
                 
                 if (user) {
                     const displayName = user.displayName || user.email.split('@')[0];
-                    container.innerHTML = `<div class="modal-icon" style="background:#dcfce7; color:#166534;"><i class="fas fa-user-check"></i></div><h2>${escapeHTML(displayName)}</h2><p>${escapeHTML(user.email)}</p>${!user.emailVerified?'<button class="btn-secondary" onclick="window.authApp.verifyEmail()">Verify email</button>':''}<button class="btn-primary" onclick="window.authApp.logout()">Sign Out</button><button class="btn-secondary" onclick="window.authApp.close()">Close</button>`;
+                    container.innerHTML = `<div class="modal-icon" role="button" tabindex="0" aria-label="Profile icon" onclick="window.profileWorldTap()" onkeydown="if(event.key==='Enter'||event.key===' ')window.profileWorldTap()" style="background:#dcfce7; color:#166534;cursor:pointer"><i class="fas fa-user-check"></i></div><h2>${escapeHTML(displayName)}</h2><p>${escapeHTML(user.email)}</p>${!user.emailVerified?'<button class="btn-secondary" onclick="window.authApp.verifyEmail()">Verify email</button>':''}<button class="btn-primary" onclick="window.authApp.logout()">Sign Out</button><button class="btn-secondary" onclick="window.authApp.close()">Close</button>`;
                 } else {
                     let html = '<div class="modal-icon"><i class="fas fa-lock"></i></div>';
                     
@@ -1227,7 +1242,28 @@
             }
         };
         
+        let demoRenderVersion=0;
+        async function renderDemoCard(historyArr,container,version,examLabel){
+            if(window.isUserPro===true||!document.getElementById('view-tests').classList.contains('active'))return;
+            const user=auth.currentUser,exam=examLabel.toLowerCase(),card=document.createElement('div');
+            card.className='test-card';card.style.border='1px solid #eebb4d';
+            if(!user){
+                card.innerHTML='<div class="test-title">Free demo test</div><p class="test-meta">Create a free account to try one full paper for this exam.</p><button class="btn-primary" onclick="window.authApp.open()">Sign in / register</button>';
+                if(version===demoRenderVersion)container.prepend(card);return;
+            }
+            try{
+                const meta=(await get(ref(db,'demo_catalog/'+exam))).val();
+                if(version!==demoRenderVersion||auth.currentUser?.uid!==user.uid||window.isUserPro===true||selectedExam!==examLabel)return;
+                if(!meta||meta.exam!==exam)return;
+                card.innerHTML='<div class="test-header"><div class="test-title">Free demo · '+escapeHTML(meta.title)+'</div><div class="tag-pro" style="background:#dcfce7;color:#166534">FREE</div></div><div class="test-meta">'+Number(meta.count)+' questions · '+Number(meta.time)+' min</div>';
+                const start=document.createElement('button');start.className='btn-primary';start.textContent='Start / resume demo';start.onclick=()=>location.href='test-engine.html?demoExam='+encodeURIComponent(exam);card.appendChild(start);
+                const h=historyArr.find(r=>r.testFile===demoTestId(meta)&&/^[A-Za-z0-9_-]+$/.test(r.id));
+                if(h){const review=document.createElement('button');review.className='btn-secondary';review.textContent='Review demo';review.onclick=()=>location.href='test-engine.html?demoExam='+encodeURIComponent(exam)+'&reviewId='+encodeURIComponent(h.id);card.appendChild(review);}
+                container.prepend(card);
+            }catch(err){console.debug('Demo metadata unavailable',err);}
+        }
         window.renderTestsTab = function(historyArr) {
+            const demoVersion=++demoRenderVersion;
             const container = document.getElementById('dynamic-test-list');
             let html = '';
             
@@ -1280,6 +1316,7 @@
                 }
             });
             container.innerHTML = html;
+            renderDemoCard(historyArr,container,demoVersion,selectedExam);
         };
 
         window.startLiveFmgePaper = async function(btn, session, part = 1, reviewId = null) {
@@ -1502,7 +1539,46 @@
             }
         };
 
+        async function registerPaymentNotifications(user){
+            if(!('Notification' in window)||!('serviceWorker' in navigator))throw Error('Device does not support web push. Use the in-app approval queue.');
+            if(Notification.permission!=='granted')throw Error('Notification permission is not granted.');
+            const reg=await navigator.serviceWorker.register('sw.js');
+            const {getMessaging,getToken,isSupported}=await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging.js");
+            if(!await isSupported())throw Error('This WebView does not support web push. Use the in-app approval queue.');
+            const msgApp=getApps().find(app=>app.name==='MessagingApp')||initializeApp({...firebaseConfig,messagingSenderId:"851775924721",appId:"1:851775924721:web:7d40eb80e421df7ebefc50"},"MessagingApp");
+            const messaging=getMessaging(msgApp);
+            const token=await getToken(messaging,{vapidKey:"BFFowQl4w-S3bvhcDPgpC-ISpgS7VtRHqtYjU9XzKLzYR9nFToNvEpJKd3_x4SOkKxkEbIn5QFhlITWsaz5QhkU",serviceWorkerRegistration:reg});
+            if(auth.currentUser?.uid!==user.uid)throw Error('Account changed.');
+            if(!token)throw Error('No push token available.');
+            const target=ref(db,'users/'+user.uid+'/fcmToken');
+            if((await get(target)).val()!==token&&auth.currentUser?.uid===user.uid)await set(target,token);
+        }
+        window.enablePaymentNotifications=async function(){
+            const user=auth.currentUser,status=document.getElementById('payment-notification-status');
+            if(!isAdminUser(user))return;
+            try{
+                if(!('Notification' in window))throw Error('Web push not supported on this device.');
+                const permission=await Notification.requestPermission();
+                if(permission!=='granted')throw Error('Notification permission declined.');
+                await registerPaymentNotifications(user);
+                status.textContent='Payment notifications enabled on this device.';
+            }catch(err){status.textContent=err.message+' The in-app queue remains available.';}
+        };
+        let paymentAdminUnsubscribe=null;
+        function watchAdminPayments(user){
+            if(paymentAdminUnsubscribe){paymentAdminUnsubscribe();paymentAdminUnsubscribe=null;}
+            const badge=document.getElementById('payment-admin-badge'),link=document.getElementById('payment-admin-link');
+            badge.hidden=true;link.textContent='Payment approvals';
+            if(!isAdminUser(user))return;
+            paymentAdminUnsubscribe=onValue(query(ref(db,'payment_requests'),orderByChild('status'),equalTo('pending'),limitToFirst(50)),snapshot=>{
+                if(auth.currentUser?.uid!==user.uid)return;
+                const count=Object.keys(snapshot.val()||{}).length;
+                badge.hidden=!count;badge.textContent=count===50?'50+':String(count);
+                link.textContent=count?'Payment approvals ('+(count===50?'50+':count)+')':'Payment approvals';
+            },()=>{badge.hidden=true;link.textContent='Payment approvals (queue unavailable)';});
+        }
         onAuthStateChanged(auth, async (user) => {
+            watchAdminPayments(user);
             reads.clear(); performanceRequest++;
             qotdLoadedKey=null;
             window.isUserPro = null;
@@ -1558,35 +1634,10 @@
                 else window.renderTestsTab([]);
                 if(window.loadDueFlashcards) window.loadDueFlashcards();
                 if(window.calculateDailyStreak) window.calculateDailyStreak(user.uid);
-                if ('Notification' in window && 'serviceWorker' in navigator) {
-                    Notification.requestPermission().then(async permission => {
-                        if (permission === 'granted') {
-                            try {
-                                const reg = await navigator.serviceWorker.register('sw.js');
-                                const { getMessaging, getToken } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging.js");
-                                
-                                const msgApp = initializeApp({
-                                    ...firebaseConfig,
-                                    messagingSenderId: "851775924721",
-                                    appId: "1:851775924721:web:7d40eb80e421df7ebefc50"
-                                }, "MessagingApp");
-                                
-                                const messaging = getMessaging(msgApp);
-                                const currentToken = await getToken(messaging, { 
-                                    vapidKey: "BFFowQl4w-S3bvhcDPgpC-ISpgS7VtRHqtYjU9XzKLzYR9nFToNvEpJKd3_x4SOkKxkEbIn5QFhlITWsaz5QhkU",
-                                    serviceWorkerRegistration: reg 
-                                });
-                                
-                                if (currentToken) {
-                                    await set(ref(db, `users/${window.currentUserUid}/fcmToken`), currentToken);
-                                }
-                            } catch (err) {
-                                console.error('FCM setup failed:', err);
-                            }
-                        }
-                    });
+                if('Notification' in window && 'serviceWorker' in navigator){
+                    if(Notification.permission==='granted')registerPaymentNotifications(user).catch(err=>console.warn('FCM setup failed',err.message));
+                    else if(!isAdminUser(user)&&Notification.permission==='default')Notification.requestPermission().then(value=>{if(value==='granted')return registerPaymentNotifications(user);}).catch(()=>{});
                 }
-                
                 let membership={admin:false,pro:false,plus:false,grant:null};
                 try{membership=await studyMembership(user,async path=>(await get(ref(db,path))).val());}
                 catch(err){console.error('Membership verification failed',err);}
@@ -1599,6 +1650,7 @@
                 else if(membership.expiry)validityText=Math.ceil((membership.expiry-Date.now())/86400000)+" Days Left";
                 else if(isPro)validityText="Active subscription";
                 if(window.loadInlineQOTD) window.loadInlineQOTD();
+                if(document.getElementById('view-tests').classList.contains('active'))window.renderPerformance(user.uid);
                 
                 if (isPro) {
                     updateSidebarDisplay(displayName, null, false, validityText); updateExamUI();
@@ -1854,8 +1906,8 @@
         window.loadInlineQOTD = async function() {
             if(!document.getElementById('view-home').classList.contains('active'))return;
             const exam=selectedExam,uid=auth.currentUser?.uid;
-            const key=uid+':'+exam+':'+new Date().toDateString();
-            if(window.isUserPro===true&&qotdLoadedKey===key&&window.qotdData)return;
+            const key=exam+':'+dayKey();
+            if(qotdLoadedKey===key&&window.qotdData)return;
             const request=++qotdRequest;
             const current = () => request === qotdRequest && exam === selectedExam && auth.currentUser?.uid === uid;
             const loading = document.getElementById('qotd-loading');
@@ -1869,12 +1921,13 @@
             document.getElementById('qotd-options').textContent='';
             document.getElementById('qotd-expl-text').textContent='';
             loading.style.display='block';
-            if (!uid || window.isUserPro !== true) {
-                loading.textContent = !uid ? 'Sign in with a Pro membership to view today’s question.' : window.isUserPro === null ? 'Checking membership…' : 'Pro membership is required for today’s question.';
-                return;
-            }
             loading.textContent = 'Loading today’s question…';
             try {
+                let publicRecord=null;
+                try{publicRecord=(await get(ref(db,'public_qotd/'+exam.toLowerCase()+'/'+dayKey()))).val();}catch(err){console.debug('Public daily question unavailable',err);}
+                if(!current())return;
+                if(validDaily(publicRecord,exam.toLowerCase())){window.qotdData={...publicRecord.question};}
+                else if(uid&&window.isUserPro===true){
                 const bankRef=ref(db,`question_banks/${exam.toLowerCase()}/medicine`);
                 const dayOfYear=Math.floor((Date.now()-new Date(new Date().getFullYear(),0,0))/86400000);
                 let snap=await get(query(bankRef,orderByKey(),startAt(String(dayOfYear)),limitToFirst(1)));
@@ -1896,7 +1949,10 @@
                         window.qotdData=applyCorrection(window.qotdData,correctionFor(window.qotdData,exam.toLowerCase(),Object.entries(overrides).map(([id,edit])=>({id,edit}))));
                     } catch(err) { if(!current()) return; console.warn('Daily question correction unavailable',err); }
 
-                    window.qotdData.uid = window.qotdData.q || ("QOTD" + dayOfYear);
+                    } else {loading.textContent='No daily question is available for this exam.';return;}
+                } else {loading.textContent='Today’s question has not been published yet.';return;}
+                if(window.qotdData){
+                    window.qotdData.uid = window.qotdData.q || ("QOTD" + dayKey());
                     
                     document.getElementById('qotd-stem').innerHTML = window.qotdData.stem;
                     if(window.qotdData.img) {

@@ -12,10 +12,10 @@ test('complimentary Plus requires verified exact email and future expiry; paid s
  assert.equal((await studyMembership(user,read({[path]:{...values[path],enabled:false}}))).pro,false);
  assert.equal((await studyMembership(user,read({[path]:{...values[path],expiresAt:1}}))).pro,false);
 });
-test('paid legacy fields remain supported; expired and unverified admin are not promoted',()=>{
+test('actual paid fields remain supported; expired and unverified admin are not promoted',()=>{
  assert.equal(paidAccess({accessLevel:'pro',planExpiry:expiry}).active,true);
- assert.equal(paidAccess({status:'active'}).active,true);
+ assert.equal(paidAccess({status:'active'}).active,false);
  assert.equal(paidAccess({status:'active',planExpiry:1}).active,false);
- assert.equal(isAdminUser({email:'pankajmahto109@gmail.com',emailVerified:false}),false);
- assert.equal(isAdminUser({email:'pankajmahto109@gmail.com',emailVerified:true}),true);
+ assert.equal(isAdminUser({email:'educateindiainstitute@gmail.com',emailVerified:false}),false);
+ assert.equal(isAdminUser({email:'educateindiainstitute@gmail.com',emailVerified:true}),true);
 });
