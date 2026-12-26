@@ -10,6 +10,48 @@ const root=dirname(fileURLToPath(import.meta.url));
 const exams=['neet-pg','inicet','upsc-cms'],project='medpyq-elearning',instance='medpyq-elearning-default-rtdb';
 const apply=process.argv.includes('--apply');
 const questionImages=process.argv.includes('--question-images');
+const mededOnly=process.argv.includes('--meded-figures');
+// Original question image URLs read from the corresponding MedEd completed paper solutions.
+const mededFigures={
+  "IN76": [
+    "What is shown in the below image",
+    "https://static.pw.live/5eb393ee95fab7468a79d189/QBG/fd0197da-aee5-4763-8517-dee67e5e4c59.png"
+  ],
+  "IN125": [
+    "prior genital ulcer",
+    "https://static.pw.live/5eb393ee95fab7468a79d189/QBG/d292ec08-2d1f-4382-9d07-f8c6f35e5b50.png"
+  ],
+  "IN126": [
+    "tinea nigra",
+    "https://static.pw.live/5eb393ee95fab7468a79d189/QBG/6dae8798-43fc-4ef9-acfd-1dfefa4969a9.png"
+  ],
+  "IN139": [
+    "recurrent seizures without fever",
+    "https://static.pw.live/5eb393ee95fab7468a79d189/QBG/9e137871-17f1-4cef-972d-5916ea99641e.png"
+  ],
+  "IN140": [
+    "loss of haustrae",
+    "https://static.pw.live/5eb393ee95fab7468a79d189/QBG/88c45b92-a0f6-49af-9e8d-2fd4522b65ab.png"
+  ],
+  "IN365": [
+    "compound given in the image",
+    "https://static.pw.live/5eb393ee95fab7468a79d189/QBG/d0cf196d-6f5f-4377-a11f-11ce2d8c0e90.png"
+  ],
+  "IN370": [
+    "posterior end of the marked structure",
+    "https://static.pw.live/5eb393ee95fab7468a79d189/QBG/d8efab3f-fbc8-4091-a7a7-4c5109e12f1a.jpg"
+  ],
+  "IN383": [
+    "mechanism responsible for the release of secretions",
+    "https://static.pw.live/5eb393ee95fab7468a79d189/QBG/5c74e79a-7442-4e6b-b677-6623491ce25b.jpg"
+  ],
+  "IN865": [
+    "pedigree chart depicted below",
+    "https://d2bps9p1kiy4ka.cloudfront.net/5b09189f7285894d9130ccd0/s5x09vp7zqxgskwsmw8fl9qc5.PNG"
+  ]
+};
+const mededUrls=new Set(Object.values(mededFigures).map(([,url])=>url));
+if(mededOnly&&(questionImages||process.argv.includes('--retry-report')))throw Error('Use --meded-figures separately.');
 const qidArg=process.argv.indexOf('--qid');
 const onlyQid=qidArg<0?null:String(process.argv[qidArg+1]||'').trim().toUpperCase();
 if(qidArg>=0&&!/^[A-Z0-9_-]+$/.test(onlyQid))throw Error('Invalid --qid');
@@ -35,7 +77,7 @@ const tags=s=>[...String(s??'').matchAll(/<img\b[^>]*>/gi)].map(m=>({tag:m[0],st
 const clean=s=>String(s??'').trim().replace(/&amp;|&#38;|&#x26;/gi,'&').replace(/^https(?=\/\/)/i,'https:').replace(/^https:\/(?!\/)/i,'https://').replace(/^http(?=\/\/)/i,'http:').replace(/^http:\/(?!\/)/i,'http://');
 const blank=s=>!clean(s)||/^(?:null|undefined|none|#|about:blank|n\/a)$/i.test(clean(s));
 const hostAllowed=u=>u.protocol==='https:'&&!u.username&&!u.password&&(
-  /^(?:blogger\.googleusercontent\.com|[a-z0-9-]+\.bp\.blogspot\.com|(?:lh[0-9]+|[a-z0-9-]+)\.googleusercontent\.com|medpyq\.github\.io|cdn\.jsdelivr\.net|raw\.githubusercontent\.com|firebasestorage\.googleapis\.com)$/i.test(u.hostname));
+  mededUrls.has(u.href)||/^(?:blogger\.googleusercontent\.com|[a-z0-9-]+\.bp\.blogspot\.com|(?:lh[0-9]+|[a-z0-9-]+)\.googleusercontent\.com|medpyq\.github\.io|cdn\.jsdelivr\.net|raw\.githubusercontent\.com|firebasestorage\.googleapis\.com)$/i.test(u.hostname));
 const checked=new Map();
 let probeCount=0;
 async function probe(value){
@@ -189,6 +231,21 @@ function setSrc(tag,src){
 async function inspect(exam,subject,key,q){
  const loc={exam,subject,key,qid:id(q),year:q.year_paper??''};
  const testMatches=matched(exam,q);
+ if(mededOnly){
+  const candidate=mededFigures[id(q)];
+  if(!candidate||exam!=='inicet')return;
+  const [hint,src]=candidate;
+  if(!testMatches.length||!norm(q.stem).includes(norm(hint))){issue(loc,'img','MedEd source stem or test reference mismatch');return;}
+  if(tags(q.stem).some(t=>!blank(t.src))){issue(loc,'img','existing inline figure; unchanged');return;}
+  if(q.img&&typeof q.img==='object'){issue(loc,'img','existing multi-figure value; unchanged');return;}
+  const status=await probe(q.img);
+  if(status==='ok')return;
+  if(!repairable(status)){issue(loc,'img','existing figure not confirmed broken',{currentStatus:status});return;}
+  const sourceStatus=await probe(src);
+  if(sourceStatus!=='ok'){issue(loc,'img','original MedEd figure '+sourceStatus);return;}
+  change(loc,'img',q.img,src,'original MedEd question figure','MedEd PYQ solutions');
+  return;
+ }
  const peers=(livePeers.get(exam+'/'+id(q))||[]).filter(v=>v.q!==q&&norm(v.q.stem)===norm(q.stem)&&norm(v.q.year_paper)===norm(q.year_paper));
  const m=[...testMatches,...peers],fields=retry?retryFields.get([exam,subject,key].join('/')):null;
  if(questionImages&&typeof q.explanation==='string'){
@@ -240,7 +297,7 @@ async function inspect(exam,subject,key,q){
  }
 }
 async function runPool(tasks,limit=8){let i=0;await Promise.all(Array.from({length:limit},async()=>{while(i<tasks.length){const f=tasks[i++];await f();}}));}
-for(const exam of exams){
+for(const exam of mededOnly?['inicet']:exams){
  console.log('Reading live subject bank: '+exam);
  const bank=readBank(exam),tasks=[];
  livePeers.clear();
@@ -249,7 +306,7 @@ for(const exam of exams){
   if(!safeKey(subject)||!records||typeof records!=='object')continue;
   for(const [key,q] of Object.entries(records)){
    if(!safeKey(key)||!q||typeof q!=='object'||!id(q)||typeof q.stem!=='string')continue;
-   if((!onlyQid||id(q)===onlyQid)&&(!retry||retryFields.has([exam,subject,key].join('/'))))tasks.push(()=>inspect(exam,subject,key,q));
+   if((!mededOnly||Object.hasOwn(mededFigures,id(q)))&&(!onlyQid||id(q)===onlyQid)&&(!retry||retryFields.has([exam,subject,key].join('/'))))tasks.push(()=>inspect(exam,subject,key,q));
   }
  }
  if(!tasks.length){if(retry||onlyQid){counts[exam]=0;continue;}throw Error('No records recognized in '+exam+'; aborting without writes.');}
