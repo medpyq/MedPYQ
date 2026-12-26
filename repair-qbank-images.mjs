@@ -52,11 +52,35 @@ function firebase(args){
  if(r.error||r.status!==0)throw Error('Firebase CLI failed: '+args[0]+' '+args[1]+'; confirm Cloud Shell is authenticated. '+String(r.stderr||r.stdout||r.error).slice(0,500));
  return r.stdout;
 }
+// Some Firebase CLI releases print the raw JSON followed by a JSON status
+// envelope, even with --json. Parse complete top-level objects without
+// splitting on newlines inside formatted output or braces inside strings.
+function jsonDocuments(stdout){
+ const text=stdout.trim().replace(/^\uFEFF/,'');
+ try{return [JSON.parse(text)];}catch{}
+ const docs=[];let start=-1,depth=0,inString=false,escaped=false;
+ for(let i=0;i<text.length;i++){
+  const c=text[i];
+  if(start<0){
+   if(/\s/.test(c))continue;
+   if(c!=='{'&&c!=='[')throw Error('Unexpected text in Firebase JSON output (offset '+i+'). No writes performed.');
+   start=i;depth=1;continue;
+  }
+  if(inString){if(escaped)escaped=false;else if(c==='\\')escaped=true;else if(c==='"')inString=false;continue;}
+  if(c==='"'){inString=true;continue;}
+  if(c==='{'||c==='[')depth++;
+  if(c==='}'||c===']')depth--;
+  if(depth===0){docs.push(JSON.parse(text.slice(start,i+1)));start=-1;}
+ }
+ if(start!==-1||!docs.length)throw Error('Incomplete Firebase JSON output. No writes performed.');
+ return docs;
+}
 function readBank(exam){
- const raw=JSON.parse(firebase(['database:get','/question_banks/'+exam]));
- const data=raw.status==='success'?raw.result:raw;
- const d=typeof data==='string'?JSON.parse(data):data;
- if(!d||typeof d!=='object'||Array.isArray(d)||!Object.values(d).some(v=>v&&typeof v==='object'))throw Error('Unexpected or empty subject bank: '+exam);
+ const docs=jsonDocuments(firebase(['database:get','/question_banks/'+exam]));
+ const candidates=docs.map(raw=>raw?.status==='success'?raw.result:raw).map(x=>{if(typeof x!=='string')return x;try{return JSON.parse(x);}catch{return null;}});
+ const isBank=d=>d&&typeof d==='object'&&!Array.isArray(d)&&Object.values(d).some(v=>v&&typeof v==='object'&&Object.values(v).some(q=>q&&typeof q==='object'&&id(q)&&typeof q.stem==='string'));
+ const d=candidates.find(isBank);
+ if(!d)throw Error('Unexpected or empty subject bank: '+exam);
  return d;
 }
 const sources=new Map(),papers=[];
