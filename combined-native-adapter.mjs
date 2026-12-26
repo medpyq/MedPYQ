@@ -29,7 +29,11 @@ export function safeMarkup(raw,q){
  }
  for(const n of doc.body.childNodes)visit(n,out);return out.innerHTML;
 }
-function safeImage(q){return safeURL(q.img,baseFor(q)).replace(/'/g,'%27').replace(/"/g,'%22');}
+function safeImage(q){
+ const values=Array.isArray(q.img)?q.img:q.img&&typeof q.img==='object'?Object.keys(q.img).filter(k=>/^\d+$/.test(k)).sort((a,b)=>Number(a)-Number(b)).map(k=>q.img[k]):null;
+ const clean=v=>typeof v==='string'?safeURL(v.trim(),baseFor(q)).replace(/'/g,'%27').replace(/"/g,'%22'):'';
+ return values?values.map(clean).filter(Boolean):clean(q.img);
+}
 const bankFor=q=>({college:q.source.slice(5),subject:profSubject(q.subject,q.matchedKey),matchedKey:q.matchedKey});
 const nativeKey=q=>({...bankFor(q),id:q.id});
 export function createCombinedAdapter({app,auth,db,user,valid}){
