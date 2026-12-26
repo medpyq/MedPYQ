@@ -1,5 +1,5 @@
 // Verified administrators edit shared data; complimentary Plus provides study access only.
-export const ADMIN_EMAILS=['pankajmahto109@gmail.com','educateindiainstitute@gmail.com','pankajkumarmahto1009@gmail.com'];
+export const ADMIN_EMAILS=['educateindiainstitute@gmail.com','pankajkumarmahto1009@gmail.com'];
 export function isAdminUser(user){return !!user?.emailVerified&&ADMIN_EMAILS.includes(user.email);}
 export function plusEmailKey(email){
  const normalized=String(email||'').trim().toLowerCase();
@@ -18,18 +18,16 @@ export async function readPlusGrant(user,read){return !!await loadPlusGrant(user
 export function paidAccess(data,now=Date.now()){
  const expiry=data?.planExpiry;
  if(data?.accessLevel==='pro'&&typeof expiry==='number'&&expiry>now)return {active:true,expiry};
- // Preserve currently-authorized subscription/status records during reconciliation.
- if(data?.status==='active'&&(expiry==null||(typeof expiry==='number'&&expiry>now)))return {active:true,expiry:expiry??null};
  return {active:false,expiry:null};
 }
 export async function studyMembership(user,read){
  if(isAdminUser(user))return {admin:true,pro:true,paid:true,plus:false,expiry:null,grant:null};
  if(!user)return {admin:false,pro:false,paid:false,plus:false,expiry:null,grant:null};
- const [level,expiry,status,grant]=await Promise.all([
-  read('users/'+user.uid+'/accessLevel'),read('users/'+user.uid+'/planExpiry'),read('users/'+user.uid+'/subscription/status'),
+ const [level,expiry,grant]=await Promise.all([
+  read('users/'+user.uid+'/accessLevel'),read('users/'+user.uid+'/planExpiry'),
   loadPlusGrant(user,key=>read('plus_members/'+key))
  ]);
- const paid=paidAccess({accessLevel:level,planExpiry:expiry,status});
+ const paid=paidAccess({accessLevel:level,planExpiry:expiry});
  return {admin:false,pro:paid.active||!!grant,paid:paid.active,plus:!!grant,expiry:paid.expiry,grant};
 }
 export function advancedStudyAllowed({admin=false,pro=false,plus=false}={}){

@@ -371,6 +371,7 @@
         import {readCorrections,refreshCorrections,canonicalSubject,readHandoff,handoffKey} from './question-sync.mjs';
         import {questionRefId} from './fmge-ids.mjs';
         import {studyMembership} from "./roles.mjs";
+        import {validDemo,demoTestId} from "./free-access.mjs";
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
@@ -408,7 +409,9 @@
      // URL Parsing
         const urlParams = new URLSearchParams(window.location.search);
         const testFileName = urlParams.get('testFile'); 
-        const reviewId = urlParams.get('reviewId');     
+        const reviewId = urlParams.get('reviewId');
+        const demoExam=urlParams.get('demoExam');
+        const isDemo=validExam(demoExam)&&urlParams.get('customTest')!=='true';     
         window.isCustomTest = urlParams.get('customTest') === 'true'; 
         
         let examType = 'neet-pg';
@@ -485,7 +488,7 @@
                 try{
                     const membership=await studyMembership(user,async path=>(await get(ref(db,path))).val());
                     if(auth.currentUser?.uid!==user.uid)return;
-                    if(membership.pro)loadTest(user.uid);
+                    if(membership.pro||isDemo)loadTest(user.uid);
                     else{alert("Study membership required for tests.");window.location.href="premium.html";}
                 }catch(err){console.error(err);alert("Unable to verify membership. Please try again.");window.location.href="index.html";}
             } else {
@@ -495,7 +498,12 @@
 
         async function loadTest(uid) {
             try {
-                if (window.isCustomTest) {
+                if(isDemo){
+                    const record=(await get(ref(db,'demo_papers/'+demoExam))).val();
+                    if(!validDemo(record,demoExam))throw Error('No demo paper is currently published for this exam.');
+                    questions=record.questions;
+                    config={...EXAM_CONFIG[demoExam],exam:demoExam,title:'Demo · '+record.title,durationMins:record.time,testId:demoTestId(record),demo:true};
+                }else if (window.isCustomTest) {
                     const payload = readHandoff(sessionStorage,localStorage,uid);
                     if (!payload || payload.uid !== uid) throw new Error('Quiz expired; generate again.');
                     questions = payload.questions;
@@ -921,6 +929,15 @@
         // --- SUBMISSION & REPORT ---
         let correctionWarning='';
         async function refreshTestAnswerKeys() {
+            if(config.demo){
+                try{
+                    const record=(await get(ref(db,'demo_papers/'+config.exam))).val();
+                    if(validDemo(record,config.exam)&&demoTestId(record)===config.testId&&sameQuestionOrder(questions.map(q=>q.uid),record.questions)){
+                        questions=record.questions;correctionWarning='';
+                    }else correctionWarning='The published demo changed; this attempt uses its original answer keys.';
+                }catch{correctionWarning='Current demo corrections unavailable.';}
+                return;
+            }
             const result=await readCorrections(async subject => (await get(ref(db,`question_edits/${subject}/overrides`))).val());
             const refreshed=refreshCorrections(questions,config.exam,result.entries);
             questions=refreshed.questions;
@@ -995,7 +1012,7 @@
                     testFile: config.testId,
                     exam: config.exam,
                     questionIds: questions.map(q=>q.uid),
-                    kind: config.livePaper ? "fmge-paper" : window.isCustomTest ? "custom" : "mock",
+                    kind: config.demo ? "demo" : config.livePaper ? "fmge-paper" : window.isCustomTest ? "custom" : "mock",
                     title: config.title,
                     score: parseFloat(score.toFixed(2)),
                     maxScore: maxScore,

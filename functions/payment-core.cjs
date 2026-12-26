@@ -30,7 +30,11 @@ function applyPayment(user,record,paymentId,when){
  const old=typeof data.planExpiry==='number'&&Number.isFinite(data.planExpiry)?data.planExpiry:0;
  const expiry=Math.max(when,old)+record.months*30*86400000;
  return {...data,...(!data.email&&record.email?{email:record.email}:{}),accessLevel:'pro',plan:record.name,planExpiry:expiry,lastPaymentId:paymentId,updatedAt:when,
- subscription:{...(data.subscription||{}),status:'active',planExpiry:expiry},
  verifiedPayments:{...(data.verifiedPayments||{}),[record.orderId]:{paymentId,planId:record.planId,amount:record.amount,currency:record.currency,activatedAt:when,expiry}}};
 }
-module.exports={PLANS,planFor,verifyHmac,orderIdValid,paymentIdValid,checkCaptured,applyPayment};
+const ADMIN_EMAILS=['educateindiainstitute@gmail.com','pankajkumarmahto1009@gmail.com'];
+function isPaymentAdmin(auth){return auth?.token?.email_verified===true&&ADMIN_EMAILS.includes(auth.token.email);}
+function pendingRequest(record,paymentId,now){
+ return {uid:record.uid,email:record.email||'',orderId:record.orderId,planId:record.planId,name:record.name,amount:record.amount,currency:record.currency,months:record.months,paymentId,createdAt:record.createdAt,receivedAt:now,status:'pending'};
+}
+module.exports={ADMIN_EMAILS,isPaymentAdmin,pendingRequest,PLANS,planFor,verifyHmac,orderIdValid,paymentIdValid,checkCaptured,applyPayment};

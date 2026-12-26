@@ -714,6 +714,7 @@
     </div>
 
     <script type="module">
+        import {snapshotCorrectionPatch} from './free-access.mjs';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, update, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
@@ -1594,7 +1595,11 @@
                 
                 if (snapshot.exists()) {
                     processData(snapshot.val());
-                    
+                    const requested=urlParams.get('qid');
+                    if(requested&&/^[A-Za-z0-9_-]+$/.test(requested)){
+                        const i=window.deckState.activeDb.findIndex(q=>matchesQuestionId(q,requested)||q.uid===requested);
+                        if(i>=0){window.deckState.currentIndex=i;if(!window.deckState.isOpen)window.UD_toggleMode();else window.UD_renderCard();return;}
+                    }
                     if (user) {
                         const indexKey = `medpyq_index_${user.uid}_${activeExam}_${activeSubject}`;
                         const savedIndex = parseInt(localStorage.getItem(indexKey));
@@ -2165,6 +2170,9 @@
             const bank=(await get(ref(db,`question_banks/${exam}`))).val();
             if(!adminAuthorized()||auth.currentUser.uid!==uid) throw new Error('Admin session changed');
             const result=planAnswerUpdate(bank,source,exam,key,explanation,activeSubject);
+            const [daily,demo]=await Promise.all([get(ref(db,'public_qotd/'+exam)),get(ref(db,'demo_papers/'+exam))]);
+            if(!adminAuthorized()||auth.currentUser.uid!==uid)throw Error('Admin session changed');
+            Object.assign(result.patch,snapshotCorrectionPatch(exam,source,{ans_key:key,explanation,optionText:source.options[key.charCodeAt(0)-65]},daily.val(),demo.val()));
             result.patch[`question_edits/${activeSubject}/undoStack`]=undoStack;
             result.patch[`question_edits/${activeSubject}/redoStack`]=redoStack;
             await update(ref(db),result.patch);
