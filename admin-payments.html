@@ -15,27 +15,52 @@
 <p class="muted">Confirm the account, payment ID, amount and capture status. Approving extends the existing expiry using the purchased plan. Rejecting does not automatically refund a payment.</p>
 <div id="status" role="status"></div>
 <div id="list" aria-live="polite"></div>
+<div class="row" style="margin-top:22px"><h2>Reviewed payments <span id="history-count"></span></h2></div><div id="history"></div>
 </section>
 </main><script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
-import {getDatabase,ref,query,orderByChild,equalTo,limitToFirst,onValue} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
+import {getDatabase,ref,onValue} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js';
 import {isAdminUser} from './roles.mjs';
 const app=initializeApp({apiKey:'AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE',authDomain:'medpyq-elearning.firebaseapp.com',projectId:'medpyq-elearning',databaseURL:'https://medpyq-elearning-default-rtdb.firebaseio.com'});
 const auth=getAuth(app),db=getDatabase(app),review=httpsCallable(getFunctions(app,'us-central1'),'reviewPaymentOrder');
 const $=id=>document.getElementById(id);
-let unsub=[],pending={},processing={},busy=new Set(),checked=new Set(),clock;
+let unsub=null,records={},busy=new Set(),checked=new Set(),details=new Map(),detailsBusy=new Set(),clock,session=0;
 function el(tag,text,cls){const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;}
+const date=value=>Number.isFinite(value)?new Date(value).toLocaleString():'Not recorded';
+function detail(card,label,value){const row=el('p',null,'detail');row.append(el('strong',label+': '),document.createTextNode(value||'Not recorded'));card.append(row);}
 function render(){
  if(!isAdminUser(auth.currentUser))return;
- const records=[...Object.values(pending),...Object.values(processing)].sort((a,b)=>a.receivedAt-b.receivedAt);
- $('count').textContent='('+records.length+(records.length>=50?'+':'')+')';$('list').replaceChildren();
- if(!records.length){$('list').append(el('div','No payments awaiting review.','panel'));return;}
- for(const record of records){
+ const all=Object.values(records).filter(r=>r&&typeof r.orderId==='string');
+ const pending=all.filter(r=>r.status==='pending'||r.status==='processing').sort((a,b)=>a.receivedAt-b.receivedAt);
+ const reviewed=all.filter(r=>r.status==='approved'||r.status==='rejected').sort((a,b)=>(b.reviewedAt||b.receivedAt)-(a.reviewedAt||a.receivedAt));
+ $('count').textContent='('+pending.length+')';$('history-count').textContent='('+reviewed.length+')';$('list').replaceChildren();$('history').replaceChildren();
+ if(!pending.length)$('list').append(el('div','No payments awaiting review.','panel'));
+ if(!reviewed.length)$('history').append(el('div','No reviewed payments yet.','panel'));
+ for(const record of [...pending,...reviewed]){
+  const isPending=record.status==='pending'||record.status==='processing';
+  const customer={...(record.customer||{}),...(details.get(record.orderId)||{})};
   const card=el('article',null,'panel'),head=el('div',null,'row');
-  head.append(el('strong',record.name+' · '+record.currency+' '+(record.amount/100).toFixed(2)),el('span',record.status==='processing'?'Processing / retry':'Captured · pending','pill'));card.append(head);
-  for(const [label,value] of [['Account',record.email||record.uid],['Payment ID',record.paymentId],['Order ID',record.orderId],['Received',new Date(record.receivedAt).toLocaleString()]])card.append(el('p',label+': '+value,'detail'));
+  const state={processing:'Processing / retry',pending:'Captured · pending',approved:'Approved',rejected:'Rejected'}[record.status];
+  const amount=Number.isFinite(record.amount)?record.currency+' '+(record.amount/100).toFixed(2):'Amount not recorded';
+  head.append(el('strong',(customer.fullName||record.email||'Payment')+' · '+amount),el('span',state,'pill'));card.append(head);
+  detail(card,'Full name',customer.fullName);detail(card,'Account email',record.email);
+  detail(card,'City',customer.city);detail(card,'Phone',customer.phone||customer.paymentContact);
+  if(customer.paymentContact&&customer.phone&&customer.paymentContact!==customer.phone)detail(card,'Razorpay contact',customer.paymentContact);
+  detail(card,'Country',customer.country);detail(card,'Plan',record.name);detail(card,'Payment ID',record.paymentId);detail(card,'Order ID',record.orderId);detail(card,'Received',date(record.receivedAt));
+  if(record.uid)detail(card,'Firebase user ID',record.uid);
+  if(!customer.fullName||!customer.city||!(customer.phone||customer.paymentContact)||!customer.country){
+   const lookup=el('button',detailsBusy.has(record.orderId)?'Loading details…':'Retrieve available account / payment details','btn');
+   lookup.type='button';lookup.disabled=detailsBusy.has(record.orderId);
+   lookup.onclick=()=>loadDetails(record);card.append(lookup);
+   if(details.has(record.orderId))card.append(el('p','Blank fields were not collected or could not be recovered for this older payment.','muted'));
+  }
+  if(record.lastReviewError)card.append(el('p',record.lastReviewError,'muted'));
+  if(!isPending){
+   detail(card,'Reviewed',date(record.reviewedAt));if(record.status==='approved')detail(card,'Access until',date(record.accessUntil));
+   $('history').append(card);continue;
+  }
   const check=el('label',null,'check'),box=el('input');box.type='checkbox';check.append(box,el('span','I have checked this payment and confirmed the correct account and amount.'));card.append(check);
   const row=el('div',null,'row'),approve=el('button',record.status==='processing'?'Retry approval':'Approve & activate','btn'),reject=el('button','Reject','btn reject');approve.type=reject.type='button';
   const locked=record.status==='processing'&&record.processingUntil>Date.now();box.checked=checked.has(record.orderId);approve.disabled=!box.checked||locked||busy.has(record.orderId);reject.disabled=record.status!=='pending'||busy.has(record.orderId);
@@ -43,26 +68,39 @@ function render(){
   approve.onclick=()=>act(record,'approve',box.checked,approve,reject);
   reject.onclick=()=>{if(confirm('Reject this captured payment request? This will not refund it. Arrange a refund or support review if needed.'))act(record,'reject',true,approve,reject);};
   row.append(approve,reject);card.append(row);
-  if(locked){const hint=el('p','An administrator is processing this request. Retry after the two-minute safety window if it does not finish.','muted');card.append(hint);}
+  if(locked)card.append(el('p','An administrator is processing this request. Retry after the two-minute safety window if it does not finish.','muted'));
   $('list').append(card);
  }
 }
+async function loadDetails(record){
+ if(!isAdminUser(auth.currentUser)||detailsBusy.has(record.orderId))return;
+ const version=session;detailsBusy.add(record.orderId);render();
+ try{
+  const result=(await review({orderId:record.orderId,action:'details'})).data;
+  if(version!==session||!isAdminUser(auth.currentUser))return;
+  details.set(record.orderId,result.customer||{});
+ }catch(e){if(version===session)$('status').textContent='Customer details unavailable: '+e.message+(e.code?' ('+e.code+')':'');}
+ finally{if(version===session){detailsBusy.delete(record.orderId);render();}}
+}
 async function act(record,action,confirmReview,a,b){
  if(!isAdminUser(auth.currentUser)||busy.has(record.orderId)||!confirmReview)return;
- // The explicit required checkbox is the confirmation; WebViews may suppress window.confirm().
- busy.add(record.orderId);a.disabled=b.disabled=true;$('status').textContent='Submitting review…';
- try{const result=(await review({orderId:record.orderId,action,confirm:true})).data;$('status').textContent=result.status==='approved'?'Approved. Access extended until '+new Date(result.expiry).toLocaleDateString()+'.':'Rejected. No membership was changed.';}
- catch(error){$('status').textContent=(error.message||'Review not confirmed. Refresh and retry if needed.')+(error.code?' ('+error.code+')':'');}
- finally{busy.delete(record.orderId);checked.delete(record.orderId);render();}
+ const version=session;busy.add(record.orderId);a.disabled=b.disabled=true;$('status').textContent='Submitting review…';
+ try{
+  const result=(await review({orderId:record.orderId,action,confirm:true})).data;
+  if(version===session)$('status').textContent=result.status==='approved'?'Approved. Access extended until '+new Date(result.expiry).toLocaleDateString()+'.':'Rejected. No membership was changed.';
+ }catch(error){if(version===session)$('status').textContent=(error.message||'Review not confirmed. Refresh and retry if needed.')+(error.code?' ('+error.code+')':'');}
+ finally{if(version===session){busy.delete(record.orderId);checked.delete(record.orderId);render();}}
 }
 onAuthStateChanged(auth,user=>{
- unsub.forEach(fn=>fn());unsub=[];clearInterval(clock);pending={};processing={};checked.clear();$('list').replaceChildren();$('status').textContent='';
+ session++;if(unsub)unsub();unsub=null;clearInterval(clock);records={};checked.clear();busy.clear();details.clear();detailsBusy.clear();$('list').replaceChildren();$('history').replaceChildren();$('status').textContent='';
  const ok=isAdminUser(user);$('app').hidden=!ok;$('auth-status').textContent=ok?'Administrator signed in.':'Sign in with a verified administrator account on the MedPYQ homepage.';
  if(!ok)return;
- for(const status of ['pending','processing']){
-  unsub.push(onValue(query(ref(db,'payment_requests'),orderByChild('status'),equalTo(status),limitToFirst(50)),snapshot=>{if(auth.currentUser?.uid!==user.uid)return;if(status==='pending')pending=snapshot.val()||{};else processing=snapshot.val()||{};render();},err=>{$('status').textContent='Queue unavailable: '+err.message;}));
- }
- // Refresh only after the processing lease ends, without polling Firebase.
- clock=setInterval(()=>{if(Object.values(processing).some(r=>r.processingUntil<=Date.now())&&!busy.size)render();},30000);
+ // Payment requests contain only captured transactions. Admin-only read lets
+ // the owner review every pending and historical payment; no user progress is read.
+ const version=session;unsub=onValue(ref(db,'payment_requests'),snapshot=>{
+  if(version!==session||auth.currentUser?.uid!==user.uid||!isAdminUser(auth.currentUser))return;
+  records=snapshot.val()||{};render();
+ },err=>{if(version===session)$('status').textContent='Queue unavailable: '+err.message;});
+ clock=setInterval(()=>{if(Object.values(records).some(r=>r.status==='processing'&&r.processingUntil<=Date.now())&&!busy.size)render();},30000);
 });
 </script></body></html>

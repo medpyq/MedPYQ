@@ -145,7 +145,19 @@
                 <label class="floating-label">Account Email (Auto-filled)</label>
                 <input type="email" id="inp-email" class="premium-input" disabled>
             </div>
-            <p style="font-size:.85rem;color:#475569;line-height:1.5">Pay securely via Razorpay. Your confirmed payment is sent automatically to the administrator for approval. No payment ID or form submission is required.</p>
+            <div class="input-group">
+                <label class="floating-label" for="inp-name">Full Name</label>
+                <input type="text" id="inp-name" class="premium-input" placeholder="Full name" autocomplete="name" maxlength="120">
+            </div>
+            <div class="input-group">
+                <label class="floating-label" for="inp-city">City</label>
+                <input type="text" id="inp-city" class="premium-input" placeholder="Your city" autocomplete="address-level2" maxlength="100">
+            </div>
+            <div class="input-group">
+                <label class="floating-label" for="inp-phone">Phone</label>
+                <input type="tel" id="inp-phone" class="premium-input" placeholder="Mobile number" autocomplete="tel" maxlength="32">
+            </div>
+            <p style="font-size:.85rem;color:#475569;line-height:1.5">Pay securely via Razorpay. Your confirmed payment is sent automatically to the administrator for approval. Your details are included in the administrator's payment review. No separate payment form or payment ID is required.</p>
             <button onclick="initiatePayment()" class="pay-btn" id="btn-pay-text">
                 Proceed to Pay <i class="fa-solid fa-arrow-right"></i>
             </button>
@@ -263,6 +275,9 @@
                 currentUserEmail = user.email;
                 currentUserUid = user.uid;
                 document.getElementById('inp-email').value = currentUserEmail;
+                document.getElementById('inp-name').value = user.displayName || '';
+                document.getElementById('inp-phone').value = user.phoneNumber || '';
+                document.getElementById('inp-city').value = '';
                 
                 document.getElementById('view-auth-warning').classList.add('hidden'); 
                 document.getElementById('view-country').classList.remove('hidden'); 
@@ -348,19 +363,22 @@
         window.initiatePayment = async function() {
             const user=auth.currentUser, plan=selectedPlan;
             if(!user || !plan) { alert("Please sign in and select a plan."); return; }
+            const customer={fullName:document.getElementById('inp-name').value.trim(),city:document.getElementById('inp-city').value.trim(),phone:document.getElementById('inp-phone').value.trim(),country:selectedCountry};
+            const digits=customer.phone.replace(/\D/g,'');
+            if(!customer.fullName||!customer.city||!customer.country||!/^[+0-9 ()-]{7,32}$/.test(customer.phone)||digits.length<7||digits.length>15){alert("Please enter your full name, city and valid phone number.");return;}
             const btn = document.getElementById('btn-pay-text');
             if(btn.disabled)return;
             btn.disabled=true; btn.innerText="Connecting to Secure Gateway...";
             let order;
             try {
-                order=(await createPaymentOrder({planId:plan.id})).data;
+                order=(await createPaymentOrder({planId:plan.id,customer})).data;
                 if(auth.currentUser?.uid!==user.uid || !order?.orderId || order.amount!==Math.round(plan.price*100) || order.currency!==(isIndia?"INR":"USD")){
                     throw new Error("Account or price changed. Refresh before paying.");
                 }
                 const rzp=new Razorpay({
                     key:order.keyId, order_id:order.orderId, amount:order.amount, currency:order.currency,
                     name:"MedPYQ Pro", description:plan.name,
-                    prefill:{name:user.displayName||"",email:user.email||""}, theme:{color:"#0f2b52"},
+                    prefill:{name:customer.fullName,email:user.email||"",contact:customer.phone}, theme:{color:"#0f2b52"},
                     handler:async response=>{
                         document.getElementById('view-pricing').classList.add('hidden');
                         document.getElementById('view-loading').classList.remove('hidden');

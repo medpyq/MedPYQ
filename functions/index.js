@@ -6,7 +6,7 @@ const {getDatabase}=require('firebase-admin/database');
 const {getAuth}=require('firebase-admin/auth');
 const {getMessaging}=require('firebase-admin/messaging');
 const {randomBytes}=require('node:crypto');
-const {planFor,verifyHmac,orderIdValid,paymentIdValid,checkCaptured,applyPayment,ADMIN_EMAILS,isPaymentAdmin,pendingRequest}=require('./payment-core.cjs');
+const {planFor,verifyHmac,orderIdValid,paymentIdValid,checkCaptured,applyPayment,ADMIN_EMAILS,isPaymentAdmin,pendingRequest,customerDetails,cleanText,lockReview,rejectReview,completeReview,releaseReview,orderMatchesRequest}=require('./payment-core.cjs');
 initializeApp();
 const db=getDatabase();
 const apiKey=defineSecret('RAZORPAY_KEY_ID');
@@ -26,13 +26,15 @@ exports.createPaymentOrder=onCall(options,async request=>{
  if(!request.auth)throw new HttpsError('unauthenticated','Sign in first.');
  const planId=request.data?.planId,plan=planFor(planId);
  if(!plan)throw new HttpsError('invalid-argument','Invalid plan.');
+ let customer;try{customer=customerDetails(request.data?.customer);}catch(err){throw new HttpsError('invalid-argument',err.message);}
+ if(customer&&(customer.country==='India')!==(plan.currency==='INR'))throw new HttpsError('invalid-argument','Country and plan do not match.');
  const uid=request.auth.uid,now=Date.now();
  const rate=await db.ref('payment_order_limits/'+uid).transaction(last=>typeof last==='number'&&now-last<10000?undefined:now);
  if(!rate.committed)throw new HttpsError('resource-exhausted','Wait a few seconds before trying again.');
  try{
   const order=await razorpay('orders',{amount:plan.amount,currency:plan.currency,receipt:'mp_'+randomBytes(15).toString('hex')});
   if(!orderIdValid(order?.id)||order.amount!==plan.amount||order.currency!==plan.currency)throw Error('Unexpected order data');
-  await orderRef(order.id).set({uid,email:request.auth.token.email||"",orderId:order.id,planId,...plan,createdAt:now});
+  await orderRef(order.id).set({uid,email:request.auth.token.email||"",orderId:order.id,planId,...plan,createdAt:now,accountName:cleanText(request.auth.token.name,120),...(customer?{customer}:{})});
   return {orderId:order.id,keyId:apiKey.value(),amount:plan.amount,currency:plan.currency};
  }catch(err){console.error('createPaymentOrder failed',err.message);throw new HttpsError('unavailable','Unable to start payment. Please try again.');}
 });
@@ -57,7 +59,12 @@ async function queuePayment(record,paymentId){
  const [order,payment]=await Promise.all([razorpay('orders/'+record.orderId),razorpay('payments/'+paymentId)]);
  if(payment?.id!==paymentId||!checkCaptured(record,order,payment))return {status:'capture_pending'};
  const now=Date.now(),target=requestRef(record.orderId);
- const tx=await target.transaction(current=>current?undefined:pendingRequest(record,paymentId,now));
+ const tx=await target.transaction(current=>{
+  if(!current)return pendingRequest(record,paymentId,now,payment);
+  // Repair only a missing binding from the matching original order, after capture was verified.
+  if(current.uid==null&&current.paymentId===paymentId&&orderMatchesRequest(record,current))return {...current,uid:record.uid};
+  return undefined;
+ });
  const saved=tx.committed?tx.snapshot.val():(await target.get()).val();
  if(!saved||saved.paymentId!==paymentId||saved.uid!==record.uid)throw Error('Unexpected payment request');
  if(tx.committed)await notifyAdmins(); // Queue persists even when push delivery fails.
@@ -92,42 +99,76 @@ exports.razorpayWebhook=onRequest({...options,secrets:[apiKey,apiSecret,hookSecr
 exports.reviewPaymentOrder=onCall({...options,timeoutSeconds:60},async request=>{
  if(!isPaymentAdmin(request.auth))throw new HttpsError('permission-denied','Administrator access required.');
  const {orderId,action}=request.data||{};
- if(!orderIdValid(orderId)||!['approve','reject'].includes(action))throw new HttpsError('invalid-argument','Invalid review.');
+ if(!orderIdValid(orderId)||!['approve','reject','details'].includes(action))throw new HttpsError('invalid-argument','Invalid review.');
  const uid=request.auth.uid,ref=requestRef(orderId),now=Date.now();
+ if(action==='details'){
+  const saved=(await ref.get()).val();
+  if(!saved||saved.orderId!==orderId||!paymentIdValid(saved.paymentId))throw new HttpsError('not-found','Payment request not found.');
+  const original=(await orderRef(orderId).get()).val();
+  if(!orderMatchesRequest(original,saved))throw new HttpsError('failed-precondition','Original order cannot be matched safely.');
+  // Only return the original contact fields, never private progress or credentials.
+  const [account,payment]=await Promise.all([
+   getAuth().getUser(original.uid).catch(()=>null),
+   razorpay('payments/'+saved.paymentId).catch(()=>null)
+  ]);
+  const customer={...(original.customer||{}),...(saved.customer||{})};
+  const matched=payment?.id===saved.paymentId&&payment.order_id===orderId&&payment.amount===saved.amount&&payment.currency===saved.currency;
+  return {customer:{
+   fullName:cleanText(customer.fullName||account?.displayName,120),
+   city:cleanText(customer.city,100),country:cleanText(customer.country,80),
+   phone:cleanText(customer.phone||account?.phoneNumber,32),
+   paymentContact:cleanText(customer.paymentContact||(matched?payment.contact:''),32)
+  }};
+ }
+ if(request.data.confirm!==true)throw new HttpsError('failed-precondition','Confirm the review first.');
+ const operation=randomBytes(16).toString('hex');
+ // A cold transaction may initially see null. Return unchanged data in that
+ // case and inspect the committed snapshot rather than aborting from cache.
  if(action==='reject'){
-  if(request.data.confirm!==true)throw new HttpsError('failed-precondition','Confirm rejection first.');
-  const tx=await ref.transaction(old=>old?.status==='pending'?{...old,status:'rejected',reviewedBy:uid,reviewedAt:now}:undefined);
-  if(!tx.committed)throw new HttpsError('failed-precondition','Request is not pending.');
+  const tx=await ref.transaction(old=>rejectReview(old,uid,operation,now));
+  if(!tx.committed||tx.snapshot.val()?.operation!==operation||tx.snapshot.val()?.status!=='rejected')throw new HttpsError('failed-precondition','Request is not pending.');
   return {status:'rejected'};
  }
- if(request.data.confirm!==true)throw new HttpsError('failed-precondition','Confirm approval first.');
- const operation=randomBytes(16).toString('hex');
- const lock=await ref.transaction(old=>{
-  if(!old||!(old.status==='pending'||(old.status==='processing'&&old.processingUntil<now)))return;
-  return {...old,status:'processing',processingUntil:now+120000,processingBy:uid,operation};
- });
- if(!lock.committed)throw new HttpsError('failed-precondition','Already reviewed or being processed. Refresh and check the request.');
+ const lock=await ref.transaction(old=>lockReview(old,uid,operation,now));
  const pending=lock.snapshot.val();
+ if(pending?.status==='approved'&&Number.isFinite(pending.accessUntil))return {status:'approved',expiry:pending.accessUntil};
+ if(!lock.committed||pending?.status!=='processing'||pending.operation!==operation)throw new HttpsError('failed-precondition','Payment is not pending or is being processed. Refresh and check the request.');
+ let entitlementAttempted=false;
+ const finalize=async (expiry,ownerUid)=>{
+  const result=await ref.transaction(old=>completeReview(old,uid,operation,expiry,Date.now(),ownerUid));
+  const latest=result.snapshot.val();
+  if(latest?.status!=='approved'||latest.accessUntil!==expiry)throw Error('Approval receipt exists but queue update is pending');
+  return {status:'approved',expiry};
+ };
+ let failure='Unable to verify payment with Razorpay. Retry shortly.';
  try{
   const record=(await orderRef(orderId).get()).val();
-  if(!record||record.uid!==pending.uid||record.planId!==pending.planId)throw Error('Missing original order');
-  const existing=(await db.ref('users/'+record.uid+'/verifiedPayments/'+orderId).get()).val();
-  if(existing?.paymentId===pending.paymentId){
-   await ref.transaction(old=>old?.operation===operation?{...old,status:'approved',reviewedBy:uid,reviewedAt:Date.now(),accessUntil:existing.expiry,processingUntil:0}:undefined);
-   return {status:'approved',expiry:existing.expiry};
+  if(!orderMatchesRequest(record,pending)){
+   failure='Original payment order is missing or inconsistent. Review the Razorpay order before retrying.';throw Error('Missing or inconsistent original order');
   }
-  // Verify the capture again at time of approval. A refunded payment cannot be approved.
+  const existing=(await db.ref('users/'+record.uid+'/verifiedPayments/'+orderId).get()).val();
+  if(existing){
+   entitlementAttempted=true;
+   if(existing.paymentId!==pending.paymentId||!Number.isFinite(existing.expiry))throw Error('Existing payment receipt mismatch');
+   return await finalize(existing.expiry,record.uid);
+  }
   const [order,payment]=await Promise.all([razorpay('orders/'+orderId),razorpay('payments/'+pending.paymentId)]);
-  if(payment?.id!==pending.paymentId||!checkCaptured(record,order,payment))throw Error('Payment is no longer fully captured');
+  if(payment?.id!==pending.paymentId||!checkCaptured(record,order,payment)){
+   failure='Payment is not fully captured, is refunded, or does not match the original order. Check Razorpay before approval.';throw Error('Payment is no longer fully captured');
+  }
+  entitlementAttempted=true;
   const tx=await db.ref('users/'+record.uid).transaction(old=>applyPayment(old,record,pending.paymentId,Date.now()));
   const receipt=tx.snapshot.child('verifiedPayments/'+orderId).val();
-  if(!tx.committed||!receipt||receipt.paymentId!==pending.paymentId)throw Error('Approval not completed');
-  await ref.transaction(old=>old?.status==='processing'&&old.operation===operation?{...old,status:'approved',reviewedBy:uid,reviewedAt:Date.now(),accessUntil:receipt.expiry,processingUntil:0}:undefined);
-  return {status:'approved',expiry:receipt.expiry};
+  if(!tx.committed||!receipt||receipt.paymentId!==pending.paymentId||!Number.isFinite(receipt.expiry))throw Error('Approval not completed');
+  return await finalize(receipt.expiry,record.uid);
  }catch(err){
   console.error('Review failed',err.message);
-  // Do not blindly reject or reset a possibly fulfilled request. After the short
-  // lease expires an admin may retry; the user receipt prevents double extension.
+  // Before an entitlement write was attempted, it is safe to unlock.
+  // Otherwise retain the lease and retry using the idempotency receipt.
+  if(!entitlementAttempted){
+   try{await ref.transaction(old=>releaseReview(old,operation,failure));}catch(e){console.warn('Review unlock failed',e.message);}
+   throw new HttpsError('failed-precondition',failure);
+  }
   throw new HttpsError('unavailable','Approval could not be confirmed. Retry after two minutes; do not grant separately.');
  }
 });
