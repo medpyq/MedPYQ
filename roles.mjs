@@ -1,6 +1,9 @@
 // Verified administrators edit shared data; complimentary Plus provides study access only.
 export const ADMIN_EMAILS=['educateindiainstitute@gmail.com','pankajkumarmahto1009@gmail.com'];
 export function isAdminUser(user){return !!user?.emailVerified&&ADMIN_EMAILS.includes(user.email);}
+// The third native Profs administrator has study privileges only on MedPYQ.
+export const SHARED_ADMIN_EMAIL='pankajmahto109@gmail.com';
+export function isSharedStudyAdmin(user){return !!user?.emailVerified&&user.email?.trim().toLowerCase()===SHARED_ADMIN_EMAIL;}
 export function plusEmailKey(email){
  const normalized=String(email||'').trim().toLowerCase();
  // Match the RTDB Rules string transformation exactly, with no ambiguous percent escape.
@@ -12,6 +15,7 @@ export function hasPlusGrant(user,grant,now=Date.now()){
 }
 export async function loadPlusGrant(user,read){
  if(!user?.emailVerified||!user.email)return null;
+ if(isSharedStudyAdmin(user))return {enabled:true,email:SHARED_ADMIN_EMAIL,name:'Shared study',expiresAt:4102444800000};
  try{const grant=await read(plusEmailKey(user.email));return hasPlusGrant(user,grant)?grant:null;}catch{return null;}
 }
 export async function readPlusGrant(user,read){return !!await loadPlusGrant(user,read);}

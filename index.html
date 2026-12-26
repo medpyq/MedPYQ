@@ -1644,6 +1644,7 @@
                 if(auth.currentUser?.uid!==user.uid)return;
                 isPro=membership.pro;
                 window.isUserPro=isPro;window.isPlusUser=membership.plus;
+                if(new URLSearchParams(location.search).get('combined')==='1'&&(membership.admin||membership.plus)){location.replace('combined-study.html');return;}
                 if(adminFab)adminFab.style.display=membership.admin?'flex':'none';
                 if(membership.admin)validityText="Lifetime Access";
                 else if(membership.plus)validityText="Plus until "+new Date(membership.grant.expiresAt).toLocaleDateString();

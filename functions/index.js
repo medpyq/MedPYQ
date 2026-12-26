@@ -196,6 +196,8 @@ exports.syncProfsStudy=onCall({region:'us-central1',minInstances:0,maxInstances:
   patch['answers/'+prefix+'/'+d.id]={text:d.explanation,updatedAt:new Date().toISOString(),updatedBy:email};
   await target.ref().update(patch);return {status:'saved'};
  }
+ if((await db.ref('users/'+request.auth.uid+'/combined_progress/linkedProfs').get()).val()!==true)
+  throw new HttpsError('failed-precondition','Link your study accounts first.');
  // Native UID is resolved on the server. Neither clients nor synthetic accounts
  // can select another user's UID, even if they know the target database path.
  let native;
@@ -217,4 +219,22 @@ exports.syncProfsStudy=onCall({region:'us-central1',minInstances:0,maxInstances:
   return {linked:true};
  }
  throw new HttpsError('invalid-argument','Unknown study operation.');
+});
+
+// Native Profs homepage asks for entitlement only; no personal study data is returned.
+// The Profs ID token is verified against the target project, not accepted as a Med token.
+exports.sharedStudyAccess=onRequest({region:'us-central1',minInstances:0,maxInstances:2,memory:'256MiB',timeoutSeconds:20,serviceAccount:studyRuntime,cors:['https://mbbsprofsprep.github.io']},async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ if(req.method!=='POST')return res.status(405).json({eligible:false});
+ try{
+  const token=(req.get('Authorization')||'').match(/^Bearer ([^ ]+)$/)?.[1];
+  if(!token)return res.status(401).json({eligible:false});
+  studyApp ||= initializeApp({...targetConfig(),databaseAuthVariableOverride:{uid:'medpyq_bridge_study_service',token:{profsStudyService:true}}},'profs-study-target');
+  const decoded=await getAuth(studyApp).verifyIdToken(token,true);
+  const key=bridgeEmailKey(decoded.email);
+  if(!key||decoded.email_verified!==true||decoded.uid.startsWith('medpyq_bridge_'))return res.json({eligible:false});
+  const grant=(await db.ref('plus_members/'+key).get()).val();
+  const eligible=!!bridgeIdentity({uid:decoded.uid,token:decoded},grant);
+  return res.json({eligible});
+ }catch(err){return res.status(403).json({eligible:false});}
 });

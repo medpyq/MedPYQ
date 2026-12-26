@@ -720,7 +720,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, update, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
-        import {plusEmailKey,hasPlusGrant,advancedStudyAllowed,isAdminUser,studyMembership} from './roles.mjs';
+        import {plusEmailKey,hasPlusGrant,isSharedStudyAdmin,advancedStudyAllowed,isAdminUser,studyMembership} from './roles.mjs';
         import {planAnswerUpdate,applyCorrection,correctionFor,indexConcepts,uniqueConceptMembers,examFromId,findConceptCandidates} from './question-sync.mjs';
         import {questionRefId,displayQuestionId,matchesQuestionId} from './fmge-ids.mjs';
         
@@ -1531,7 +1531,7 @@
         function watchPlus(user) {
             clearTimeout(plusExpiryTimer);
             if(plusUnsubscribe){plusUnsubscribe();plusUnsubscribe=null;}
-            if(!user?.emailVerified||adminAuthorized())return;
+            if(!user?.emailVerified||adminAuthorized()||isSharedStudyAdmin(user))return;
             try {
                 plusUnsubscribe=onValue(ref(db,'plus_members/'+plusEmailKey(user.email)),snapshot=>{
                     if(auth.currentUser?.uid!==user.uid)return;
@@ -1572,10 +1572,11 @@
             try {
                 const user = auth.currentUser;
                 const dbPath = `question_banks/${activeExam}/${activeSubject}`;
-                const [snapshot,bSnap,solvedSnap] = await Promise.all([
+                const [snapshot,bSnap,solvedSnap,resumeSnap] = await Promise.all([
                     get(ref(db,dbPath)),
                     user ? get(ref(db,`users/${user.uid}/bookmarks`)) : Promise.resolve(null),
-                    user ? get(ref(db,`users/${user.uid}/solved/${activeExam}/${activeSubject}`)) : Promise.resolve(null)
+                    user ? get(ref(db,`users/${user.uid}/solved/${activeExam}/${activeSubject}`)) : Promise.resolve(null),
+                    user ? get(ref(db,`users/${user.uid}/preferences/qbankResume/${activeExam}/${activeSubject}`)).catch(()=>null) : Promise.resolve(null)
                 ]);
                 if(auth.currentUser?.uid !== user?.uid) return;
                 if(user) {
@@ -1601,7 +1602,9 @@
                     }
                     if (user) {
                         const indexKey = `medpyq_index_${user.uid}_${activeExam}_${activeSubject}`;
-                        const savedIndex = parseInt(localStorage.getItem(indexKey));
+                        const cloudResume=resumeSnap?.val();
+                        const exactIndex=cloudResume?.qid?window.deckState.activeDb.findIndex(q=>q.uid===cloudResume.qid):-1;
+                        const savedIndex=exactIndex>=0?exactIndex:Number.isInteger(cloudResume?.index)?cloudResume.index:parseInt(localStorage.getItem(indexKey));
                         
                         if (!isNaN(savedIndex) && savedIndex > 0 && savedIndex < window.deckState.activeDb.length) {
                             window.tempSavedIndex = savedIndex;
@@ -1989,6 +1992,8 @@
             if (user && window.deckState.activeDb.length === window.appData.length) {
                 const indexKey = `medpyq_index_${user.uid}_${activeExam}_${activeSubject}`;
                 localStorage.setItem(indexKey, window.deckState.currentIndex);
+                const q=window.deckState.activeDb[window.deckState.currentIndex];
+                set(ref(db,`users/${user.uid}/preferences/qbankResume/${activeExam}/${activeSubject}`),{index:window.deckState.currentIndex,qid:q?.uid||"",updatedAt:Date.now()}).catch(console.warn);
             }
         };
 
@@ -3728,6 +3733,7 @@
 
             try {
                 await set(ref(db, `users/${user.uid}/solved/${activeExam}/${activeSubject}`), null);
+                await set(ref(db,`users/${user.uid}/preferences/qbankResume/${activeExam}/${activeSubject}`),null);
                 alert("Progress successfully reset!");
                 window.SYNC_resetFilters();
             } catch (err) {

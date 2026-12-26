@@ -12,7 +12,7 @@ test('only verified Admin or active complimentary Plus receives dedicated read-o
  assert.equal(bridgeIdentity({...friend,token:{...friend.token,email_verified:false}},grant,now),null);
  assert.equal(bridgeIdentity({uid:'paid',token:{email:'paid@example.com',email_verified:true}},null,now),null);
  assert.equal(bridgeIdentity({uid:'admin',token:{email:'educateindiainstitute@gmail.com',email_verified:true}},null,now).expiresAt,now+LEASE_MS);
- assert.equal(bridgeIdentity({uid:'third',token:{email:'pankajmahto109@gmail.com',email_verified:true}},null,now),null);
+ assert.equal(bridgeIdentity({uid:'third',token:{email:'pankajmahto109@gmail.com',email_verified:true}},null,now).expiresAt,now+LEASE_MS);
  assert.match(bridgeIdentity(friend,grant,now).uid,/^medpyq_bridge_[a-f0-9]{64}$/);
  assert.notEqual(bridgeIdentity(friend,grant,now).uid,bridgeIdentity({...friend,uid:'different'},grant,now).uid);
 });

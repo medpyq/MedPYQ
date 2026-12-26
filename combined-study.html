@@ -17,12 +17,22 @@
 .deck-open #sync-notice{padding:6px 12px;background:#fff7ed;color:#9a3412;margin:0;font-size:12px;flex-shrink:0}
 .deck-open .ud-card .ud-option{font-size:15px;padding:14px 16px}
 @media(max-width:600px){.deck-open #results{padding:12px}.deck-open #results .ud-card{padding:18px}.deck-open #workspace-head{flex-wrap:wrap}.deck-open #workspace-head button{padding:7px}.deck-open #pager .ud-btn{padding:12px}}
-</style></head><body><header><a href="index.html">← MedPYQ</a><strong>Combined study</strong><span id="role"></span></header><main><p id="status" role="status">Checking Admin / Plus access…</p><div id="app" hidden>
-<section id="home"><h1>All subjects</h1><p class="muted">Study professional-exam and entrance-exam PYQs together.</p><div id="subjects" class="grid"></div></section>
+/* The selection page never renders question cards. */
+.selection-page #workspace-head #mode,.selection-page #workspace-head #nav-open,.selection-page #workspace-head #sources-toggle,.selection-page #workspace-head #filters-toggle,.selection-page #results,.selection-page #pager{display:none!important}
+.deck-page #source-panel,.deck-page #open-panel,.deck-page #sources-toggle{display:none!important}
+.deck-page #workspace-head{background:white;position:sticky;top:0;z-index:4}
+.deck-page #results .ud-option>span{min-width:0;overflow-wrap:anywhere}
+.deck-page #results .ud-explanation{background:#fffbeb;border:1px solid #fcd34d;border-radius:12px;padding:15px;line-height:1.5;font-size:14px}
+.deck-page #results .ud-card-top{justify-content:space-between}
+.deck-page .ud-card .row{margin-top:16px}
+.deck-page #results .ud-img{max-width:100%;height:auto}
+.deck-page #results .ud-card{max-width:900px}
+</style></head><body class="selection-page"><header><a href="index.html">← MedPYQ</a><strong>Combined study</strong><span id="role"></span></header><main><p id="status" role="status">Checking Admin / Plus access…</p><div id="app" hidden>
+<section id="home"><h1>All subjects</h1><p class="muted">Study professional-exam and entrance-exam PYQs together.</p><button id="resume-study" class="btn" hidden>Continue last study session</button><div id="subjects" class="grid"></div></section>
 <section id="workspace" hidden><div id="workspace-head" class="ud-header"><button id="back" class="btn secondary">All subjects</button><h1 id="subject-title" style="flex:1"></h1><button id="sources-toggle" class="btn secondary" hidden>Sources</button><button id="filters-toggle" class="btn secondary" hidden>Filter</button><button id="mode" class="btn secondary">List view</button><button id="nav-open" class="btn">Navigator</button></div>
 <details class="panel" id="source-panel" open><summary>Sources</summary>
 <div class="row"><strong>Sources</strong><span id="profs-connected" class="muted"></span></div>
-<div class="row"><button id="profs-connect" class="btn secondary" type="button">Connect Profs Prep</button><span class="muted">Viewing needs only MedPYQ access; progress uses the same verified email in both apps.</span></div>
+<div class="row"><button id="profs-connect" class="btn secondary" type="button">Link study progress</button><span class="muted">Link your two verified accounts once to save and restore native progress.</span></div>
 <details open><summary>AIIMS colleges</summary><div class="checks" id="colleges"></div></details>
 <details open><summary>Entrance exams</summary><div class="checks" id="exams"></div></details>
 <button id="load" class="btn">Load selected sources</button><p id="source-status" class="muted status" role="status"></p>
@@ -30,7 +40,7 @@
 <div class="panel" id="filters" hidden><div class="row"><input id="search" type="search" placeholder="Search questions / concepts"><select id="status-filter"><option value="all">All questions</option><option value="unseen">Unseen</option><option value="read">Read only</option><option value="left">Left</option><option value="correct">Correct</option><option value="wrong">Incorrect</option></select><button class="btn secondary" id="reset">Reset filters</button></div>
 <details><summary>Units</summary><div id="units" class="checks"></div></details><details><summary>Chapters</summary><div id="chapters" class="checks"></div></details><details><summary>Exam / batch</summary><div id="batches" class="checks"></div></details>
 </div>
-<p id="sync-notice" role="status" hidden></p><div id="results"></div><div id="pager" class="pager ud-footer" hidden><button class="ud-btn ud-btn-prev" id="prev">Previous</button><span id="counter"></span><button class="ud-btn ud-btn-next" id="next">Next</button></div>
+<div id="open-panel" class="panel" hidden><p id="selection-count"></p><button id="open-qbank" class="btn">Open QBank →</button></div><p id="sync-notice" role="status" hidden></p><div id="results"></div><div id="pager" class="pager ud-footer" hidden><button class="ud-btn ud-btn-prev" id="prev">Previous</button><span id="counter"></span><button class="ud-btn ud-btn-next" id="next">Next</button></div>
 </section></div></main>
 <aside id="navigator" class="drawer" hidden><div class="row" style="justify-content:space-between"><h2>Navigator</h2><button class="btn secondary" id="nav-close">Close</button></div><p class="muted">Grey: unseen · Yellow: read · Orange: left · Green: correct · Red: incorrect</p><div id="nav-list"></div></aside>
 <script type="module" src="combined-study-page.mjs"></script></body></html>
