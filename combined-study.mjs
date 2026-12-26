@@ -20,7 +20,7 @@ function decorate(q,source,subject,matchedKey,units){
  const distinct=[...new Set(chapters.length?chapters:['Uncategorized'])];
  const unitNames=[...new Set(distinct.map(ch=>units.get(norm(ch))||'Other chapters'))];
  const options=Array.isArray(q.options)?q.options.map(String):[];
- return {...q,id,key:progressKey(source,id),source,subject,matchedKey,chapters:distinct,units:unitNames,options,kind:options.length>=2?'MCQ':'Theory',batch:strings(isProf?q.examBatch:q.year_paper||q.exam).join(' / ')};
+ return {...q,img:q.img||q.image||'',id,key:progressKey(source,id),source,subject,matchedKey,chapters:distinct,units:unitNames,options,kind:options.length>=2?'MCQ':'Theory',batch:strings(isProf?q.examBatch:q.year_paper||q.exam).join(' / ')};
 }
 export function normalizeProf(bank,col,subject,key){const raw=Array.isArray(bank)?bank:arr(bank?.qnaData),units=chapterUnits(bank?.curriculumData);return raw.map(q=>decorate(q,'prof:'+col,subject,key,units)).filter(Boolean);}
 export function normalizePG(bank,exam,subject,curriculum){const units=chapterUnits(curriculum);return arr(bank).map(q=>decorate(q,exam,subject,subject,units)).filter(Boolean);}
@@ -29,6 +29,6 @@ export function filterQuestions(list,{query='',sources=[],chapters=[],units=[],b
  const needle=query.trim().toLowerCase();
  return list.filter(q=>(!needle||[q.id,q.stem,...q.chapters,q.batch,sourceLabel(q.source)].join(' ').toLowerCase().includes(needle))
  &&(!sources.length||sources.includes(q.source))&&(!chapters.length||q.chapters.some(c=>chapters.includes(c)))&&(!units.length||q.units.some(u=>units.includes(u)))&&(!batches.length||batches.includes(q.batch))
- &&(status==='all'||(status==='unseen'?!progress[q.key]:progress[q.key]?.state===status)));
+ &&(status==='all'||status==='saved'||(status==='unattempted'?!['correct','wrong'].includes(progress[q.key]?.state):status==='unseen'?!progress[q.key]:progress[q.key]?.state===status)));
 }
 export function navigatorState(progress,elapsed,visible){return !progress&&visible&&elapsed>=2000?{state:'read'}:progress||null;}

@@ -169,18 +169,21 @@ exports.profsPaymentWebhook=profsPayments.profsPaymentWebhook;
 // Writes only original personal study progress; the bridge token remains read-only.
 const studyRuntime=defineString('PROFS_STUDY_RUNTIME',{description:'Dedicated MedPYQ study synchronization service account'});
 let studyApp;
-const studyKey=(v,max=120)=>typeof v==='string'&&v.length<=max&&/^[A-Za-z0-9_-]+$/.test(v)&&!['__proto__','constructor','prototype'].includes(v);
+const {safe:studyKey,validBank,bookmarkKey,questionFromBank,bookmarkPayload,nativeCollections}=require('./profs-study-core.cjs');
 exports.syncProfsStudy=onCall({region:'us-central1',minInstances:0,maxInstances:2,memory:'256MiB',timeoutSeconds:30,serviceAccount:studyRuntime},async request=>{
  const email=request.auth?.token?.email,key=bridgeEmailKey(email);
  if(!key||request.auth.token.email_verified!==true)throw new HttpsError('permission-denied','Verified MedPYQ account required.');
  const admin=isPaymentAdmin(request.auth);
  const grant=admin?null:(await db.ref('plus_members/'+key).get()).val();
  if(!bridgeIdentity(request.auth,grant))throw new HttpsError('permission-denied','Active Plus or Admin required.');
- const d=request.data||{},action=d.action;
+ const d={...(request.data||{})},action=d.action;
+ // Older clients submitted only the canonical native subject.
+ if(action==='read'&&Array.isArray(d.banks))d.banks=d.banks.map(b=>b&&({...b,matchedKey:b.matchedKey??b.subject}));
+ if(action==='mark')d.matchedKey??=d.subject;
  const config=targetConfig();
  studyApp ||= initializeApp({...config,databaseAuthVariableOverride:{uid:'medpyq_bridge_study_service',token:{profsStudyService:true}}},'profs-study-target');
  const target=getDatabase(studyApp);
- const validBank=b=>b&&studyKey(b.college,40)&&studyKey(b.subject,40)&&/^[a-z0-9_-]+$/.test(b.college)&&/^[A-Z0-9_]+$/.test(b.subject);
+
  if(action==='edit'){
   if(!admin)throw new HttpsError('permission-denied','Administrator only.');
   if(!validBank(d)||!studyKey(d.id)||!studyKey(d.matchedKey,40)||typeof d.explanation!=='string'||d.explanation.length>150000)throw new HttpsError('invalid-argument','Invalid correction.');
@@ -196,25 +199,64 @@ exports.syncProfsStudy=onCall({region:'us-central1',minInstances:0,maxInstances:
   patch['answers/'+prefix+'/'+d.id]={text:d.explanation,updatedAt:new Date().toISOString(),updatedBy:email};
   await target.ref().update(patch);return {status:'saved'};
  }
+ if((await db.ref('users/'+request.auth.uid+'/combined_progress/linkedProfs').get()).val()!==true)
+  throw new HttpsError('failed-precondition','Link your study accounts first.');
  // Native UID is resolved on the server. Neither clients nor synthetic accounts
  // can select another user's UID, even if they know the target database path.
  let native;
  try{native=await getAuth(studyApp).getUserByEmail(email);}catch(e){if(e.code==='auth/user-not-found')return {linked:false};throw e;}
  if(!native.emailVerified||native.disabled||native.uid.startsWith('medpyq_bridge_')||native.email.toLowerCase()!==email.toLowerCase())return {linked:false};
- const base='users/'+native.uid+'/solved/';
+ const owner='users/'+native.uid+'/',base=owner+'solved/';
+ const getBank=async b=>(await target.ref('question_banks/'+b.college+'/'+b.matchedKey).get()).val();
  if(action==='read'){
   if(!Array.isArray(d.banks)||d.banks.length>30||!d.banks.every(validBank))throw new HttpsError('invalid-argument','Invalid bank selection.');
-  const entries=await Promise.all(d.banks.map(async b=>[b.college+'/'+b.subject,(await target.ref(base+b.college+'/'+b.subject).get()).val()||{}]));
-  return {linked:true,records:Object.fromEntries(entries)};
+  const [bm,nt]=await Promise.all([target.ref(owner+'bookmarks').get(),target.ref(owner+'notes').get()]);
+  const entries=await Promise.all(d.banks.map(async b=>{
+   const [records,bank]=await Promise.all([target.ref(base+b.college+'/'+b.subject).get(),getBank(b)]);
+   return {key:b.college+'/'+b.subject,records:records.val()||{},...nativeCollections(bank,b,bm.val(),nt.val())};
+  }));
+  return {linked:true,records:Object.fromEntries(entries.map(e=>[e.key,e.records])),bookmarks:Object.assign({},...entries.map(e=>e.bookmarks)),notes:Object.assign({},...entries.map(e=>e.notes))};
  }
  if(action==='mark'){
   if(!validBank(d)||!studyKey(d.id))throw new HttpsError('invalid-argument','Invalid question.');
   const r=target.ref(base+d.college+'/'+d.subject+'/'+d.id),v=d.value;
-  if(v===null){await r.remove();return {linked:true};}
+  if(v===null){await r.remove();return {linked:true,record:null};}
   if(!v||!['read','left','correct','wrong'].includes(v.state)|| (v.ans!=null&&!/^[A-F]$/.test(v.ans)))throw new HttpsError('invalid-argument','Invalid progress.');
   const record={timestamp:Date.now(),...(v.ans?{ans:v.ans,correct:v.state==='correct'}:{state:v.state})};
-  if(v.state==='read'||v.state==='left')await r.transaction(old=>old?.ans||['correct','wrong'].includes(old?.state)||v.state==='read'&&old?old:record);else await r.set(record);
+  if(v.state==='read'||v.state==='left'){const tx=await r.transaction(old=>old?.ans||['correct','wrong'].includes(old?.state)||v.state==='read'&&old?old:record);return {linked:true,record:tx.snapshot.val()};}
+  await r.set(record);return {linked:true,record};
+ }
+ if(action==='bookmark'||action==='note'){
+  if(!validBank(d)||!studyKey(d.id))throw new HttpsError('invalid-argument','Invalid question.');
+  const bank=await getBank(d),q=questionFromBank(bank,d.id);if(!q)throw new HttpsError('not-found','Question not found.');
+  const key=bookmarkKey(bank,d,d.id);
+  if(action==='bookmark'){
+   if(typeof d.saved!=='boolean')throw new HttpsError('invalid-argument','Invalid bookmark.');
+   const r=target.ref(owner+'bookmarks/'+key);
+   if(d.saved){const payload=bookmarkPayload(bank,d,q);await r.transaction(old=>old||payload);}else await r.remove();
+  }else {
+   if(typeof d.text!=='string'||d.text.length>500)throw new HttpsError('invalid-argument','Invalid note.');
+   const text=d.text.trim();await target.ref(owner+'notes/'+key).set(text?{text,updatedAt:Date.now()}:null);
+  }
   return {linked:true};
  }
  throw new HttpsError('invalid-argument','Unknown study operation.');
+});
+
+// Native Profs homepage asks for entitlement only; no personal study data is returned.
+// The Profs ID token is verified against the target project, not accepted as a Med token.
+exports.sharedStudyAccess=onRequest({region:'us-central1',minInstances:0,maxInstances:2,memory:'256MiB',timeoutSeconds:20,serviceAccount:studyRuntime,cors:['https://mbbsprofsprep.github.io']},async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ if(req.method!=='POST')return res.status(405).json({eligible:false});
+ try{
+  const token=(req.get('Authorization')||'').match(/^Bearer ([^ ]+)$/)?.[1];
+  if(!token)return res.status(401).json({eligible:false});
+  studyApp ||= initializeApp({...targetConfig(),databaseAuthVariableOverride:{uid:'medpyq_bridge_study_service',token:{profsStudyService:true}}},'profs-study-target');
+  const decoded=await getAuth(studyApp).verifyIdToken(token,true);
+  const key=bridgeEmailKey(decoded.email);
+  if(!key||decoded.email_verified!==true||decoded.uid.startsWith('medpyq_bridge_'))return res.json({eligible:false});
+  const grant=(await db.ref('plus_members/'+key).get()).val();
+  const eligible=!!bridgeIdentity({uid:decoded.uid,token:decoded},grant);
+  return res.json({eligible});
+ }catch(err){return res.status(403).json({eligible:false});}
 });
