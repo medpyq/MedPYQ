@@ -18,3 +18,6 @@ This branch restores the requested manual-approval workflow: verified captured p
  
 ## Verification
 Run `node --test *.test.mjs functions/*.test.cjs`. Run database rules emulator tests as described in the payment guide, then signed-in web and existing Android WebView testing for each role and each exam. Confirm QOTD guest, expired dates, free demo grading and canonical edits, Plus expiry/revocation, profile five-tap and Profs access, payment capture/approval and retry. Actual emulator, live payment and Flutter testing require staging credentials/environment; not executed here.
+
+## Profs payment prerequisite
+The provided Profs checkout writes subscriptions directly from browser JavaScript after the gateway callback. A separate secure automatic-activation replacement is staged in profs-deployment/; no change to live Profs. Follow its README before applying the target rules. MedPYQ manual admin approval remains unchanged.

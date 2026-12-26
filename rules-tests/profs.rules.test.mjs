@@ -9,7 +9,7 @@ before(async()=>{
  env=await initializeTestEnvironment({projectId:'demo-profs',database:{rules:readFileSync(new URL('../profs.database.rules.json',import.meta.url),'utf8')}});
  await env.clearDatabase();
  await env.withSecurityRulesDisabled(context=>set(ref(context.database()),{
-  users:{native:{subscription:{status:'active'},profile:{name:'Student'}},free:{profile:{name:'Free'}}},
+  users:{native:{subscription:{status:'active'},profile:{name:'Student'}},free:{profile:{name:'Free'}}, expired:{subscription:{status:'active',validUntilMs:1}}, newpaid:{subscription:{status:'active',validUntilMs:future}}},
   bank_meta:{deoghar:{anatomy:{version:1}}},
   question_banks:{deoghar:{anatomy:{qnaData:{A1:{q:'Example'}}}}},
   answers:{deoghar:{anatomy:{A1:{text:'Answer',private:'fixture'}}}},
@@ -35,4 +35,12 @@ test('bridge reads only scoped banks and text plus metadata; cannot edit shared 
 });
 test('expired and claimless bridge or unapproved normal account cannot read the bank',async()=>{
  for(const client of [db(uid,{medpyqBridge:true,bridgeUntil:Date.now()-1000}),db(uid,{}),db('ordinary',{medpyqBridge:true,bridgeUntil:future}),env.unauthenticatedContext().database()])await assertFails(get(ref(client,'question_banks/deoghar/anatomy')));
+});
+
+test('Profs users cannot write server-only order receipts or payment state; numeric expiry is enforced',async()=>{
+ const native=db('free',{email:'student@example.com',email_verified:true});
+ for(const path of ['users/free/profs_verified_payments/order_fake','profs_payment_orders/order_fake','profs_order_limits/free','profs_status_limits/free/order_fake'])await assertFails(set(ref(native,path),{paymentId:'pay_fake'}));
+ await assertFails(update(ref(native),{'users/free/profile/name':'Changed','users/free/profs_verified_payments/order_fake':true}));
+ await assertFails(get(ref(db('expired'),'question_banks/deoghar/anatomy')));
+ await assertSucceeds(get(ref(db('newpaid'),'question_banks/deoghar/anatomy')));
 });
