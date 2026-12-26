@@ -520,7 +520,18 @@
             user-select: none;           /* Disables highlighting */
         }                                    
     
-        .combined-viewer .ud-card-top { flex-wrap:wrap; gap:10px; }
+        /* Keep both sets of card controls on one baseline, with a tidy fallback for very narrow screens. */
+        .combined-viewer .ud-card-top { flex-wrap:wrap; gap:8px; align-items:center; }
+        .combined-viewer .ud-card-top > div { flex:0 0 auto; align-items:center; white-space:nowrap; }
+        .combined-viewer .ud-card-top > div:last-child { margin-left:auto; }
+        @media(max-width:600px){
+            .combined-viewer .ud-card-top { margin-inline:-9px; gap:6px; }
+            .combined-viewer .ud-card-top > div { gap:5px!important; }
+            .combined-viewer .ud-card-top .ud-label { font-size:12px; padding:5px 7px; }
+            .combined-viewer .ud-card-top .ud-cluster-btn { padding:5px 5px; font-size:11px; }
+            .combined-viewer .ud-card-top .ud-cluster-count { padding:5px 5px; font-size:11px; }
+            .combined-viewer .ud-card-top .ud-ai-btn { padding:5px 7px!important; min-height:30px; gap:4px; font-size:12px; justify-content:center; white-space:nowrap; }
+        }
     </style>
     <!-- BROKEN IMAGE SAFETY NET -->
     <style>
@@ -2009,7 +2020,7 @@
             
             years.forEach(y => {
                 const cleanVal = escapeText(y);
-                const row = `<label class="ms-label sync-chk-row"><input type="checkbox" data-filter-type="year" value="${cleanVal}" onchange="window.SYNC_updateState('year', this.value, this.checked)"> <span>${escapeText(y)}</span>`;
+                const row = `<label class="ms-label sync-chk-row"><input type="checkbox" data-filter-type="year" value="${cleanVal}" onchange="window.SYNC_updateState('year', this.value, this.checked)"> <span>${escapeText(y)}</span></label>`;
                 tableYearHtml += row;
                 deckHtml += row;
             });
