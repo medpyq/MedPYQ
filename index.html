@@ -808,6 +808,7 @@
             <button class="btn-primary" id="btn-generate-test" onclick="window.generateTestJSON()" style="background:#dc2626; margin-bottom: 10px;">Generate & Download</button>
             <details style="text-align:left;margin:12px 0;padding:12px;border:1px solid #e2e8f0;border-radius:10px">
                 <summary style="cursor:pointer;font-weight:800;color:#0f2b52;">Plus members</summary>
+                <p id="plus-list-status" role="status" style="font-size:.82rem;color:#64748b"></p><div id="plus-list" style="display:grid;gap:8px;margin:10px 0"></div>
                 <p style="font-size:.82rem">Grant a close friend complimentary Pro and advanced study access until an expiry date. No admin editing or imports.</p>
                 <label for="plus-email" class="auth-label">Member email</label>
                 <input id="plus-email" type="email" class="auth-input" placeholder="member@example.com" autocomplete="off">
@@ -1691,7 +1692,39 @@
             'upsc-cms': { 'medicine': 0.40, 'pediatrics': 0.10, 'surgery': 0.166, 'obg': 0.166, 'cfm': 0.168 }
         };
         
-        let plusBusy=false;
+        let plusBusy=false,plusRosterVersion=0;
+        const plusList=document.getElementById('plus-list'),plusListStatus=document.getElementById('plus-list-status');
+        const plusListSection=plusList.closest('details');
+        function fillPlusGrant(grant){
+            document.getElementById('plus-email').value=grant.email||'';
+            document.getElementById('plus-name').value=grant.name||'';
+            const d=new Date(grant.expiresAt);
+            document.getElementById('plus-expiry').value=Number.isFinite(d.getTime())?[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'):'';
+        }
+        async function refreshPlusRoster(){
+            const user=auth.currentUser,version=++plusRosterVersion;
+            plusList.replaceChildren();plusListStatus.textContent='';
+            if(!isAdminUser(user)||!plusListSection.open)return;
+            plusListStatus.textContent='Loading Plus members…';
+            try{
+                const data=(await get(ref(db,'plus_members'))).val()||{};
+                if(version!==plusRosterVersion||auth.currentUser?.uid!==user.uid||!isAdminUser(auth.currentUser)||!plusListSection.open)return;
+                const grants=Object.values(data).filter(g=>g&&typeof g.email==='string').sort((a,b)=>Number(b.enabled&&b.expiresAt>Date.now())-Number(a.enabled&&a.expiresAt>Date.now())||String(a.name||a.email).localeCompare(String(b.name||b.email)));
+                const active=grants.filter(g=>g.enabled&&g.expiresAt>Date.now()).length;
+                plusListStatus.textContent=grants.length?active+' active · '+grants.length+' total':'No Plus members yet.';
+                for(const grant of grants){
+                    const card=document.createElement('button');card.type='button';card.className='btn-secondary';
+                    card.style.cssText='width:100%;margin:0;text-align:left;border:1px solid #e2e8f0;background:#f8fafc;padding:11px 12px;border-radius:10px;overflow-wrap:anywhere';
+                    const title=document.createElement('strong');title.textContent=grant.name||grant.email;title.style.cssText='display:block;color:#0f2b52;font-size:.9rem';
+                    const email=document.createElement('span');email.textContent=grant.email;email.style.cssText='display:block;font-size:.78rem;color:#475569;margin-top:3px';
+                    const info=document.createElement('span'),isActive=grant.enabled&&grant.expiresAt>Date.now();info.textContent=(isActive?'Active':grant.enabled?'Expired':'Revoked')+(Number.isFinite(grant.expiresAt)?' · '+new Date(grant.expiresAt).toLocaleDateString():'');info.style.cssText='display:block;font-size:.78rem;margin-top:3px;color:'+(isActive?'#166534':'#64748b');
+                    card.append(title,email,info);card.onclick=()=>{if(isAdminUser(auth.currentUser)){fillPlusGrant(grant);document.getElementById('plus-status').textContent=isActive?'Active until '+new Date(grant.expiresAt).toLocaleString():'Expired or revoked.';}};
+                    plusList.append(card);
+                }
+            }catch(err){if(version===plusRosterVersion&&isAdminUser(auth.currentUser))plusListStatus.textContent='Cannot load Plus members: '+err.message;}
+        }
+        plusListSection.addEventListener('toggle',refreshPlusRoster);
+        onAuthStateChanged(auth,()=>refreshPlusRoster());
         window.managePlus = async function(action) {
             const user=auth.currentUser;
             const status=document.getElementById('plus-status');
@@ -1716,7 +1749,7 @@
                     if(!confirm('Revoke Plus for '+email+'?'))return;
                     if(auth.currentUser?.uid!==user.uid)return;
                     await set(grantRef,{...grant,enabled:false,updatedAt:Date.now(),updatedBy:user.uid});
-                    status.textContent='Plus revoked. Any separately paid Pro access remains active.';return;
+                    status.textContent='Plus revoked. Any separately paid Pro access remains active.';await refreshPlusRoster();return;
                 }
                 const name=document.getElementById('plus-name').value.trim();
                 const expiresAt=new Date(document.getElementById('plus-expiry').value+'T23:59:59.999').getTime();
@@ -1724,7 +1757,7 @@
                 if(!confirm('Grant complimentary Plus to '+name+' ('+email+') until '+new Date(expiresAt).toLocaleString()+'?'))return;
                 if(auth.currentUser?.uid!==user.uid)return;
                 await set(grantRef,{email,name,expiresAt,enabled:true,updatedAt:Date.now(),updatedBy:user.uid});
-                status.textContent='Plus granted. Member signs in with this verified email.';
+                status.textContent='Plus granted. Member signs in with this verified email.';await refreshPlusRoster();
             } catch(err){status.textContent='Not saved: '+err.message+' (check server rules).';}
             finally{plusBusy=false;}
         };

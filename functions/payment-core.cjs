@@ -34,7 +34,44 @@ function applyPayment(user,record,paymentId,when){
 }
 const ADMIN_EMAILS=['educateindiainstitute@gmail.com','pankajkumarmahto1009@gmail.com'];
 function isPaymentAdmin(auth){return auth?.token?.email_verified===true&&ADMIN_EMAILS.includes(auth.token.email);}
-function pendingRequest(record,paymentId,now){
- return {uid:record.uid,email:record.email||'',orderId:record.orderId,planId:record.planId,name:record.name,amount:record.amount,currency:record.currency,months:record.months,paymentId,createdAt:record.createdAt,receivedAt:now,status:'pending'};
+function cleanText(value,max){
+ return typeof value==='string'?value.trim().slice(0,max):'';
 }
-module.exports={ADMIN_EMAILS,isPaymentAdmin,pendingRequest,PLANS,planFor,verifyHmac,orderIdValid,paymentIdValid,checkCaptured,applyPayment};
+function customerDetails(value){
+ if(value==null)return null; // Older checkout clients remain compatible.
+ if(typeof value!=='object'||Array.isArray(value))throw Error('Invalid customer details.');
+ const fullName=cleanText(value.fullName,120),city=cleanText(value.city,100),
+ phone=cleanText(value.phone,32),country=cleanText(value.country,80);
+ if(!fullName||!city||!country||!/^\+?[0-9 ()-]{7,32}$/.test(phone)||phone.replace(/\D/g,'').length<7||phone.replace(/\D/g,'').length>15)throw Error('Enter your full name, city, country and valid phone number.');
+ return {fullName,city,phone,country};
+}
+function pendingRequest(record,paymentId,now,payment){
+ const customer={...(record.customer||{})};
+ if(!customer.fullName&&record.accountName)customer.fullName=cleanText(record.accountName,120);
+ if(payment?.contact)customer.paymentContact=cleanText(payment.contact,32);
+ return {uid:record.uid,email:record.email||'',orderId:record.orderId,planId:record.planId,name:record.name,amount:record.amount,currency:record.currency,months:record.months,paymentId,createdAt:record.createdAt,receivedAt:now,status:'pending',...(Object.keys(customer).length?{customer}:{})};
+}
+// A Firebase transaction can see null before the remote value is loaded.
+// Returning the current value (including null) requests a server comparison;
+// returning undefined would abort before the persisted payment is read.
+function lockReview(old,uid,operation,now){
+ if(!old||!(old.status==='pending'||(old.status==='processing'&&old.processingUntil<=now)))return old??null;
+ return {...old,status:'processing',processingUntil:now+120000,processingBy:uid,operation,lastReviewError:null};
+}
+function rejectReview(old,uid,operation,now){
+ return old?.status==='pending'?{...old,status:'rejected',reviewedBy:uid,reviewedAt:now,operation}:old??null;
+}
+function orderMatchesRequest(record,pending){
+ return !!record&&!!pending&&typeof record.uid==='string'&&record.uid.length>0&&record.uid.length<=128&&
+  !/[.#$\[\]\/]/.test(record.uid)&&record.orderId===pending.orderId&&
+  typeof record.email==='string'&&record.email.length>0&&record.email===pending.email&&
+  (pending.uid==null||pending.uid===record.uid)&&record.planId===pending.planId&&
+  record.amount===pending.amount&&record.currency===pending.currency&&record.months===pending.months;
+}
+function completeReview(old,uid,operation,expiry,now,ownerUid){
+ return old?.status==='processing'&&old.operation===operation?{...old,uid:ownerUid,status:'approved',reviewedBy:uid,reviewedAt:now,accessUntil:expiry,processingUntil:0,lastReviewError:null}:old??null;
+}
+function releaseReview(old,operation,message){
+ return old?.status==='processing'&&old.operation===operation?{...old,status:'pending',processingUntil:0,lastReviewError:message}:old??null;
+}
+module.exports={ADMIN_EMAILS,isPaymentAdmin,pendingRequest,customerDetails,cleanText,lockReview,rejectReview,completeReview,releaseReview,orderMatchesRequest,PLANS,planFor,verifyHmac,orderIdValid,paymentIdValid,checkCaptured,applyPayment};
