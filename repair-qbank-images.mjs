@@ -9,6 +9,8 @@ import {fileURLToPath} from 'node:url';
 const root=dirname(fileURLToPath(import.meta.url));
 const exams=['neet-pg','inicet','upsc-cms'],project='medpyq-elearning',instance='medpyq-elearning-default-rtdb';
 const apply=process.argv.includes('--apply');
+const questionImages=process.argv.includes('--question-images');
+if(questionImages&&process.argv.includes('--retry-report'))throw Error('Use --question-images by itself to clean all explanations and audit question images.');
 const retryArg=process.argv.indexOf('--retry-report');
 const retry=retryArg<0?null:JSON.parse(readFileSync(process.argv[retryArg+1],'utf8'));
 const retryFields=new Map();
@@ -27,7 +29,7 @@ const fileExam=n=>/^neet(?:-pg|pg)-.*\.json$/i.test(n)?'neet-pg':/^inicet-.*\.js
 const norm=s=>String(s??'').replace(/<img\b[^>]*>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim().toLowerCase();
 const id=q=>String(q?.q??'').trim().toUpperCase();
 const tags=s=>[...String(s??'').matchAll(/<img\b[^>]*>/gi)].map(m=>({tag:m[0],start:m.index,src:m[0].match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)?.slice(1).find(x=>x!==undefined)||''}));
-const clean=s=>String(s??'').trim().replace(/&amp;/gi,'&');
+const clean=s=>String(s??'').trim().replace(/&amp;|&#38;|&#x26;/gi,'&').replace(/^https(?=\/\/)/i,'https:').replace(/^https:\/(?!\/)/i,'https://').replace(/^http(?=\/\/)/i,'http:').replace(/^http:\/(?!\/)/i,'http://');
 const blank=s=>!clean(s)||/^(?:null|undefined|none|#|about:blank|n\/a)$/i.test(clean(s));
 const hostAllowed=u=>u.protocol==='https:'&&!u.username&&!u.password&&(
   /^(?:blogger\.googleusercontent\.com|[a-z0-9-]+\.bp\.blogspot\.com|(?:lh[0-9]+|[a-z0-9-]+)\.googleusercontent\.com|medpyq\.github\.io|cdn\.jsdelivr\.net|raw\.githubusercontent\.com|firebasestorage\.googleapis\.com)$/i.test(u.hostname));
@@ -44,7 +46,7 @@ async function probe(value){
   u=original;
   try{
    for(let redirect=0;redirect<=3;redirect++){
-    const r=await fetch(u,{redirect:'manual',headers:attempt===0&&!retry?{Range:'bytes=0-127'}:{'Accept':'image/*','Connection':'close'},signal:AbortSignal.timeout(15000)});
+    const r=await fetch(u,{redirect:'manual',headers:attempt===0&&!retry&&!questionImages?{Range:'bytes=0-127'}:{'Accept':'image/*','Connection':'close'},signal:AbortSignal.timeout(15000)});
     if([301,302,303,307,308].includes(r.status)){await r.body?.cancel().catch(()=>{});const dest=r.headers.get('location');if(!dest)return 'unverified-redirect';u=new URL(dest,u);if(!hostAllowed(u))return 'unverified-redirect';continue;}
     if(r.status===404||r.status===410){await r.body?.cancel().catch(()=>{});return 'broken-'+r.status;}
     if(!r.ok){await r.body?.cancel().catch(()=>{});return 'unverified-http-'+r.status;}
@@ -62,7 +64,7 @@ async function probe(value){
   return 'unverified-network';
  })().finally(()=>{if(++probeCount%100===0)console.log('Checked '+probeCount+' distinct remote image URLs');});checked.set(src,p);return p;
 }
-const repairable=s=>s==='missing'||s==='malformed'||s.startsWith('broken-');
+const repairable=s=>s==='missing'||s==='malformed'||s.startsWith('broken-')||s==='unverified-http-400';
 function firebase(args){
  const r=spawnSync('firebase',[...args,'--project',project,'--instance',instance,'--non-interactive','--json'],{encoding:'utf8',maxBuffer:128*1024*1024});
  if(r.error||r.status!==0)throw Error('Firebase CLI failed: '+args[0]+' '+args[1]+'; confirm Cloud Shell is authenticated. '+String(r.stderr||r.stdout||r.error).slice(0,500));
@@ -111,6 +113,7 @@ function matched(exam,q){
 }
 const imageHint=s=>/\b(?:image|picture|photograph|figure|diagram|radiograph|x[- ]?ray|ct scan|mri|micrograph|ecg|tracing|chart|graph)\s+(?:given|shown|below|above|depicted|provided|attached)|\b(?:given|shown|following|below|above|depicted|provided|attached)\s+(?:image|picture|photograph|figure|diagram|radiograph|x[- ]?ray|ct scan|mri|micrograph|ecg|tracing|chart|graph)\b|\b(?:arrow[- ]marked|marked structure|arrow points)\b/i.test(norm(s));
 const patch={},old={},issues=[],changed=[],counts={};
+const livePeers=new Map();
 function issue(loc,field,reason,extra={}){issues.push({...loc,field,reason,...extra});}
 function change(loc,field,before,after,reason,paper){
  if(before===after)return;
@@ -118,11 +121,34 @@ function change(loc,field,before,after,reason,paper){
  if(Object.hasOwn(patch,k)&&patch[k]!==after)throw Error('Conflicting patch '+k);
  patch[k]=after;old[k]=before===undefined?null:before;changed.push({...loc,field,reason,paper});
 }
+function removeBlankExplanationImages(html){
+ // Keep all surrounding explanation wording and any lazy-loading images.
+ return html.replace(/<img\b[^>]*>/gi,tag=>{
+  if(/\s(?:data-src|data-original|data-lazy-src|srcset|data-srcset|data-lazy)\s*=/i.test(tag))return tag;
+  const src=tag.match(/\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)?.slice(1).find(v=>v!==undefined);
+  return blank(src)?'':tag;
+ });
+}
 async function choose(cands){
+ const preferred=cands.filter(v=>!String(v.paper||'').startsWith('live subject:')&&typeof v.src==='string'&&!blank(v.src));
+ if(preferred.length)cands=preferred;
  const urls=[...new Set(cands.filter(v=>typeof v.src==='string').map(v=>clean(v.src)).filter(x=>!blank(x)))];
  if(urls.length!==1)return {reason:urls.length?'conflicting test images':'no matching test image'};
  const src=urls[0],state=await probe(src);
- return state==='ok'?{src,paper:cands.find(v=>clean(v.src)===src)?.paper}:{reason:'test image '+state};
+ return state==='ok'?{src,paper:cands.find(v=>clean(v.src)===src)?.paper}:{reason:'reference image '+state};
+}
+async function chooseMain(cands){
+ const actual=cands.filter(v=>v.src&&typeof v.src==='object');
+ if(!actual.length)return choose(cands);
+ // Restore a multi-figure stem only if a single ordered source list is agreed.
+ const preferred=cands.filter(v=>!String(v.paper||'').startsWith('live subject:')&&!blank(v.src));
+ const pool=preferred.length?preferred:cands.filter(v=>!blank(v.src));
+ if(pool.some(v=>typeof v.src!=='object'))return {reason:'conflicting single and multiple reference figures'};
+ const lists=pool.map(v=>Object.keys(v.src).filter(k=>/^\d+$/.test(k)).sort((a,b)=>Number(a)-Number(b)).map(k=>clean(v.src[k])));
+ const distinct=[...new Set(lists.map(v=>JSON.stringify(v)))];
+ if(distinct.length!==1||!lists[0]?.length||lists[0].some(blank))return {reason:'conflicting reference image lists'};
+ for(const src of lists[0]){const status=await probe(src);if(status!=='ok')return {reason:'reference image '+status};}
+ return {src:lists[0],paper:pool[0].paper};
 }
 async function inspectHtml(loc,field,content,cands){
  if(typeof content!=='string')return;
@@ -159,7 +185,13 @@ function setSrc(tag,src){
 }
 async function inspect(exam,subject,key,q){
  const loc={exam,subject,key,qid:id(q),year:q.year_paper??''};
- const m=matched(exam,q),fields=retry?retryFields.get([exam,subject,key].join('/')):null;
+ const testMatches=matched(exam,q);
+ const peers=(livePeers.get(exam+'/'+id(q))||[]).filter(v=>v.q!==q&&norm(v.q.stem)===norm(q.stem)&&norm(v.q.year_paper)===norm(q.year_paper));
+ const m=[...testMatches,...peers],fields=retry?retryFields.get([exam,subject,key].join('/')):null;
+ if(questionImages&&typeof q.explanation==='string'){
+  const cleaned=removeBlankExplanationImages(q.explanation);
+  if(cleaned!==q.explanation)change(loc,'explanation',q.explanation,cleaned,'remove empty explanation image placeholder','live bank');
+ }
  const needs=field=>!retry||fields?.has(field);
  if(needs('img')){
  const multi=q.img&&typeof q.img==='object';
@@ -183,14 +215,14 @@ async function inspect(exam,subject,key,q){
  else if(s!=='ok'){
   if(!repairable(s)){issue(loc,'img',s,{src:q.img});}
   else{
-   const selected=await choose(m.map(v=>({src:v.q.img,paper:v.paper})));
+   const selected=await chooseMain(m.map(v=>({src:v.q.img,paper:v.paper})));
    if(selected.src && !(blank(q.img)&&tags(q.stem).some(t=>!blank(t.src))))change(loc,'img',q.img,selected.src,'verified same-ID and same-stem test image',selected.paper);
    else if(!blank(q.img)||imageHint(q.stem)||m.some(v=>!blank(v.q.img)))issue(loc,'img',selected.reason||'inline stem figure already present',{currentStatus:s,src:q.img??''});
   }
  }
  }
  }
- for(const field of ['stem','explanation'])if(needs(field))await inspectHtml(loc,field,q[field],m.map(v=>({content:v.q[field],paper:v.paper})));
+ for(const field of questionImages?['stem']:['stem','explanation'])if(needs(field))await inspectHtml(loc,field,q[field],m.map(v=>({content:v.q[field],paper:v.paper})));
  if(needs('options')&&(Array.isArray(q.options)||q.options&&typeof q.options==='object')){
   for(const [i,option] of Object.entries(q.options)){if(!safeKey(i))continue;await inspectHtml(loc,'options/'+i,option,m.flatMap(v=>Object.values(v.q.options||{}).filter(o=>norm(o)===norm(option)).map(o=>({content:o,paper:v.paper}))));}
  }
@@ -199,6 +231,8 @@ async function runPool(tasks,limit=8){let i=0;await Promise.all(Array.from({leng
 for(const exam of exams){
  console.log('Reading live subject bank: '+exam);
  const bank=readBank(exam),tasks=[];
+ livePeers.clear();
+ for(const [subject,records] of Object.entries(bank))if(records&&typeof records==='object')for(const q of Object.values(records))if(q&&typeof q==='object'&&id(q)&&typeof q.stem==='string'){const k=exam+'/'+id(q);if(!livePeers.has(k))livePeers.set(k,[]);livePeers.get(k).push({q,paper:'live subject:'+subject});}
  for(const [subject,records] of Object.entries(bank)){
   if(!safeKey(subject)||!records||typeof records!=='object')continue;
   for(const [key,q] of Object.entries(records)){
@@ -207,10 +241,10 @@ for(const exam of exams){
   }
  }
  if(!tasks.length){if(retry){counts[exam]=0;continue;}throw Error('No records recognized in '+exam+'; aborting without writes.');}
- counts[exam]=tasks.length;console.log('Auditing '+tasks.length+' records in '+exam);await runPool(tasks,retry?4:8);
+ counts[exam]=tasks.length;console.log('Auditing '+tasks.length+' records in '+exam);await runPool(tasks,retry||questionImages?4:8);
 }
 const write=(name,data)=>writeFileSync(join(out,name),JSON.stringify(data,null,2),{mode:0o600});
-write('report.json',{counts,referencePapers:papers,changed,issues});write('patch.json',patch);write('original-image-fields.json',old);
+write('report.json',{counts,referencePapers:papers,changed,issues,questionImagesOnly:questionImages});write('patch.json',patch);write('original-image-fields.json',old);
 console.log(JSON.stringify({counts,referencePapers:papers.length,proposedImageFields:Object.keys(patch).length,unresolved:issues.length,reportDirectory:out},null,2));
 if(!apply||!Object.keys(patch).length){console.log(apply?'No confirmed repairs to apply.':'Audit only. Use --apply to repeat the scan and write confirmed repairs.');process.exit(0);}
 // Re-read before writing and abort if any image text field has been edited since the audit.
