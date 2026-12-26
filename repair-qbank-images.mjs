@@ -13,6 +13,11 @@ const questionImages=process.argv.includes('--question-images');
 const mededOnly=process.argv.includes('--meded-figures');
 // Original question image URLs read from the corresponding MedEd completed paper solutions.
 const mededFigures={
+  "N364": [
+    "Identify the grade of the condition given in the image below",
+    "https://static.pw.live/5eb393ee95fab7468a79d189/QBG/b36fa317-45fd-41b5-b804-c4f2b1369dd8.png"
+  ],
+  // N1943 has no image in MedEd itself; no substitute is inserted.
   "IN76": [
     "What is shown in the below image",
     "https://static.pw.live/5eb393ee95fab7468a79d189/QBG/fd0197da-aee5-4763-8517-dee67e5e4c59.png"
@@ -233,7 +238,7 @@ async function inspect(exam,subject,key,q){
  const testMatches=matched(exam,q);
  if(mededOnly){
   const candidate=mededFigures[id(q)];
-  if(!candidate||exam!=='inicet')return;
+  if(!candidate||exam!==(id(q).startsWith('IN')?'inicet':'neet-pg'))return;
   const [hint,src]=candidate;
   if(!testMatches.length||!norm(q.stem).includes(norm(hint))){issue(loc,'img','MedEd source stem or test reference mismatch');return;}
   if(tags(q.stem).some(t=>!blank(t.src))){issue(loc,'img','existing inline figure; unchanged');return;}
@@ -297,7 +302,7 @@ async function inspect(exam,subject,key,q){
  }
 }
 async function runPool(tasks,limit=8){let i=0;await Promise.all(Array.from({length:limit},async()=>{while(i<tasks.length){const f=tasks[i++];await f();}}));}
-for(const exam of mededOnly?['inicet']:exams){
+for(const exam of mededOnly?['neet-pg','inicet']:exams){
  console.log('Reading live subject bank: '+exam);
  const bank=readBank(exam),tasks=[];
  livePeers.clear();
