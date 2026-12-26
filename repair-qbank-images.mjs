@@ -9,6 +9,18 @@ import {fileURLToPath} from 'node:url';
 const root=dirname(fileURLToPath(import.meta.url));
 const exams=['neet-pg','inicet','upsc-cms'],project='medpyq-elearning',instance='medpyq-elearning-default-rtdb';
 const apply=process.argv.includes('--apply');
+const retryArg=process.argv.indexOf('--retry-report');
+const retry=retryArg<0?null:JSON.parse(readFileSync(process.argv[retryArg+1],'utf8'));
+const retryFields=new Map();
+if(retry){
+ if(!Array.isArray(retry.issues))throw Error('Invalid retry report');
+ for(const x of retry.issues.filter(x=>/unverified-network|unverified-http-400/.test(x.reason))){
+  const k=[x.exam,x.subject,x.key].join('/');
+  if(!retryFields.has(k))retryFields.set(k,new Set());
+  retryFields.get(k).add(x.field.split('/')[0]);
+ }
+ console.log('Retrying '+retryFields.size+' records with previously unverified image URLs.');
+}
 const out=mkdtempSync(join(homedir(),'medpyq-image-audit-'));
 const safeKey=s=>typeof s==='string'&&s.length>0&&!/[.#$/\[\]\x00-\x1f\x7f]/.test(s);
 const fileExam=n=>/^neet(?:-pg|pg)-.*\.json$/i.test(n)?'neet-pg':/^inicet-.*\.json$/i.test(n)?'inicet':/^cms-.*\.json$/i.test(n)?'upsc-cms':null;
@@ -27,9 +39,12 @@ async function probe(value){
  const p=(async()=>{
   let u;try{u=new URL(src);}catch{return 'malformed';}
   if(!hostAllowed(u))return 'unverified-host';
+  const original=u;
+  for(let attempt=0;attempt<2;attempt++){
+  u=original;
   try{
    for(let redirect=0;redirect<=3;redirect++){
-    const r=await fetch(u,{redirect:'manual',headers:{Range:'bytes=0-127'},signal:AbortSignal.timeout(15000)});
+    const r=await fetch(u,{redirect:'manual',headers:attempt===0&&!retry?{Range:'bytes=0-127'}:{'Accept':'image/*','Connection':'close'},signal:AbortSignal.timeout(15000)});
     if([301,302,303,307,308].includes(r.status)){await r.body?.cancel().catch(()=>{});const dest=r.headers.get('location');if(!dest)return 'unverified-redirect';u=new URL(dest,u);if(!hostAllowed(u))return 'unverified-redirect';continue;}
     if(r.status===404||r.status===410){await r.body?.cancel().catch(()=>{});return 'broken-'+r.status;}
     if(!r.ok){await r.body?.cancel().catch(()=>{});return 'unverified-http-'+r.status;}
@@ -42,9 +57,10 @@ async function probe(value){
     return image?'ok':/^image\//i.test(type)?'unverified-image-format':'broken-not-image';
    }
    return 'unverified-redirect';
-  }catch{return 'unverified-network';}
-  finally{if(++probeCount%100===0)console.log('Checked '+probeCount+' distinct remote image URLs');}
- })();checked.set(src,p);return p;
+  }catch{if(attempt===1)return 'unverified-network';await new Promise(resolve=>setTimeout(resolve,700));}
+  }
+  return 'unverified-network';
+ })().finally(()=>{if(++probeCount%100===0)console.log('Checked '+probeCount+' distinct remote image URLs');});checked.set(src,p);return p;
 }
 const repairable=s=>s==='missing'||s==='malformed'||s.startsWith('broken-');
 function firebase(args){
@@ -103,7 +119,7 @@ function change(loc,field,before,after,reason,paper){
  patch[k]=after;old[k]=before===undefined?null:before;changed.push({...loc,field,reason,paper});
 }
 async function choose(cands){
- const urls=[...new Set(cands.map(v=>clean(v.src)).filter(x=>!blank(x)))];
+ const urls=[...new Set(cands.filter(v=>typeof v.src==='string').map(v=>clean(v.src)).filter(x=>!blank(x)))];
  if(urls.length!==1)return {reason:urls.length?'conflicting test images':'no matching test image'};
  const src=urls[0],state=await probe(src);
  return state==='ok'?{src,paper:cands.find(v=>clean(v.src)===src)?.paper}:{reason:'test image '+state};
@@ -143,7 +159,26 @@ function setSrc(tag,src){
 }
 async function inspect(exam,subject,key,q){
  const loc={exam,subject,key,qid:id(q),year:q.year_paper??''};
- const m=matched(exam,q),s=await probe(q.img);
+ const m=matched(exam,q),fields=retry?retryFields.get([exam,subject,key].join('/')):null;
+ const needs=field=>!retry||fields?.has(field);
+ if(needs('img')){
+ const multi=q.img&&typeof q.img==='object';
+ if(multi){
+  // Firebase stores a multi-figure question as an array or numbered object.
+  for(const [k,src] of Object.entries(q.img)){
+   if(!safeKey(k)||typeof src!=='string')continue;
+   const status=await probe(src);
+   if(status==='ok'){
+    if(clean(src)!==src)change(loc,'img/'+k,src,clean(src),'normalize image URL','live bank');
+   }else if(repairable(status)){
+    const candidates=m.filter(v=>v.q.img&&typeof v.q.img==='object'&&Object.keys(v.q.img).length===Object.keys(q.img).length).map(v=>({src:v.q.img[k],paper:v.paper}));
+    const selected=await choose(candidates);
+    if(selected.src)change(loc,'img/'+k,src,selected.src,'verified matching test figure',selected.paper);
+    else issue(loc,'img/'+k,selected.reason,{currentStatus:status,src});
+   }else issue(loc,'img/'+k,status,{src});
+  }
+ }else{
+ const s=await probe(q.img);
  if(s==='ok'&&clean(q.img)!==q.img)change(loc,'img',q.img,clean(q.img),'trim or decode existing image URL','live bank');
  else if(s!=='ok'){
   if(!repairable(s)){issue(loc,'img',s,{src:q.img});}
@@ -153,8 +188,10 @@ async function inspect(exam,subject,key,q){
    else if(!blank(q.img)||imageHint(q.stem)||m.some(v=>!blank(v.q.img)))issue(loc,'img',selected.reason||'inline stem figure already present',{currentStatus:s,src:q.img??''});
   }
  }
- for(const field of ['stem','explanation'])await inspectHtml(loc,field,q[field],m.map(v=>({content:v.q[field],paper:v.paper})));
- if(Array.isArray(q.options)||q.options&&typeof q.options==='object'){
+ }
+ }
+ for(const field of ['stem','explanation'])if(needs(field))await inspectHtml(loc,field,q[field],m.map(v=>({content:v.q[field],paper:v.paper})));
+ if(needs('options')&&(Array.isArray(q.options)||q.options&&typeof q.options==='object')){
   for(const [i,option] of Object.entries(q.options)){if(!safeKey(i))continue;await inspectHtml(loc,'options/'+i,option,m.flatMap(v=>Object.values(v.q.options||{}).filter(o=>norm(o)===norm(option)).map(o=>({content:o,paper:v.paper}))));}
  }
 }
@@ -166,11 +203,11 @@ for(const exam of exams){
   if(!safeKey(subject)||!records||typeof records!=='object')continue;
   for(const [key,q] of Object.entries(records)){
    if(!safeKey(key)||!q||typeof q!=='object'||!id(q)||typeof q.stem!=='string')continue;
-   tasks.push(()=>inspect(exam,subject,key,q));
+   if(!retry||retryFields.has([exam,subject,key].join('/')))tasks.push(()=>inspect(exam,subject,key,q));
   }
  }
- if(!tasks.length)throw Error('No records recognized in '+exam+'; aborting without writes.');
- counts[exam]=tasks.length;console.log('Auditing '+tasks.length+' records in '+exam);await runPool(tasks);
+ if(!tasks.length){if(retry){counts[exam]=0;continue;}throw Error('No records recognized in '+exam+'; aborting without writes.');}
+ counts[exam]=tasks.length;console.log('Auditing '+tasks.length+' records in '+exam);await runPool(tasks,retry?4:8);
 }
 const write=(name,data)=>writeFileSync(join(out,name),JSON.stringify(data,null,2),{mode:0o600});
 write('report.json',{counts,referencePapers:papers,changed,issues});write('patch.json',patch);write('original-image-fields.json',old);
