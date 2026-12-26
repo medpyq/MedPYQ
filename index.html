@@ -1133,11 +1133,18 @@
             }).catch((error) => { console.warn("Analytics blocked by browser or extension"); });
             
         
-        let profileTapTimes=[];
+        let profileTapTimes=[],ishqOpening=false;
         window.openCombinedStudy=async function(){
-            const user=auth.currentUser;if(!user)return;
-            const privileged=isAdminUser(user)||!!await loadPlusGrant(user,async key=>(await get(ref(db,'plus_members/'+key))).val());
-            if(auth.currentUser?.uid===user.uid&&privileged)location.href='combined-study.html';
+            const user=auth.currentUser;if(!user||ishqOpening)return;
+            ishqOpening=true;
+            try{
+                const privileged=isAdminUser(user)||!!await loadPlusGrant(user,async key=>(await get(ref(db,'plus_members/'+key))).val());
+                const authorized=()=>auth.currentUser?.uid===user.uid&&privileged;
+                if(authorized()){
+                    try{const {enter}=await import('./ishq-gateway.mjs');await enter(authorized);}
+                    catch{if(authorized())location.href='combined-study.html';}
+                }
+            }finally{ishqOpening=false;}
         };
         window.profileWorldTap=function(){
             const now=Date.now();profileTapTimes=profileTapTimes.filter(t=>now-t<3500);profileTapTimes.push(now);
