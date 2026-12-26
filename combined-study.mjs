@@ -29,6 +29,6 @@ export function filterQuestions(list,{query='',sources=[],chapters=[],units=[],b
  const needle=query.trim().toLowerCase();
  return list.filter(q=>(!needle||[q.id,q.stem,...q.chapters,q.batch,sourceLabel(q.source)].join(' ').toLowerCase().includes(needle))
  &&(!sources.length||sources.includes(q.source))&&(!chapters.length||q.chapters.some(c=>chapters.includes(c)))&&(!units.length||q.units.some(u=>units.includes(u)))&&(!batches.length||batches.includes(q.batch))
- &&(status==='all'||(status==='unseen'?!progress[q.key]:progress[q.key]?.state===status)));
+ &&(status==='all'||status==='saved'||(status==='unattempted'?!['correct','wrong'].includes(progress[q.key]?.state):status==='unseen'?!progress[q.key]:progress[q.key]?.state===status)));
 }
 export function navigatorState(progress,elapsed,visible){return !progress&&visible&&elapsed>=2000?{state:'read'}:progress||null;}

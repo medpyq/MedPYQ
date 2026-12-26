@@ -11,6 +11,7 @@
         :root { --app-blue: #0f2b52; --app-gold: #eebb4d; --app-bg: #F4F6F8; }
         body { font-family: 'Roboto', sans-serif; background: var(--app-bg); margin: 0; padding: 0; color: #334155; }
         * { box-sizing: border-box; }
+        #combined-back[hidden],#combined-back-table[hidden],#combined-deck-notice[hidden]{display:none!important}
 
         /* --- PAYWALL MODAL --- */
         #paywall-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.95); z-index: 99999; display: none; align-items: center; justify-content: center; flex-direction: column; color: white; text-align: center; padding: 20px; }
@@ -523,7 +524,7 @@
     </div>
 
     <div id="main-content" style="display:none;">
-        <header class="app-header">
+        <button id="combined-back-table" hidden class="btn-primary" onclick="window.UD_returnToSelection()">← Change selection</button><header class="app-header">
             <div>
                 <h1 id="dynamic-title">Loading...</h1>
                 <p id="dynamic-subtitle">Chapter-wise PYQs</p>
@@ -591,7 +592,7 @@
 
     <div id='universal-deck-layer'>
         <div class='ud-header'>
-            <button class='icon-btn' onclick='window.UD_toggleDrawer("filter")'><i class="fas fa-filter"></i></button>
+            <button id='combined-back' hidden class='icon-btn' aria-label='Back to selection' onclick='window.UD_returnToSelection()'><i class='fas fa-arrow-left'></i></button><button class='icon-btn' onclick='window.UD_toggleDrawer("filter")'><i class="fas fa-filter"></i></button>
             <div style="text-align: center;"><div class='ud-title' id='ud-top-title'>MedPYQ Deck</div><div class='ud-subtitle' id='ud-counter'>0/0</div></div>
             <div style='display:flex; gap:8px;'>
                 <button class='icon-btn' onclick='window.cycleTextSize()' style="font-weight:900; font-family: serif; font-size: 1.1rem;">Aa</button>
@@ -600,7 +601,7 @@
             </div>
         </div>
         
-        <div id='ud-card-area'></div>
+        <div id='combined-deck-notice' role='status' hidden style='padding:8px 14px;background:#fff7ed;color:#9a3412;font-size:12px;flex-shrink:0'></div><div id='ud-card-area'></div>
         
         <div class='ud-footer'>
             <button class='ud-btn ud-btn-prev' onclick='window.UD_prev()'>Previous</button>
@@ -715,6 +716,7 @@
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
     <script type="module">
         import {snapshotCorrectionPatch} from './free-access.mjs';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
@@ -723,6 +725,8 @@
         import {plusEmailKey,hasPlusGrant,isSharedStudyAdmin,advancedStudyAllowed,isAdminUser,studyMembership} from './roles.mjs';
         import {planAnswerUpdate,applyCorrection,correctionFor,indexConcepts,uniqueConceptMembers,examFromId,findConceptCandidates} from './question-sync.mjs';
         import {questionRefId,displayQuestionId,matchesQuestionId} from './fmge-ids.mjs';
+        import {selectionFromURL,selectionURL,sameSelection,isProf,originalProfURL} from './combined-selection.mjs';
+        import {createCombinedAdapter} from './combined-native-adapter.mjs';
         
         // GLOBAL APPLICATION STATE
         window.appData = [];
@@ -784,14 +788,57 @@
         };
 
         const activeSubject = subjectAliases[rawSubject] || rawSubject;
+        const combinedMode=urlParams.get('combined')==='1';
+        const combinedSelection=combinedMode?selectionFromURL(urlParams):null;
         const activeExam = (urlParams.get('exam') || 'neet-pg').toLowerCase();
+        let combinedAdapter=null,combinedNotes={},combinedOwner=null,combinedLoadRun=0;
+        const combinedValid=()=>combinedMode&&window.viewerPro===true&&auth.currentUser?.uid===combinedOwner&&
+          (window.isAdminUser===true||(window.isPlusUser===true&&window.plusExpiresAt>Date.now()));
+        const clearCombined=()=>{combinedLoadRun++;combinedAdapter?.close();combinedAdapter=null;combinedOwner=null;combinedNotes={};window.appData=[];window.deckState.activeDb=[];window.deckState.userStatus={};window.deckState.studyStates={};window.userBookmarks=[];window.allExamLookup={};for(const ex of Object.keys(window.examBanks||{}))window.examBanks[ex]=[];document.getElementById('tableBody').replaceChildren();document.getElementById('ud-card-area').replaceChildren();document.getElementById('universal-deck-layer').style.display='none';window.deckState.isOpen=false;};
+        function currentCombinedSelection(){
+          if(!combinedSelection)return null;
+          const f=window.filterState;
+          return {...combinedSelection,units:f.units,chapters:f.chapters,years:f.years,batches:combinedSelection.batches,query:f.search,status:f.savedOnly?'saved':f.attemptStatus==='incorrect'?'wrong':f.attemptStatus};
+        }
+        function saveCombinedIndex(){const q=window.deckState.activeDb[window.deckState.currentIndex];if(q&&combinedValid())return combinedAdapter?.resume(currentCombinedSelection(),q.key).catch(console.warn);}
+        window.UD_returnToSelection=async()=>{await saveCombinedIndex();location.href='combined-study.html';};
+        function applyRecord(q,record){delete window.deckState.userStatus[q.uid];delete window.deckState.studyStates[q.uid];if(record?.ans)window.deckState.userStatus[q.uid]=record.ans;else if(record?.state)window.deckState.studyStates[q.uid]=record.state;}
+        const pendingCombined=new Set();
+        async function combinedMark(q,value,{render=true,quiet=false}={}){
+          if(!q||!combinedValid()||pendingCombined.has(q.uid))return false;
+          const owner=combinedOwner;pendingCombined.add(q.uid);
+          try{const record=await combinedAdapter.mark(q,value);if(!combinedValid()||owner!==combinedOwner)return false;applyRecord(q,record);
+            if(render&&window.UD_getAnchorAndDisplayedQ().displayedQ?.uid===q.uid)window.UD_renderCard(false);return true;
+          }catch(e){if(!quiet&&combinedValid())alert('Progress not saved: '+e.message);return false;}finally{pendingCombined.delete(q.uid);}
+        }
+        async function fetchCombined(){
+          const owner=auth.currentUser?.uid,run=++combinedLoadRun;
+          combinedOwner=owner;if(!combinedSelection||!combinedValid()){denyAccess('Shared study unavailable','Choose your banks on the Combined Study page.');return;}
+          combinedAdapter?.close();const adapter=createCombinedAdapter({app,auth,db,user:auth.currentUser,valid:combinedValid});combinedAdapter=adapter;
+          try{
+            const result=await adapter.load(combinedSelection);if(!combinedValid()||run!==combinedLoadRun||adapter!==combinedAdapter)return;
+            window.deckState.userStatus={};window.deckState.studyStates={};window.userBookmarks=Object.keys(result.bookmarks);combinedNotes=result.notes;
+            for(const q of result.questions)applyRecord(q,result.records[q.uid]);
+            const p=combinedSelection,years=[...new Set(result.questions.map(q=>q.year))];
+            window.filterState={units:p.units,chapters:p.chapters,years:p.years.length?p.years:years.filter(y=>p.batches.length&&p.batches.includes(y.includes(' · ')?y.slice(y.indexOf(' · ')+3):y)),search:p.query.toLowerCase(),savedOnly:p.status==='saved',attemptStatus:p.status==='wrong'?'incorrect':p.status};
+            if(!p.batches.length&&!p.years.length)window.filterState.years=[];
+            processData(result.questions);
+            const saved=result.resume;const target=saved&&(sameSelection(saved.selection,p)||sameSelection(saved.selection,currentCombinedSelection()))?window.deckState.activeDb.findIndex(q=>q.key===saved.qid):-1;
+            if(target>=0)window.deckState.currentIndex=target;
+            const notice=document.getElementById('combined-deck-notice'),messages=[...result.errors];
+            if(p.sources.some(x=>x.startsWith('prof:'))&&!result.linked)messages.push('Professional progress unavailable until both verified accounts are linked on the selection page.');
+            notice.textContent=messages.join(' · ');notice.hidden=!messages.length;
+            if(!window.deckState.isOpen)window.UD_toggleMode();else window.UD_renderCard();
+          }catch(e){if(combinedValid()&&run===combinedLoadRun)denyAccess('Combined QBank unavailable',e.message);}
+        }
 
         const formattedTitle = activeSubject.replace(/-/g, ' ');
         document.getElementById('dynamic-title').innerText = formattedTitle;
-        document.getElementById('dynamic-subtitle').innerText = `Chapter-wise PYQs (${activeExam.toUpperCase()})`;
+        document.getElementById('dynamic-subtitle').innerText = combinedMode?'Combined QBank':`Chapter-wise PYQs (${activeExam.toUpperCase()})`;
         document.getElementById('ud-top-title').innerText = formattedTitle.toUpperCase();
 
-        window.medpyqExam = activeExam.toUpperCase();
+        window.medpyqExam = combinedMode?'Combined QBank':activeExam.toUpperCase();
+        if(combinedMode){document.getElementById('combined-back').hidden=false;document.getElementById('combined-back-table').hidden=false;document.getElementById('main-content').style.display='none';document.getElementById('ud-top-title').textContent=formattedTitle.toUpperCase();}
         window.medpyqSubject = formattedTitle.toUpperCase();
 
         // THE ADVANCED MASTER DICTIONARY
@@ -1368,7 +1415,7 @@
             const upperId = cleanId.toUpperCase();
 
             // 1. Check current active appData first
-            const localMatch = window.appData.find(item => matchesQuestionId(item,upperId) || String(item.uid).trim().toUpperCase() === upperId);
+            const localMatch = window.appData.find(item => String(item.uid).trim().toUpperCase()===upperId)||window.appData.find(item => (!combinedMode||!isProf(item))&&matchesQuestionId(item,upperId));
             if (localMatch) return localMatch;
 
             // 2. Check preloaded cross-exam lookup
@@ -1421,7 +1468,7 @@
                     if (snap.exists() && advancedAuthorized() && auth.currentUser?.uid===uid) {
                         const raw = snap.val();
                         const arr = (Array.isArray(raw) ? raw : Object.values(raw)).filter(item => item && typeof item === 'object' && typeof item.q === 'string' && typeof item.stem === 'string' && Array.isArray(item.options));
-                        const normalized = arr.map((item, idx) => window.normalizeQuestionItem(item, idx, ex));
+                        const normalized = arr.map((item, idx) => {const q=window.normalizeQuestionItem(item, idx, ex);return combinedMode?{...q,source:ex,subject:activeSubject,id:q.uid}:q;});
                         Object.entries(window.questionEditsMap||{}).forEach(([id,edit])=>normalized.forEach(q=>applyMemoryCorrection(q,id,edit)));
                         window.examBanks[ex] = normalized;
                         normalized.forEach(qObj => {
@@ -1444,7 +1491,7 @@
         // --- SECURITY CHECK & AUTHENTICATION (2-DEVICE POOL) ---
         onAuthStateChanged(auth, async (user) => {
             if(plusUnsubscribe){plusUnsubscribe();plusUnsubscribe=null;}
-            window.viewerPro=false;window.isAdminUser=false;clearExtendedAccess();
+            window.viewerPro=false;window.isAdminUser=false;clearExtendedAccess();if(combinedMode)clearCombined();
             if (user) {
                 window.currentUserUid = user.uid;
                 let localSessionId = localStorage.getItem('medpyq_session_id');
@@ -1498,7 +1545,8 @@
                     window.plusExpiresAt=membership.grant?.expiresAt||0;
                     window.paidStudyAccess=membership.paid;
                     document.body.classList.toggle('admin-mode',membership.admin);
-                    if(membership.pro)grantAccess();
+                    if(combinedMode&&(!combinedSelection||!(membership.admin||membership.plus)))denyAccess('Shared study unavailable','Active Plus or Admin access is required.');
+                    else if(membership.pro)grantAccess();
                     else denyAccess("Subscription Expired","Your study membership is not active. Please renew from the homepage.");
                 }catch(error){
                     console.error('Membership verification failed',error);
@@ -1518,7 +1566,7 @@
         let plusExpiryTimer;
         function handleLostPlus(){
             clearExtendedAccess();
-            if(!window.paidStudyAccess){denyAccess('Plus access ended','Your complimentary membership has expired or been revoked.');return;}
+            if(combinedMode||!window.paidStudyAccess){denyAccess('Plus access ended','Your complimentary membership has expired or been revoked.');return;}
             if(window.deckState.isOpen)window.UD_renderCard(false);
         }
         function schedulePlusExpiry(user,expiresAt){
@@ -1549,11 +1597,11 @@
             document.getElementById('view-toggle-btn').style.display = 'flex';
             window.subscribeCrossLinks();
             window.subscribeQuestionEdits();
-            fetchData();
+            if(combinedMode){document.getElementById('main-content').style.display='none';fetchCombined();}else fetchData();
         }
 
         function denyAccess(title, message) {
-            clearTimeout(plusExpiryTimer);window.isAdminUser = false;window.viewerPro=false;
+            clearTimeout(plusExpiryTimer);window.isAdminUser = false;window.viewerPro=false;if(combinedMode)clearCombined();
             if(plusUnsubscribe){plusUnsubscribe();plusUnsubscribe=null;}
             clearExtendedAccess();
             if(unsubscribeEdits) {unsubscribeEdits();unsubscribeEdits=null;}
@@ -1627,7 +1675,7 @@
         }
 
        function processData(rawData) {
-            const curriculumForSubject = masterCurriculum[activeSubject] || [];
+            const curriculumForSubject = combinedMode?[...new Set(rawData.flatMap(q=>q.chapters||[]))]:masterCurriculum[activeSubject] || [];
             
             let isNested = curriculumForSubject.length > 0 && typeof curriculumForSubject[0] === 'object';
             window.nestedCurriculum = isNested ? curriculumForSubject : null;
@@ -1640,7 +1688,7 @@
             }
             
             const rawArr = Array.isArray(rawData) ? rawData : Object.values(rawData);
-            window.appData = rawArr.filter(item => item && typeof item === 'object' && typeof item.q === 'string' && typeof item.stem === 'string' && Array.isArray(item.options)).map((item, i) => {
+            window.appData = combinedMode?rawArr:rawArr.filter(item => item && typeof item === 'object' && typeof item.q === 'string' && typeof item.stem === 'string' && Array.isArray(item.options)).map((item, i) => {
                 let chapterMatch = "Uncategorized";
                 
                 let topicStr = Array.isArray(item.topic) ? item.topic.join(', ') : (item.topic || "");
@@ -1736,9 +1784,13 @@
                 return processedItem;
             });
 
-            window.examBanks[activeExam] = window.appData;
+            if(combinedMode){
+              window.allExamLookup={};for(const ex of Object.keys(window.examBanks))window.examBanks[ex]=[];
+              for(const q of window.appData){window.allExamLookup[String(q.uid).toUpperCase()]=q;if(!isProf(q)){window.allExamLookup[displayQuestionId(q).toUpperCase()]=q;(window.examBanks[q.examKey]||=[]).push(q);}}
+            }else window.examBanks[activeExam] = window.appData;
             Object.entries(window.questionEditsMap||{}).forEach(([id,edit])=>window.applyQuestionOverrideToMemory(id,edit));
 
+            if(combinedMode){const units=new Map();for(const q of window.appData)for(const u of q.units||[]){if(!units.has(u))units.set(u,new Set());for(const c of q.chapters||[])units.get(u).add(c);}window.nestedCurriculum=[...units].map(([unit,chapters])=>({unit,chapters:[...chapters]}));}
             const uniqueYears = [...new Set(window.appData.map(i => i.year))]
                 .filter(y => y && y !== "Unknown")
                 .sort((a, b) => a.localeCompare(b));
@@ -1746,6 +1798,7 @@
             buildSynchronizedFilters(window.nestedCurriculum, flatChapters, uniqueYears);
             
             initUniversalDeck(window.appData);
+            if(combinedMode){document.querySelectorAll('[data-filter-type]').forEach(c=>{const k={unit:'units',chapter:'chapters',year:'years'}[c.dataset.filterType];if(k)c.checked=window.filterState[k].includes(c.value);});document.getElementById('deck-filter-attempt-status').value=window.filterState.attemptStatus;}
             window.SYNC_applyFilters();
 
             // --- INDEPENDENT SPACED REPETITION ENGINE ---
@@ -1771,6 +1824,8 @@
                 if (!user) { alert("Session lost. Please log in again."); return; }
 
                 const isSaved = window.userBookmarks.includes(q_id);
+                const q=window.resolveQuestionByQid(q_id);
+                if(combinedMode&&q?.source){if(!combinedValid())return;try{await combinedAdapter.bookmark(q,!isSaved,window.calculateNextReviewDate(1));if(!combinedValid())return;window.userBookmarks=isSaved?window.userBookmarks.filter(x=>x!==q_id):[...window.userBookmarks,q_id];if(window.deckState.isOpen)window.UD_renderCard();else window.renderTable(window.deckState.activeDb);}catch(e){alert('Bookmark not saved: '+e.message);}return;}
 
                 if (isSaved) {
                     if(confirm("Remove this question from your Active Recall deck?")) {
@@ -1811,6 +1866,7 @@
         // UI & ADVANCED FILTER LOGIC
         // ==========================================
 
+        function escapeText(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
         function buildSynchronizedFilters(curriculum, chapters, years) {
             const tableUnitDiv = document.getElementById('table-unit-content');
             const tableChapDiv = document.getElementById('table-chap-content');
@@ -1840,8 +1896,8 @@
                 deckHtml += `<div style="padding: 15px 20px 5px; font-size:12px; font-weight:800; color:#94a3b8; text-transform:uppercase; border-top:1px solid #eee; margin-top:10px;">Units</div>`;
                 
                 curriculum.forEach(u => {
-                    const cleanVal = u.unit.replace(/"/g, '&quot;');
-                    const row = `<label class="ms-label sync-chk-row"><input type="checkbox" data-filter-type="unit" value="${cleanVal}" onchange="window.SYNC_updateState('unit', this.value, this.checked)"> <span style="font-weight:bold; color:#0f2b52;">${u.unit}</span></label>`;
+                    const cleanVal = escapeText(u.unit);
+                    const row = `<label class="ms-label sync-chk-row"><input type="checkbox" data-filter-type="unit" value="${cleanVal}" onchange="window.SYNC_updateState('unit', this.value, this.checked)"> <span style="font-weight:bold; color:#0f2b52;">${escapeText(u.unit)}</span></label>`;
                     tableUnitHtml += row;
                     deckHtml += row;
                 });
@@ -1856,21 +1912,21 @@
             
             if (curriculum && typeof curriculum[0] === 'object') {
                 curriculum.forEach(unitObj => {
-                    const unitHeader = `<div style="padding: 8px 15px; font-size:11px; font-weight:800; color:#0f2b52; background:#f1f5f9; text-transform:uppercase; margin-top:5px;">${unitObj.unit}</div>`;
+                    const unitHeader = `<div style="padding: 8px 15px; font-size:11px; font-weight:800; color:#0f2b52; background:#f1f5f9; text-transform:uppercase; margin-top:5px;">${escapeText(unitObj.unit)}</div>`;
                     tableChapHtml += unitHeader;
                     deckHtml += unitHeader;
 
                     unitObj.chapters.forEach(c => {
-                        const cleanVal = c.replace(/"/g, '&quot;');
-                        const row = `<label class="ms-label sync-chk-row" style="padding-left: 25px;"><input type="checkbox" data-filter-type="chapter" value="${cleanVal}" onchange="window.SYNC_updateState('chapter', this.value, this.checked)"> <span>${c}</span></label>`;
+                        const cleanVal = escapeText(c);
+                        const row = `<label class="ms-label sync-chk-row" style="padding-left: 25px;"><input type="checkbox" data-filter-type="chapter" value="${cleanVal}" onchange="window.SYNC_updateState('chapter', this.value, this.checked)"> <span>${escapeText(c)}</span></label>`;
                         tableChapHtml += row;
                         deckHtml += row;
                     });
                 });
             } else {
                 chapters.forEach(c => {
-                    const cleanVal = c.replace(/"/g, '&quot;');
-                    const row = `<label class="ms-label sync-chk-row"><input type="checkbox" data-filter-type="chapter" value="${cleanVal}" onchange="window.SYNC_updateState('chapter', this.value, this.checked)"> <span>${c}</span></label>`;
+                    const cleanVal = escapeText(c);
+                    const row = `<label class="ms-label sync-chk-row"><input type="checkbox" data-filter-type="chapter" value="${cleanVal}" onchange="window.SYNC_updateState('chapter', this.value, this.checked)"> <span>${escapeText(c)}</span></label>`;
                     tableChapHtml += row;
                     deckHtml += row;
                 });
@@ -1882,8 +1938,8 @@
             deckHtml += `<div style="padding: 15px 20px 5px; font-size:12px; font-weight:800; color:#94a3b8; text-transform:uppercase; border-top:1px solid #eee; margin-top:10px;">Exams</div>`;
             
             years.forEach(y => {
-                const cleanVal = y.replace(/"/g, '&quot;');
-                const row = `<label class="ms-label sync-chk-row"><input type="checkbox" data-filter-type="year" value="${cleanVal}" onchange="window.SYNC_updateState('year', this.value, this.checked)"> <span>${y}</span></label>`;
+                const cleanVal = escapeText(y);
+                const row = `<label class="ms-label sync-chk-row"><input type="checkbox" data-filter-type="year" value="${cleanVal}" onchange="window.SYNC_updateState('year', this.value, this.checked)"> <span>${escapeText(y)}</span>`;
                 tableYearHtml += row;
                 deckHtml += row;
             });
@@ -1988,6 +2044,7 @@
         };
 
         window.saveCurrentIndex = function() {
+            if(combinedMode){saveCombinedIndex();return;}
             const user = auth.currentUser;
             if (user && window.deckState.activeDb.length === window.appData.length) {
                 const indexKey = `medpyq_index_${user.uid}_${activeExam}_${activeSubject}`;
@@ -2018,7 +2075,7 @@
 
         window.SYNC_applyFilters = function() {
             const filtered = window.appData.filter(item => {
-                const matchesSearch = ((item.stem || "") + (item.q || "")).toLowerCase().includes(window.filterState.search);
+                const matchesSearch = ((item.stem || "") + (item.q || "")+(combinedMode?(" "+item.year+" "+(item.chapters||[]).join(" ")):"")).toLowerCase().includes(window.filterState.search);
                 
                 const matchesUnit = window.filterState.units.length === 0 || 
                     (item.units && window.filterState.units.some(u => item.units.includes(u)));
@@ -2034,15 +2091,15 @@
                 let matchesStatus = true;
                 const userAns = window.deckState.userStatus[item.uid];
                 if (window.filterState.attemptStatus === 'unattempted') {
-                    matchesStatus = !userAns;
+                    matchesStatus = !userAns&&!['correct','wrong'].includes(window.deckState.studyStates[item.uid]);
                 } else if(window.filterState.attemptStatus==='unseen'){
                     matchesStatus=!userAns&&!window.deckState.studyStates[item.uid];
                 } else if(['read','left'].includes(window.filterState.attemptStatus)){
                     matchesStatus=!userAns&&window.deckState.studyStates[item.uid]===window.filterState.attemptStatus;
                 } else if (window.filterState.attemptStatus === 'incorrect') {
-                    matchesStatus = userAns && userAns !== item.ans_key;
+                    matchesStatus = userAns ? userAns !== item.ans_key : window.deckState.studyStates[item.uid]==='wrong';
                 } else if (window.filterState.attemptStatus === 'correct') {
-                    matchesStatus = userAns && userAns === item.ans_key;
+                    matchesStatus = userAns ? userAns === item.ans_key : window.deckState.studyStates[item.uid]==='correct';
                 }
 
                 return matchesSearch && matchesUnit && matchesChapter && matchesYear && matchesSaved && matchesStatus;
@@ -2072,17 +2129,17 @@
                     return `<div class="opt-row ${char === item.ans_key ? 'is-correct' : ''}"><strong>${char}.</strong> ${opt}</div>`;
                 }).join('');
 
-                const cleanItem = JSON.stringify(item).replace(/'/g, "&apos;").replace(/"/g, "&quot;");
+                const cleanItem = escapeText(JSON.stringify(item));
                 
                 let displayChapterHtml = "";
                 if (Array.isArray(item.topic)) {
                     displayChapterHtml = item.topic.map(t => {
                         let name = t.includes(":") ? t.split(":")[1].trim() : (t.includes(".") ? t.split(".")[1].trim() : t);
-                        return `<span style="display:inline-block; font-size:0.7rem; color:#0369a1; background:#e0f2fe; padding:3px; border-radius:4px; margin-bottom:5px; margin-right:4px; font-weight:bold; text-transform:uppercase;">${name}</span>`;
+                        return `<span style="display:inline-block; font-size:0.7rem; color:#0369a1; background:#e0f2fe; padding:3px; border-radius:4px; margin-bottom:5px; margin-right:4px; font-weight:bold; text-transform:uppercase;">${escapeText(name)}</span>`;
                     }).join('');
                 } else {
                     let name = item.topic.includes(":") ? item.topic.split(":")[1].trim() : (item.topic.includes(".") ? item.topic.split(".")[1].trim() : item.topic);
-                    displayChapterHtml = `<span style="display:inline-block; font-size:0.7rem; color:#0369a1; background:#e0f2fe; padding:3px; border-radius:4px; margin-bottom:5px; font-weight:bold; text-transform:uppercase;">${name}</span>`;
+                    displayChapterHtml = `<span style="display:inline-block; font-size:0.7rem; color:#0369a1; background:#e0f2fe; padding:3px; border-radius:4px; margin-bottom:5px; font-weight:bold; text-transform:uppercase;">${escapeText(name)}</span>`;
                 }
 
                 html += `<tr>
@@ -2094,7 +2151,7 @@
                     </td>
                     <td style="text-align:center;">
                         <div class="multi-badge-container">${displayChapterHtml}</div>
-                        <div style="background:#f1f5f9; padding:4px 8px; border-radius:4px; font-size:0.8rem; font-weight:bold; color:#475569; margin-bottom:10px; border:1px solid #e2e8f0; display:inline-block;">${item.year}</div>
+                        <div style="background:#f1f5f9; padding:4px 8px; border-radius:4px; font-size:0.8rem; font-weight:bold; color:#475569; margin-bottom:10px; border:1px solid #e2e8f0; display:inline-block;">${escapeText(item.year)}</div>
                         <br>
                         <button class="btn-ask-ai" onclick='window.UD_askAI_Global(${cleanItem})'>Ask AI <i class="fas fa-robot"></i></button>
                         ${window.userBookmarks.includes(item.uid) 
@@ -2215,6 +2272,10 @@
             const newAnsKey = (document.getElementById('admin-edit-ans-input')?.value || qObj.ans_key || 'A').trim().toUpperCase();
             const newExpl = document.getElementById('admin-edit-expl-input')?.value ?? (qObj.explanation || '');
 
+            if(combinedMode&&isProf(qObj)){
+                if(qObj.kind!=='Theory'&&(!/^[A-F]$/.test(newAnsKey)||newAnsKey.charCodeAt(0)-65>=qObj.options.length)){alert('Select a valid correct option.');return;}
+                try{await combinedAdapter.edit(qObj,newAnsKey,newExpl);await fetchCombined();alert('Saved in original Profs bank.');}catch(e){alert('Correction not saved: '+e.message);}return;
+            }
             const prevAnsKey = qObj.ans_key || 'A';
             const prevExpl = qObj.explanation || '';
 
@@ -2429,6 +2490,7 @@
                 if (!qid) return;
                 const up = String(qid).trim().toUpperCase();
                 const q=window.resolveQuestionByQid(qid);
+                if(combinedMode&&isProf(q))return;
                 const aliases=[up,q?.q,q?.uid,q?.legacy_qid].filter(Boolean).map(x=>String(x).toUpperCase());
                 const slugs=[...new Set(aliases.flatMap(x=>window.nodeTopicsMap[x]||[]))];
                 slugs.forEach(s => {
@@ -3407,6 +3469,7 @@
 
         let studyReadTimer;
         function markStudyState(q,state){
+            if(combinedMode&&q?.source){if(!window.deckState.userStatus[q.uid]&&!['correct','wrong','left'].includes(window.deckState.studyStates[q.uid])&&(state!=='read'||!window.deckState.studyStates[q.uid]))combinedMark(q,{state},{render:false,quiet:true});return;}
             if(!q||!auth.currentUser||window.deckState.userStatus[q.uid]||window.deckState.studyStates[q.uid]==='left')return;
             const user=auth.currentUser,exam=q.examKey||activeExam,sub=activeSubject;
             if(state==='read'&&window.deckState.studyStates[q.uid])return;
@@ -3424,6 +3487,7 @@
             }
             
             const { anchorQ, displayedQ: q } = window.UD_getAnchorAndDisplayedQ();
+            if(combinedMode&&!combinedValid())return;
             window.currentQIDForReport = q.uid;
             studyReadTimer=setTimeout(()=>{if(window.deckState.isOpen&&!document.hidden&&window.UD_getAnchorAndDisplayedQ().displayedQ?.uid===q.uid)markStudyState(q,'read');},2000);
 
@@ -3483,17 +3547,21 @@
                 return `<div class="ud-option ${statusClass}" onclick="window.UD_checkAns(this,'${c}','${q.ans_key}','${q.uid}')"><div class="opt-char">${c}</div><div>${o}</div></div>`;
             }).join('');
             
+            if(combinedMode&&isProf(q)&&q.kind==='Theory'){
+                optsHtml=`<button class="ud-ai-btn" onclick="window.UD_showProfAnswer()">Show answer</button><div style="display:flex;gap:8px;margin-top:12px"><button class="ud-btn ud-btn-prev" onclick="window.UD_theoryMark('wrong')">Needs revision</button><button class="ud-btn ud-btn-next" onclick="window.UD_theoryMark('correct')">Correct</button></div>`;
+            }
+            if(combinedMode&&isProf(q)&&q.kind!=='Theory')optsHtml+='<button class="ud-ai-btn" onclick="window.UD_showProfAnswer()">Show explanation</button>';
             // === SMART MULTI-BADGE GENERATOR FOR DECK ===
             let displayChapterHtml = "";
             if (Array.isArray(q.topic)) {
                 displayChapterHtml = q.topic.map(t => {
                     let name = t.includes(":") ? t.split(":")[1].trim() : (t.includes(".") ? t.split(".")[1].trim() : t);
-                    return `<span class="ud-label" style="background:#e0f2fe;color:#0369a1; margin-bottom:5px; margin-right:5px; display:inline-block;">${name}</span>`;
+                    return `<span class="ud-label" style="background:#e0f2fe;color:#0369a1; margin-bottom:5px; margin-right:5px; display:inline-block;">${escapeText(name)}</span>`;
                 }).join('');
             } else {
                 let topicStr = String(q.topic || "General");
                 let name = topicStr.includes(":") ? topicStr.split(":")[1].trim() : (topicStr.includes(".") ? topicStr.split(".")[1].trim() : topicStr);
-                displayChapterHtml = `<span class="ud-label" style="background:#e0f2fe;color:#0369a1; display:inline-block;">${name}</span>`;
+                displayChapterHtml = `<span class="ud-label" style="background:#e0f2fe;color:#0369a1; display:inline-block;">${escapeText(name)}</span>`;
             }
 
             // === TEEN PATTI OVERLAY + DIRECTLY ATTACHED ADMIN 4-EXAM DECKS ===
@@ -3599,7 +3667,7 @@
                 <div class="ud-card-top">
                    <div style="display: flex; align-items: center; gap: 8px;">
                        <div class="ud-label" style="background:#0f2b52; color:white;">Q. ${window.deckState.currentIndex + 1}</div>
-                       <div class="ud-cluster-pill ${window.deckState.fanViewOpen ? 'pill-fan-active' : ''}"
+                       <div style="${combinedMode&&isProf(q)?'display:none':''}" class="ud-cluster-pill ${window.deckState.fanViewOpen ? 'pill-fan-active' : ''}"
                             onmousedown="window.UD_startPillPress(event, '${q.uid}')"
                             onmouseup="window.UD_cancelPillPress()"
                             onmouseleave="window.UD_cancelPillPress()"
@@ -3617,7 +3685,7 @@
                             ? `<button class="ud-ai-btn" style="color: #16a34a; border-color: #bbf7d0; background: #f0fdf4;" onclick="window.toggleBookmark(this, '${q.uid}', '${q.examKey || activeExam}', '${activeSubject}')"><i class="fas fa-check" style="color: #16a34a;"></i> Saved</button>`
                             : `<button class="ud-ai-btn" style="background: transparent;" onclick="window.toggleBookmark(this, '${q.uid}', '${q.examKey || activeExam}', '${activeSubject}')"><i class="fas fa-bookmark" style="color: #eebb4d;"></i> Save</button>`
                         }
-                       <button class="ud-ai-btn" onclick='window.UD_askAI_Global(${JSON.stringify(q).replace(/'/g, "&apos;").replace(/"/g, "&quot;")})'><i class="fas fa-robot"></i> AI</button>
+                       <button class="ud-ai-btn" onclick='window.UD_askAI_Global(${escapeText(JSON.stringify(q))})'><i class="fas fa-robot"></i> AI</button>
                        <button class="ud-ai-btn" style="color:#ef4444; border-color:#fee2e2; background:#fef2f2; padding:4px 8px;" onclick="window.UD_openReportModal()"><i class="fas fa-triangle-exclamation"></i></button>
                    </div>
                </div>
@@ -3636,16 +3704,16 @@
                     <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
                         <span class="ud-label" style="background:white; border: 1px solid #0f2b52; color:#0f2b52;">${displayQuestionId(q)}</span>
                         ${displayChapterHtml}
-                        <span class="ud-label" style="background:#f3e8ff;color:#7e22ce">${q.year}</span>
+                        <span class="ud-label" style="background:#f3e8ff;color:#7e22ce">${escapeText(q.year)}</span>
                     </div>
-                    ${window.deckState.userStatus[q.uid] ? `<button onclick="window.UD_resetAnswer('${q.uid}')" style="background:none; border:none; color:#ef4444; font-size:0.8rem; font-weight:bold; cursor:pointer; text-decoration:underline;"><i class="fas fa-rotate-left"></i> Reset Question</button>` : ''}
+                    ${(window.deckState.userStatus[q.uid]||(combinedMode&&window.deckState.studyStates[q.uid])) ? `<button onclick="window.UD_resetAnswer('${q.uid}')" style="background:none; border:none; color:#ef4444; font-size:0.8rem; font-weight:bold; cursor:pointer; text-decoration:underline;"><i class="fas fa-rotate-left"></i> Reset Question</button>` : ''}
                 </div>
 
                 ${adminEditorHtml}
+                ${combinedMode?`<div style="margin-top:12px"><button class="ud-ai-btn" onclick="window.UD_editCombinedNote()">Personal note${combinedNotes[q.uid]?' · Saved':''}</button>${isProf(q)?'<a class="ud-ai-btn" style="display:inline-block;margin-top:8px" href="'+originalProfURL(q)+'" target="_blank" rel="noopener">Open original Profs bank</a>':''}</div>`:''}
+                <div id="ud-expl-box"  style="display:${window.deckState.userStatus[q.uid] ? 'block' : 'none'}; margin-top:15px; background:#fffbeb; padding:15px; border-radius:12px; border:1px solid #fcd34d; font-size:14px; line-height:1.5;"><b>Explanation:</b><br>${q.explanation}</div>
                 
-                <div id="ud-expl-box" style="display:${window.deckState.userStatus[q.uid] ? 'block' : 'none'}; margin-top:15px; background:#fffbeb; padding:15px; border-radius:12px; border:1px solid #fcd34d; font-size:14px; line-height:1.5;"><b>Explanation:</b><br>${q.explanation}</div>
-                
-                <div style="margin-top: 15px; display:${window.deckState.userStatus[q.uid] ? 'block' : 'none'};">
+                <div style="margin-top: 15px; display:${window.deckState.userStatus[q.uid]&&!(combinedMode&&isProf(q)) ? 'block' : 'none'};">
                     <button onclick="window.UD_toggleComments('${q.uid}')" style="background:#f8fafc; color:#0f2b52; border:1px solid #e2e8f0; padding:12px 15px; border-radius:8px; font-weight:bold; font-size:0.9rem; cursor:pointer; width:100%; display:flex; justify-content:space-between; align-items:center; transition:0.2s;">
                         <span><i class="fas fa-comments" style="color:#eebb4d; margin-right:8px; font-size:1.1rem;"></i> Peer Discussion & Mnemonics</span>
                         <i class="fas fa-chevron-down" style="color:#94a3b8;"></i>
@@ -3664,6 +3732,7 @@
             </div>`;
             
             document.getElementById('ud-counter').innerText = `${window.deckState.currentIndex + 1}/${window.deckState.activeDb.length}`;
+            if(combinedMode&&isProf(q)&&(window.deckState.userStatus[q.uid]||['correct','wrong'].includes(window.deckState.studyStates[q.uid])))window.UD_showProfAnswer();
             if (window.deckState.fanViewOpen) {
                 window.TP_attachFanInteractions();
             } else {
@@ -3671,7 +3740,15 @@
             }
         };
 
-        window.UD_checkAns = function(el, selectedOption, correctOption, id) {
+        window.UD_showProfAnswer=async()=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(!combinedValid()||!isProf(q))return;try{const html=await combinedAdapter.explanation(q);if(!combinedValid()||window.UD_getAnchorAndDisplayedQ().displayedQ?.uid!==q.uid)return;q.explanation=html;const box=document.getElementById('ud-expl-box');box.innerHTML='<b>Explanation:</b><br>'+html;box.style.display='block';}catch(e){alert('Answer unavailable: '+e.message);}};
+        window.UD_theoryMark=async state=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(q?.kind==='Theory'&&await combinedMark(q,{state}))window.UD_showProfAnswer();};
+        window.UD_editCombinedNote=async()=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(!combinedValid()||!q)return;const text=prompt('Personal note (maximum 500 characters)',combinedNotes[q.uid]||'');if(text===null)return;try{combinedNotes[q.uid]=await combinedAdapter.note(q,text);if(combinedValid()&&window.UD_getAnchorAndDisplayedQ().displayedQ?.uid===q.uid)window.UD_renderCard();}catch(e){alert('Note not saved: '+e.message);}};
+        window.UD_checkAns = async function(el, selectedOption, correctOption, id) {
+            const current=window.resolveQuestionByQid(id);
+            if(combinedMode&&current?.source){if(window.deckState.userStatus[id]||!/^[A-F]$/.test(correctOption)||!/^[A-F]$/.test(selectedOption))return;
+                if(await combinedMark(current,{ans:selectedOption,state:selectedOption===correctOption?'correct':'wrong'})){if(isProf(current))window.UD_showProfAnswer();}
+                return;
+            }
             if (window.deckState.userStatus[id]) return; 
             
             const displayed=window.resolveQuestionByQid(id);
@@ -3695,7 +3772,8 @@
             window.UD_renderCard();
         };
 
-        window.UD_resetAnswer = function(id) {
+        window.UD_resetAnswer = async function(id) {
+            const current=window.resolveQuestionByQid(id);if(combinedMode&&current?.source){await combinedMark(current,null);return;}
             const q=window.resolveQuestionByQid(id);
             if(!q)return;
             const exam=q.examKey||activeExam;
@@ -3710,6 +3788,7 @@
         };
 
         window.resetAllProgress = async function() {
+            if(combinedMode){alert('Use Reset Question on individual cards in Combined QBank. To reset an entire native bank, open that bank directly.');return;}
             const user = auth.currentUser;
             if (!user) {
                 alert("You must be logged in to reset progress.");
@@ -3768,6 +3847,7 @@
         window.addEventListener('pageshow',async event=>{
             if(!event.persisted||!auth.currentUser)return;
             const uid=auth.currentUser.uid;
+            if(combinedMode){if(combinedValid())fetchCombined();return;}
             try{
                 const cloud=(await get(ref(db,`users/${uid}/solved/${activeExam}/${activeSubject}`))).val()||{};
                 if(auth.currentUser?.uid!==uid)return;
@@ -3945,6 +4025,9 @@
 
         let selectedReportType = "Other";
         window.UD_openReportModal = function() {
+            const q=window.UD_getAnchorAndDisplayedQ().displayedQ;
+            if(combinedMode&&isProf(q)){if(confirm('Open the original professional bank to report this question?'))window.open(originalProfURL(q),'_blank','noopener');return;}
+            
             document.getElementById('ud-report-id').innerText = `${window.medpyqSubject} | ${window.currentQIDForReport}`;
             document.getElementById('report-desc').value = "";
             document.getElementById('btn-submit-report').innerText = "Submit Report";
@@ -3963,7 +4046,7 @@
             const btn = document.getElementById('btn-submit-report');
             btn.innerText = "Sending..."; btn.disabled = true;
 
-            const combinedID = `${window.medpyqExam} | ${window.medpyqSubject} | ${window.currentQIDForReport}`;
+            const question=window.resolveQuestionByQid(window.currentQIDForReport);const combinedID = `${combinedMode?(question?.examKey||window.medpyqExam):window.medpyqExam} | ${window.medpyqSubject} | ${window.currentQIDForReport}`;
             const iframeName = 'hidden_iframe_' + Date.now();
             const iframe = document.createElement('iframe'); iframe.name = iframeName; iframe.style.display = 'none'; document.body.appendChild(iframe);
             const form = document.createElement('form'); form.method = 'POST'; form.action = `https://docs.google.com/forms/d/e/1FAIpQLSdlD9R2lA9sxESYE8dGeKTud5fo8Loqmj-FJpURQaRu9Dj5hA/formResponse`; form.target = iframeName; form.style.display = 'none';

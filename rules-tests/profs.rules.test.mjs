@@ -59,3 +59,17 @@ test('shared MedPYQ payment runtime is scoped to individual users and payment re
   await assertFails(set(ref(impostor,'users/native/subscription/status'),'active'));
  }
 });
+
+test('study service can access only native study collections and cannot modify roles or payments',async()=>{
+ const service=db('medpyq_bridge_study_service',{profsStudyService:true});
+ for(const path of ['users/native/solved/deoghar/ANATOMY/A1','users/native/bookmarks/AIIMS_Deoghar_ANATOMY_A1','users/native/notes/AIIMS_Deoghar_ANATOMY_A1']){
+  await assertSucceeds(set(ref(service,path),{state:'read'}));
+  await assertSucceeds(get(ref(service,path)));
+ }
+ for(const path of ['users/native','users/native/profile','users/native/subscription','users/native/profs_verified_payments','users','admin_private','settings/ai_config']){
+  await assertFails(get(ref(service,path)));await assertFails(set(ref(service,path),{forbidden:true}));
+ }
+ for(const fake of [db('native',{profsStudyService:true}),db('medpyq_bridge_study_service',{}),db('medpyq_bridge_fake',{medpyqBridge:true,bridgeUntil:future})]){
+  await assertFails(get(ref(fake,'users/free/notes')));await assertFails(set(ref(fake,'users/free/bookmarks/A1'),true));
+ }
+});

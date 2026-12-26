@@ -83,3 +83,13 @@ test('guest can read only a current published QOTD; demo requires login and cann
  await assertFails(set(ref(free,'demo_papers/fmge'),{questions:[]}));
  await assertSucceeds(get(ref(admin,'public_qotd')));
 });
+
+test('shared Profs administrator may study but cannot edit MedPYQ, self-grant or access another account',async()=>{
+ const client=db('profsAdmin','pankajmahto109@gmail.com');
+ await assertSucceeds(get(ref(client,'question_banks/fmge/medicine')));
+ await assertSucceeds(get(ref(client,'question_edits/medicine/overrides')));
+ await assertFails(set(ref(client,'question_banks/fmge/medicine/F1/ans_key'),'B'));
+ await assertFails(get(ref(client,'users/paid')));
+ await assertFails(set(ref(client,'users/profsAdmin/accessLevel'),'pro'));
+ await assertFails(get(ref(db('profsAdmin','pankajmahto109@gmail.com',false),'question_banks/fmge/medicine')));
+});
