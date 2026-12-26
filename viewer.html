@@ -2456,6 +2456,8 @@
         // MULTI-DIMENSIONAL SUB-TOPIC + TEEN PATTI ENGINE
         // ==========================================
 
+        window.autoTeenPattiClusters = {};
+        window.autoTeenPattiTopics = {};
         window.crossClustersMap = {}; // { [slug]: { slug, title, qids: [...] } }
         window.nodeTopicsMap = {};    // { [UPPER_QID]: [slug1, slug2, ...] }
         window.adminLongPressTimer = null;
@@ -2486,7 +2488,7 @@
         window.subscribeCrossLinks = function() {
             const linksRef = ref(db, `cross_links/${activeSubject}`);
             if(unsubscribeLinks) unsubscribeLinks();
-            unsubscribeLinks=onValue(linksRef, (snapshot) => {
+            const offManual=onValue(linksRef, (snapshot) => {
                 const val = snapshot.val() || {};
 
                 // 1. Legacy nodes map
@@ -2560,6 +2562,14 @@
                     window.UD_renderCard(false);
                 }
             });
+            window.autoTeenPattiClusters={};window.autoTeenPattiTopics={};
+            const offAuto=onValue(ref(db,`teen_patti_auto/subjects/${activeSubject}/clusters`),snapshot=>{
+                const raw=snapshot.val()||{},clusters={};
+                for(const [slug,c] of Object.entries(raw)){if(c&&Array.isArray(c.qids)&&c.qids.length>1)clusters[slug]={slug,title:String(c.title||'Related questions'),qids:c.qids};}
+                window.autoTeenPattiClusters=clusters;window.autoTeenPattiTopics=indexConcepts(clusters);
+                if(window.deckState.isOpen)window.UD_renderCard(false);
+            },()=>{window.autoTeenPattiClusters={};window.autoTeenPattiTopics={};});
+            unsubscribeLinks=()=>{offManual();offAuto();window.autoTeenPattiClusters={};window.autoTeenPattiTopics={};};
         };
 
         // Filters a raw QID sequence for Normal Users vs Admins while strictly preserving Admin's sequence
@@ -2592,11 +2602,12 @@
                 const up = String(qid).trim().toUpperCase();
                 const q=window.resolveQuestionByQid(qid);
                 const aliases=(combinedMode&&isProf(q)?[up,q.uid]:[up,q?.q,q?.uid,q?.legacy_qid]).filter(Boolean).map(x=>String(x).toUpperCase());
-                const slugs=[...new Set(aliases.flatMap(x=>window.nodeTopicsMap[x]||[]))];
+                const slugs=[...new Set(aliases.flatMap(x=>[...(window.nodeTopicsMap[x]||[]),...(window.autoTeenPattiTopics[x]||[])]))];
                 slugs.forEach(s => {
-                    if (!seenSlugs.has(s) && window.crossClustersMap[s]) {
+                    const found=window.crossClustersMap[s]||window.autoTeenPattiClusters[s];
+                    if (!seenSlugs.has(s) && found) {
                         seenSlugs.add(s);
-                        topics.push(window.crossClustersMap[s]);
+                        topics.push(found);
                     }
                 });
             };
@@ -2647,7 +2658,7 @@
                 event.preventDefault();
             }
             window.deckState.activeTopicSlug = slug;
-            const cluster = window.crossClustersMap[slug];
+            const cluster = window.crossClustersMap[slug]||window.autoTeenPattiClusters[slug];
             if (cluster && Array.isArray(cluster.qids) && cluster.qids.length > 0) {
                 const { anchorQ, displayedQ } = window.UD_getAnchorAndDisplayedQ();
                 const filteredSeq = window.UD_filterSequenceByRole(cluster.qids, anchorQ ? anchorQ.uid : null);

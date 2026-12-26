@@ -164,6 +164,18 @@
         ".read": "auth != null",
         ".validate": "newData.hasChildren(['exam','id','title','time','count','questions','publishedAt']) && newData.child('exam').val() == $exam && newData.child('count').isNumber() && newData.child('count').val() > 0 && ($exam == 'neet-pg' || $exam == 'inicet' || $exam == 'fmge' || $exam == 'upsc-cms')"
       }
+    },
+    "teen_patti_auto": {
+      "subjects": {
+        ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')) || (auth != null && root.child('users').child(auth.uid).child('accessLevel').val() == 'pro' && root.child('users').child(auth.uid).child('planExpiry').isNumber() && root.child('users').child(auth.uid).child('planExpiry').val() > now) || (auth != null && auth.token.email_verified == true && auth.token.email != null && auth.token.email.toLowerCase().matches(/^[a-z0-9._+@-]+$/) && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('email').val() == auth.token.email.toLowerCase() && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('enabled').val() == true && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('expiresAt').isNumber() && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('expiresAt').val() > now) || (auth != null && auth.token.email_verified == true && auth.token.email == 'pankajmahto109@gmail.com')"
+      }
+    },
+    "teen_patti_registry": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')"
+    },
+    "teen_patti_reviews": {
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')"
     }
   }
 }

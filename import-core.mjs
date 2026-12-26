@@ -16,6 +16,11 @@ export function stable(v) {
 export function contentIdentity(q) {
   return stable([q.stem,q.options,q.ans_key,q.img||'',q.explanation||'',q.year_paper||'']);
 }
+function conceptHints(raw) {
+  const list=Array.isArray(raw)?raw:[];
+  const aspects=new Set('anatomy physiology mechanism pathogenesis clinical_features diagnosis investigation classification prognosis treatment adverse_effect prevention epidemiology pathology microbiology pharmacology procedure complication interpretation genetics definition other'.split(' '));
+  return list.slice(0,6).filter(x=>x&&typeof x.entity==='string'&&typeof x.focus==='string'&&aspects.has(x.aspect)&&['high','uncertain'].includes(x.confidence)).map(x=>({entity:x.entity.replace(/<[^>]*>/g,'').trim().slice(0,120),aspect:x.aspect,focus:x.focus.replace(/<[^>]*>/g,'').trim().slice(0,160),confidence:x.confidence})).filter(x=>x.entity&&x.focus);
+}
 export function validateImport(payload,exam,target,sanitize,chapters={}) {
   if(!EXAMS.includes(exam))throw Error('Unknown exam.');
   let groups;
@@ -53,6 +58,7 @@ export function validateImport(payload,exam,target,sanitize,chapters={}) {
       if(typeof image!=='string')throw Error(id+': invalid img.');
       if(image){try{let url=new URL(image);if(url.protocol!=='https:'||url.username||url.password)throw Error();}catch{throw Error(id+': img must be HTTPS.');}}
       const q={q:id,stem:sanitize(source.stem),img:image,ans_key:answer,options:source.options.map(sanitize),subject:Array.isArray(source.subject)?tags:tags[0],exam:examLabel[exam],year_paper:source.year_paper.trim(),explanation:sanitize(source.explanation)};
+      const hints=conceptHints(source.concepts);if(hints.length)q.concepts=hints;
       if(!q.stem.trim()||!q.explanation.trim()||q.options.some(x=>!x.trim()))throw Error(id+': empty after HTML sanitation.');
       if(q.stem!==source.stem||q.explanation!==source.explanation||q.options.some((x,i)=>x!==source.options[i]))warnings.push(id+': HTML normalized/sanitized — inspect preview.');
       if(seen.has(id)&&seen.get(id)!==contentIdentity(q))throw Error(id+': inconsistent content across incoming subjects.');
