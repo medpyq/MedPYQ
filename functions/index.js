@@ -55,7 +55,7 @@ async function notifyAdmins(){
 // only creates an immutable request which an administrator separately reviews.
 async function queuePayment(record,paymentId){
  const [order,payment]=await Promise.all([razorpay('orders/'+record.orderId),razorpay('payments/'+paymentId)]);
- if(!checkCaptured(record,order,payment))return {status:'capture_pending'};
+ if(payment?.id!==paymentId||!checkCaptured(record,order,payment))return {status:'capture_pending'};
  const now=Date.now(),target=requestRef(record.orderId);
  const tx=await target.transaction(current=>current?undefined:pendingRequest(record,paymentId,now));
  const saved=tx.committed?tx.snapshot.val():(await target.get()).val();
@@ -111,13 +111,18 @@ exports.reviewPaymentOrder=onCall({...options,timeoutSeconds:60},async request=>
  try{
   const record=(await orderRef(orderId).get()).val();
   if(!record||record.uid!==pending.uid||record.planId!==pending.planId)throw Error('Missing original order');
+  const existing=(await db.ref('users/'+record.uid+'/verifiedPayments/'+orderId).get()).val();
+  if(existing?.paymentId===pending.paymentId){
+   await ref.transaction(old=>old?.operation===operation?{...old,status:'approved',reviewedBy:uid,reviewedAt:Date.now(),accessUntil:existing.expiry,processingUntil:0}:undefined);
+   return {status:'approved',expiry:existing.expiry};
+  }
   // Verify the capture again at time of approval. A refunded payment cannot be approved.
   const [order,payment]=await Promise.all([razorpay('orders/'+orderId),razorpay('payments/'+pending.paymentId)]);
-  if(!checkCaptured(record,order,payment))throw Error('Payment is no longer fully captured');
+  if(payment?.id!==pending.paymentId||!checkCaptured(record,order,payment))throw Error('Payment is no longer fully captured');
   const tx=await db.ref('users/'+record.uid).transaction(old=>applyPayment(old,record,pending.paymentId,Date.now()));
   const receipt=tx.snapshot.child('verifiedPayments/'+orderId).val();
   if(!tx.committed||!receipt||receipt.paymentId!==pending.paymentId)throw Error('Approval not completed');
-  await ref.transaction(old=>old?.status==='processing'?{...old,status:'approved',reviewedBy:uid,reviewedAt:Date.now(),accessUntil:receipt.expiry,processingUntil:0}:undefined);
+  await ref.transaction(old=>old?.status==='processing'&&old.operation===operation?{...old,status:'approved',reviewedBy:uid,reviewedAt:Date.now(),accessUntil:receipt.expiry,processingUntil:0}:undefined);
   return {status:'approved',expiry:receipt.expiry};
  }catch(err){
   console.error('Review failed',err.message);
@@ -160,3 +165,56 @@ exports.openProfsBridge=onCall({region:'us-central1',minInstances:0,maxInstances
 const profsPayments=require('./profs-payments.cjs');
 exports.profsPaymentApi=profsPayments.profsPaymentApi;
 exports.profsPaymentWebhook=profsPayments.profsPaymentWebhook;
+
+// Writes only original personal study progress; the bridge token remains read-only.
+const studyRuntime=defineString('PROFS_STUDY_RUNTIME',{description:'Dedicated MedPYQ study synchronization service account'});
+let studyApp;
+const studyKey=(v,max=120)=>typeof v==='string'&&v.length<=max&&/^[A-Za-z0-9_-]+$/.test(v)&&!['__proto__','constructor','prototype'].includes(v);
+exports.syncProfsStudy=onCall({region:'us-central1',minInstances:0,maxInstances:2,memory:'256MiB',timeoutSeconds:30,serviceAccount:studyRuntime},async request=>{
+ const email=request.auth?.token?.email,key=bridgeEmailKey(email);
+ if(!key||request.auth.token.email_verified!==true)throw new HttpsError('permission-denied','Verified MedPYQ account required.');
+ const admin=isPaymentAdmin(request.auth);
+ const grant=admin?null:(await db.ref('plus_members/'+key).get()).val();
+ if(!bridgeIdentity(request.auth,grant))throw new HttpsError('permission-denied','Active Plus or Admin required.');
+ const d=request.data||{},action=d.action;
+ const config=targetConfig();
+ studyApp ||= initializeApp({...config,databaseAuthVariableOverride:{uid:'medpyq_bridge_study_service',token:{profsStudyService:true}}},'profs-study-target');
+ const target=getDatabase(studyApp);
+ const validBank=b=>b&&studyKey(b.college,40)&&studyKey(b.subject,40)&&/^[a-z0-9_-]+$/.test(b.college)&&/^[A-Z0-9_]+$/.test(b.subject);
+ if(action==='edit'){
+  if(!admin)throw new HttpsError('permission-denied','Administrator only.');
+  if(!validBank(d)||!studyKey(d.id)||!studyKey(d.matchedKey,40)||typeof d.explanation!=='string'||d.explanation.length>150000)throw new HttpsError('invalid-argument','Invalid correction.');
+  const bank=(await target.ref('question_banks/'+d.college+'/'+d.matchedKey).get()).val();
+  const q=Object.values(bank?.qnaData||bank||{}).find(x=>x?.q===d.id);
+  if(!q)throw new HttpsError('not-found','Question not found in source bank.');
+  const existing=(await target.ref('question_edits/'+d.college+'/'+d.subject+'/overrides/'+d.id.toUpperCase()).get()).val();
+  const options=Array.isArray(existing?.options)?existing.options:Array.isArray(q.options)?q.options:[];
+  if(options.length>=2&&(!/^[A-F]$/.test(d.ans||'')||d.ans.charCodeAt(0)-65>=options.length))throw new HttpsError('invalid-argument','Choose a valid correct option.');
+  const override={explanation:d.explanation,updatedAt:Date.now(),...(options.length>=2?{ans_key:d.ans}:{})};
+  const prefix=d.college+'/'+d.subject,patch={};
+  for(const [field,value] of Object.entries(override))patch['question_edits/'+prefix+'/overrides/'+d.id.toUpperCase()+'/'+field]=value;
+  patch['answers/'+prefix+'/'+d.id]={text:d.explanation,updatedAt:new Date().toISOString(),updatedBy:email};
+  await target.ref().update(patch);return {status:'saved'};
+ }
+ // Native UID is resolved on the server. Neither clients nor synthetic accounts
+ // can select another user's UID, even if they know the target database path.
+ let native;
+ try{native=await getAuth(studyApp).getUserByEmail(email);}catch(e){if(e.code==='auth/user-not-found')return {linked:false};throw e;}
+ if(!native.emailVerified||native.disabled||native.uid.startsWith('medpyq_bridge_')||native.email.toLowerCase()!==email.toLowerCase())return {linked:false};
+ const base='users/'+native.uid+'/solved/';
+ if(action==='read'){
+  if(!Array.isArray(d.banks)||d.banks.length>30||!d.banks.every(validBank))throw new HttpsError('invalid-argument','Invalid bank selection.');
+  const entries=await Promise.all(d.banks.map(async b=>[b.college+'/'+b.subject,(await target.ref(base+b.college+'/'+b.subject).get()).val()||{}]));
+  return {linked:true,records:Object.fromEntries(entries)};
+ }
+ if(action==='mark'){
+  if(!validBank(d)||!studyKey(d.id))throw new HttpsError('invalid-argument','Invalid question.');
+  const r=target.ref(base+d.college+'/'+d.subject+'/'+d.id),v=d.value;
+  if(v===null){await r.remove();return {linked:true};}
+  if(!v||!['read','left','correct','wrong'].includes(v.state)|| (v.ans!=null&&!/^[A-F]$/.test(v.ans)))throw new HttpsError('invalid-argument','Invalid progress.');
+  const record={timestamp:Date.now(),...(v.ans?{ans:v.ans,correct:v.state==='correct'}:{state:v.state})};
+  if(v.state==='read'||v.state==='left')await r.transaction(old=>old?.ans||['correct','wrong'].includes(old?.state)||v.state==='read'&&old?old:record);else await r.set(record);
+  return {linked:true};
+ }
+ throw new HttpsError('invalid-argument','Unknown study operation.');
+});

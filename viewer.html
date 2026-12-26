@@ -114,6 +114,8 @@
         .ud-nav-item.active { background: #0f2b52; color: white; border: 2px solid #0f2b52; }
         .ud-nav-item.status-correct { background: #22c55e; color: white; }
         .ud-nav-item.status-wrong { background: #ef4444; color: white; }
+        .ud-nav-item.status-read {background:#fde68a;color:#92400e}
+        .ud-nav-item.status-left {background:#fed7aa;color:#9a3412}
         
         .ud-chk-row { display: flex; align-items: center; gap: 10px; padding: 12px 15px; border-bottom: 1px solid #f1f5f9; cursor: pointer; transition: 0.2s; font-size: 0.85rem;}
         .ud-chk-row:hover { background: #f8fafc; }
@@ -729,7 +731,7 @@
         window.deckState = {
             activeDb: [],
             currentIndex: 0,
-            userStatus: {},
+            userStatus: {}, studyStates: {},
             isOpen: false,
             overrideQid: null,
             fanViewOpen: false,
@@ -1580,14 +1582,11 @@
                     window.userBookmarks = Object.keys(bSnap.val() || {});
 
                     const cacheKey = `medpyq_solved_${user.uid}_${activeExam}_${activeSubject}`;
-                    const localCache = localStorage.getItem(cacheKey);
-                    if (localCache) {
-                        try { window.deckState.userStatus = JSON.parse(localCache) || {}; } catch(e){}
-                    }
-
                     const cloudSolved = solvedSnap.val() || {};
-                    for (let qid in cloudSolved) {
-                        window.deckState.userStatus[qid] = cloudSolved[qid].ans;
+                    window.deckState.userStatus = {}; window.deckState.studyStates = {};
+                    for (const [qid,record] of Object.entries(cloudSolved)) {
+                        if (/^[A-F]$/.test(record?.ans||'')) window.deckState.userStatus[qid] = record.ans;
+                        else if (['read','left'].includes(record?.state)) window.deckState.studyStates[qid] = record.state;
                     }
                     try { localStorage.setItem(cacheKey, JSON.stringify(window.deckState.userStatus)); } catch(e) { console.warn('Local progress cache unavailable',e); }
                 }
@@ -3397,7 +3396,16 @@
             }
         };
 
+        let studyReadTimer;
+        function markStudyState(q,state){
+            if(!q||!auth.currentUser||window.deckState.userStatus[q.uid]||window.deckState.studyStates[q.uid]==='left')return;
+            const user=auth.currentUser,exam=q.examKey||activeExam,sub=activeSubject;
+            if(state==='read'&&window.deckState.studyStates[q.uid])return;
+            window.deckState.studyStates[q.uid]=state;
+            import('https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js').then(({runTransaction})=>runTransaction(ref(db,`users/${user.uid}/solved/${exam}/${sub}/${q.uid}`),old=>old?.ans||old?.state==='correct'||old?.state==='wrong'?old:state==='read'&&old?old:{state,timestamp:Date.now()})).catch(err=>{console.warn('Study state save failed',err);delete window.deckState.studyStates[q.uid];});
+        }
         window.UD_renderCard = function(animateFade = false) {
+            clearTimeout(studyReadTimer);
             stopComments();
             const area = document.getElementById('ud-card-area');
             if(!window.deckState.activeDb || window.deckState.activeDb.length === 0) { 
@@ -3408,6 +3416,7 @@
             
             const { anchorQ, displayedQ: q } = window.UD_getAnchorAndDisplayedQ();
             window.currentQIDForReport = q.uid;
+            studyReadTimer=setTimeout(()=>{if(window.deckState.isOpen&&!document.hidden&&window.UD_getAnchorAndDisplayedQ().displayedQ?.uid===q.uid)markStudyState(q,'read');},2000);
 
             // Resolve multi-dimensional sub-topics & active sequence for the current card
             const clusterInfo = window.UD_getActiveClusterInfo(
@@ -3659,7 +3668,7 @@
             const displayed=window.resolveQuestionByQid(id);
             if(!displayed) return;
             const solvedExam=displayed.examKey || activeExam;
-            window.deckState.userStatus[id] = selectedOption;
+            window.deckState.userStatus[id] = selectedOption; delete window.deckState.studyStates[id];
 
             const user = auth.currentUser;
             if (user) {
@@ -3681,7 +3690,7 @@
             const q=window.resolveQuestionByQid(id);
             if(!q)return;
             const exam=q.examKey||activeExam;
-            delete window.deckState.userStatus[id];
+            delete window.deckState.userStatus[id]; delete window.deckState.studyStates[id];
             const user=auth.currentUser;
             if(user){
                 const cacheKey=`medpyq_solved_${user.uid}_${exam}_${activeSubject}`;
@@ -3701,7 +3710,7 @@
             const confirmReset = confirm(`Are you sure you want to delete all your answers for ${window.medpyqSubject}? This cannot be undone.`);
             if (!confirmReset) return;
 
-            window.deckState.userStatus = {};
+            window.deckState.userStatus = {}; window.deckState.studyStates = {};
 
             const cacheKey = `medpyq_solved_${user.uid}_${activeExam}_${activeSubject}`;
             localStorage.removeItem(cacheKey);
@@ -3724,6 +3733,7 @@
         };
 
         window.UD_next = function() {
+            clearTimeout(studyReadTimer);markStudyState(window.UD_getAnchorAndDisplayedQ().displayedQ,'left');
             if(window.deckState.currentIndex < window.deckState.activeDb.length - 1){
                 window.deckState.currentIndex++;
                 window.deckState.overrideQid = null;
@@ -3750,7 +3760,7 @@
                     let statusClass = '';
                     if (window.deckState.userStatus[q.uid]) {
                         statusClass = window.deckState.userStatus[q.uid] === q.ans_key ? 'status-correct' : 'status-wrong';
-                    }
+                    } else if(window.deckState.studyStates[q.uid]) statusClass='status-'+window.deckState.studyStates[q.uid];
                     
                     let bookmarkIcon = window.userBookmarks.includes(q.uid) 
                         ? `<i class="fas fa-bookmark" style="position:absolute; top:-5px; right:-5px; color:var(--app-gold); font-size:14px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.4)); z-index: 10;"></i>` 
