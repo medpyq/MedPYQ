@@ -126,3 +126,30 @@ exports.reviewPaymentOrder=onCall({...options,timeoutSeconds:60},async request=>
   throw new HttpsError('unavailable','Approval could not be confirmed. Retry after two minutes; do not grant separately.');
  }
 });
+
+// Cross-project read-only identity. No Profs password, existing user account,
+// private key, target-project database write permission or paid-status mutation.
+const {defineString}=require('firebase-functions/params');
+const {bridgeIdentity,bridgeEmailKey}=require('./profs-bridge-core.cjs');
+const profSigner=defineString('PROFS_BRIDGE_SIGNER',{description:'Dedicated service account email in the Profs Prep Firebase project'});
+const bridgeRuntime=defineString('PROFS_BRIDGE_RUNTIME',{description:'Dedicated MedPYQ function runtime service account email'});
+let profApp;
+exports.openProfsBridge=onCall({region:'us-central1',minInstances:0,maxInstances:2,memory:'256MiB',timeoutSeconds:20,serviceAccount:bridgeRuntime},async request=>{
+ if(!request.auth||request.auth.token.email_verified!==true)throw new HttpsError('permission-denied','Verified MedPYQ Admin or Plus required.');
+ try{
+  const key=bridgeEmailKey(request.auth.token.email);
+  if(!key)throw new HttpsError('permission-denied','Verified email required.');
+  const grant=isPaymentAdmin(request.auth)?null:(await db.ref('plus_members/'+key).get()).val();
+  const identity=bridgeIdentity(request.auth,grant);
+  if(!identity)throw new HttpsError('permission-denied','Active Plus or Admin required.');
+  const signer=profSigner.value();
+  if(!/^[a-z0-9-]+@mbbs-profs-prep48c\.iam\.gserviceaccount\.com$/.test(signer))throw Error('Invalid Profs signer configuration');
+  profApp ||= initializeApp({projectId:'mbbs-profs-prep48c',serviceAccountId:signer},'profs-bridge-signer');
+  const token=await getAuth(profApp).createCustomToken(identity.uid,{medpyqBridge:true,bridgeUntil:identity.expiresAt});
+  return {token,expiresAt:identity.expiresAt};
+ }catch(err){
+  if(err instanceof HttpsError)throw err;
+  console.error('Profs bridge unavailable',err.code||err.message);
+  throw new HttpsError('unavailable','Profs connection is not configured or temporarily unavailable.');
+ }
+});

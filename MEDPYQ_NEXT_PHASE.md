@@ -9,7 +9,7 @@ Based on merged PR #6. This branch is a staging candidate; do not assume it is d
 
 ## Combined study
 - As a verified Admin or unexpired Plus member, open profile and tap the green profile icon five times in quick succession. Select a subject, PG exams or colleges, units/chapters/batches, progress and search. Gray denotes unseen, yellow means at least two seconds visibly read, green correct, red incorrect. Question IDs are namespaced by source.
-- The separate MBBS Profs Prep Firebase project requires its own authorized account with the same email. Reuse its existing Firebase session or sign in directly; no password is stored by this feature. MedPYQ Plus does not grant access to that different project automatically. Confirm its actual database rules and membership policy before adding friend access. The combined viewer does not modify that project's source content; no cross-project credential bypass.
+- The separate MBBS Profs Prep Firebase project now uses a passwordless dedicated read-only custom-token bridge for verified MedPYQ Admin/Plus. No native Profs subscription or account is assigned. See PROFS_BRIDGE_DEPLOYMENT.md for target rules, IAM setup and the 10-minute read lease. No deployment yet.
 - PG question explanations reload canonical corrections on reveal; hyperlinks open the original question/editor and curated MedPYQ concept links use the existing link store. No unverified automatic semantic clusters or cross-project links are generated.
 - Selected subject/source fetches are bounded to three concurrent requests with a short in-memory cache; answers lazy-loaded and progress writes bundled. No new always-on backend or mass migration. Static test files remain in place.
 

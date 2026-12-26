@@ -1,5 +1,6 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,setPersistence,browserSessionPersistence,inMemoryPersistence} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import {getAuth,onAuthStateChanged,signInWithCustomToken,signOut,setPersistence,inMemoryPersistence} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js';
 import {getDatabase,ref,get,set,update,onValue} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 import {isAdminUser,loadPlusGrant,plusEmailKey,hasPlusGrant} from './roles.mjs';
 import {COLLEGES,EXAM_LABELS,SUBJECT_LABELS,profAliases,sourceLabel,normalizeProf,normalizePG,dedupeQuestions,filterQuestions,navigatorState} from './combined-study.mjs';
@@ -10,7 +11,7 @@ const profApp=initializeApp({apiKey:'AIzaSyDvPdEhkK1VDkuAqIhlSXPL2MXxlv7Mo9c',au
 const auth=getAuth(medApp),db=getDatabase(medApp),profAuth=getAuth(profApp),profDB=getDatabase(profApp);
 const $=id=>document.getElementById(id),read=async (database,path)=>(await get(ref(database,path))).val();
 let user=null,authorized=false,admin=false,grantStop=null,grantTimer,subject=null,cache=new Map(),questions=[],filtered=[],progress={},bookmarks={},links={},index=0,cardMode=false,version=0,observer=null,timers=new Map(),pendingWrites={},flushTimer,plusExpiry=0;
-let profUser=null,profReady=false;const pageSize=20;
+let profUser=null,profReady=false,bridgeExpiry=0,bridgeOwner=null,bridgePending=null;const openBridge=httpsCallable(getFunctions(medApp,"us-central1"),"openProfsBridge");const pageSize=20;
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 function rich(target,html,source){
  const parsed=new DOMParser().parseFromString(String(html||''),'text/html'),base=source.startsWith('prof:')?'https://mbbsprofsprep.github.io/MBBS-PROFS-PREP/':location.href;
@@ -28,7 +29,7 @@ function rich(target,html,source){
 function checks(container,values,label,selected=[]){container.replaceChildren();for(const v of values){const l=el('label'),c=el('input');c.type='checkbox';c.value=v;c.checked=selected.includes(v);l.append(c,el('span',label(v)));container.append(l);}}
 const selected=id=>[...$(id).querySelectorAll('input:checked')].map(i=>i.value);
 function stopRead(){observer?.disconnect();observer=null;timers.forEach(t=>clearTimeout(t));timers.clear();}
-function lock(message){authorized=false;version++;stopRead();clearTimeout(grantTimer);grantStop?.();grantStop=null;cache.clear();questions=[];filtered=[];progress={};bookmarks={};links={};pendingWrites={};clearTimeout(flushTimer);$('results').replaceChildren();$('app').hidden=true;$('navigator').hidden=true;$('status').textContent=message;}
+function lock(message){authorized=false;bridgeExpiry=0;bridgeOwner=null;profUser=null;signOut(profAuth).catch(()=>{});version++;stopRead();clearTimeout(grantTimer);grantStop?.();grantStop=null;cache.clear();questions=[];filtered=[];progress={};bookmarks={};links={};pendingWrites={};clearTimeout(flushTimer);$('results').replaceChildren();$('app').hidden=true;$('navigator').hidden=true;$('status').textContent=message;}
 function scheduleExpiry(){clearTimeout(grantTimer);if(admin)return;grantTimer=setTimeout(()=>{if(Date.now()>=plusExpiry)lock('Plus access expired. Return to MedPYQ.');else scheduleExpiry();},Math.min(Math.max(0,plusExpiry-Date.now()+10),2147483647));}
 onAuthStateChanged(auth,async u=>{
  lock('Checking Admin / Plus access…');user=u;if(!u){$('status').textContent='Sign in on MedPYQ first.';return;}
@@ -36,15 +37,34 @@ onAuthStateChanged(auth,async u=>{
  if(auth.currentUser?.uid!==u.uid)return;if(!admin&&!grant){lock('This area is reserved for Admin and Plus members.');return;}
  authorized=true;plusExpiry=grant?.expiresAt||0;$('role').textContent=admin?'Admin':'Plus';$('status').textContent='';$('app').hidden=false;renderSubjects();if(!admin){scheduleExpiry();grantStop=onValue(ref(db,'plus_members/'+plusEmailKey(u.email)),snap=>{if(!hasPlusGrant(u,snap.val()))lock('Plus access has expired or been revoked.');else{plusExpiry=snap.val().expiresAt;scheduleExpiry();}},()=>lock('Unable to verify Plus access.'));}
 });
-try{await setPersistence(profAuth,browserSessionPersistence);}catch{await setPersistence(profAuth,inMemoryPersistence).catch(()=>{});}profReady=true;
-onAuthStateChanged(profAuth,u=>{profUser=u;cache.clear();$('profs-connected').textContent=u?'Connected: '+u.email:'Profs not connected';$('profs-login').hidden=!!u;if(u&&user&&u.email?.toLowerCase()!==user.email?.toLowerCase()){signOut(profAuth);$('source-status').textContent='Use the same email for your own Profs Prep account.';return;}});
-$('profs-form').onsubmit=async e=>{e.preventDefault();if(!authorized||!profReady)return;const email=$('profs-email').value.trim();if(email.toLowerCase()!==user.email?.toLowerCase()){$('source-status').textContent='Use your own Profs Prep account with the same email.';return;}try{await signInWithEmailAndPassword(profAuth,email,$('profs-pass').value);$('source-status').textContent='Connected. Load selected sources.';}catch(err){$('source-status').textContent='Profs sign-in failed: '+err.code;}finally{$('profs-pass').value='';}};
+await setPersistence(profAuth,inMemoryPersistence);profReady=true;
+async function ensureProfs(){
+ if(!authorized||!profReady||!user)throw Error('MedPYQ Admin or Plus required');
+ const uid=user.uid;
+ if(bridgeOwner===uid&&profAuth.currentUser&&bridgeExpiry>Date.now()+30000)return profAuth.currentUser;
+ if(bridgePending?.uid===uid)return bridgePending.promise;
+ const promise=(async()=>{
+  $('profs-connected').textContent='Connecting Profs Prep…';
+  try{
+   const {data}=await openBridge();
+   if(!authorized||auth.currentUser?.uid!==uid)throw Error('Session changed');
+   if(typeof data?.token!=='string'||typeof data.expiresAt!=='number'||data.expiresAt<=Date.now())throw Error('Invalid bridge lease');
+   const credential=await signInWithCustomToken(profAuth,data.token);
+   if(!authorized||auth.currentUser?.uid!==uid){await signOut(profAuth);throw Error('Session changed');}
+   bridgeOwner=uid;bridgeExpiry=data.expiresAt;profUser=credential.user;
+   $('profs-connected').textContent='Profs Prep connected';return profUser;
+  }catch(e){$('profs-connected').textContent='Profs Prep unavailable — retry';throw e;}
+ })();
+ bridgePending={uid,promise};
+ try{return await promise;}finally{if(bridgePending?.promise===promise)bridgePending=null;}
+}
+$('profs-connect').onclick=async()=>{try{await ensureProfs();if(subject)await discoverColleges();}catch{$('source-status').textContent='Profs Prep connection unavailable. MedPYQ sources remain available.';}};
 function renderSubjects(){$('home').hidden=false;$('workspace').hidden=true;$('subjects').replaceChildren();for(const [key,label] of Object.entries(SUBJECT_LABELS)){const b=el('button',label,'subject');b.onclick=()=>openSubject(key);$('subjects').append(b);}}
-let collegeKeys=[...COLLEGES];async function discoverColleges(){if(!profUser)return;try{const meta=await read(profDB,'bank_meta');if(!authorized)return;const extra=Object.keys(meta||{}).filter(k=>/^[a-z0-9_-]+$/.test(k));collegeKeys=[...new Set([...COLLEGES,...extra])];const old=selected('colleges');checks($('colleges'),collegeKeys,k=>sourceLabel('prof:'+k),old);}catch{}}
+let collegeKeys=[...COLLEGES];async function discoverColleges(){try{await ensureProfs();const meta=await read(profDB,'bank_meta');if(!authorized)return;const extra=Object.keys(meta||{}).filter(k=>/^[a-z0-9_-]+$/.test(k));collegeKeys=[...new Set([...COLLEGES,...extra])];const old=selected('colleges');checks($('colleges'),collegeKeys,k=>sourceLabel('prof:'+k),old);}catch{}}
 let curriculum=null;
-async function openSubject(key){if(!authorized)return;version++;await flush();stopRead();subject=key;questions=[];filtered=[];progress={};links={};index=0;$('home').hidden=true;$('workspace').hidden=false;$('subject-title').textContent=SUBJECT_LABELS[key];$('profs-email').value=user.email||'';$('filters').hidden=true;$('results').replaceChildren();$('pager').hidden=true;$('source-status').textContent='Select colleges and exams, then load.';checks($('colleges'),collegeKeys,k=>sourceLabel('prof:'+k),['deoghar']);const defaultExam=(localStorage.getItem('selectedExam')||'neet-pg').toLowerCase();checks($('exams'),Object.keys(EXAM_LABELS),e=>EXAM_LABELS[e],[EXAM_LABELS[defaultExam]?defaultExam:'neet-pg']);discoverColleges();}
+async function openSubject(key){if(!authorized)return;version++;await flush();stopRead();subject=key;questions=[];filtered=[];progress={};links={};index=0;$('home').hidden=true;$('workspace').hidden=false;$('subject-title').textContent=SUBJECT_LABELS[key];$('filters').hidden=true;$('results').replaceChildren();$('pager').hidden=true;$('source-status').textContent='Select colleges and exams, then load.';checks($('colleges'),collegeKeys,k=>sourceLabel('prof:'+k),['deoghar']);const defaultExam=(localStorage.getItem('selectedExam')||'neet-pg').toLowerCase();checks($('exams'),Object.keys(EXAM_LABELS),e=>EXAM_LABELS[e],[EXAM_LABELS[defaultExam]?defaultExam:'neet-pg']);discoverColleges();}
 $('back').onclick=async()=>{version++;await flush();stopRead();renderSubjects();};
-async function loadProf(col,key){if(!profUser||profUser.email?.toLowerCase()!==user.email?.toLowerCase())throw Error('Connect your own Profs account');const meta=await read(profDB,'bank_meta/'+col).catch(()=>null);const aliases=profAliases(key),match=aliases.find(k=>meta?.[k]);for(const k of [...new Set([match,...aliases].filter(Boolean))]){const bank=await read(profDB,'question_banks/'+col+'/'+k);if(bank)return normalizeProf(bank,col,key,k);}return [];}
+async function loadProf(col,key){await ensureProfs();const meta=await read(profDB,'bank_meta/'+col).catch(()=>null);const aliases=profAliases(key),match=aliases.find(k=>meta?.[k]);for(const k of [...new Set([match,...aliases].filter(Boolean))]){const bank=await read(profDB,'question_banks/'+col+'/'+k);if(bank)return normalizeProf(bank,col,key,k);}return [];}
 async function loadSource(src,key){
  const cacheKey=user.uid+'|'+(profUser?.uid||'')+'|'+key+'|'+src;
  const old=cache.get(cacheKey);if(old&&Date.now()-old.at<60000)return old.list;
@@ -85,7 +105,7 @@ function card(q,i){
  const stem=el('div',null,'stem');rich(stem,q.stem,q.source);wrapper.append(stem);if(q.img){const image=el('div');const esc=String(q.img).replace(/&/g,'&amp;').replace(/"/g,'&quot;');rich(image,'<img src="'+esc+'">',q.source);wrapper.append(image);}
  const expl=el('div',null,'expl');expl.hidden=true;
  const opts=el('div');q.options.forEach((option,k)=>{const b=el('button',null,'option');const letter=String.fromCharCode(65+k);const label=el('strong',letter+'. ');const text=el('span');rich(text,option,q.source);b.append(label,text);const current=progress[q.key];if(current?.ans){b.disabled=true;if(letter===q.ans_key)b.classList.add('correct');if(current.ans===letter&&letter!==q.ans_key)b.classList.add('wrong');}b.onclick=async()=>{if(!authorized||!q.ans_key)return;const value={state:letter===q.ans_key?'correct':'wrong',ans:letter};mark(q,value);if(!q.source.startsWith('prof:')&&/^[A-Za-z0-9_-]+$/.test(q.id))try{await set(ref(db,'users/'+user.uid+'/solved/'+q.source+'/'+subject+'/'+q.id),{ans:letter,correct:letter===q.ans_key,timestamp:Date.now()});}catch{}render();};opts.append(b);});wrapper.append(opts);
- const controls=el('div',null,'row');const reveal=el('button',q.kind==='Theory'?'Show answer':'Show explanation','btn secondary');reveal.onclick=async()=>{if(!authorized)return;reveal.disabled=true;try{let answer=q.explanation||q.answer||'';if(q.source.startsWith('prof:')&&profUser){if(!/^[A-Za-z0-9_-]+$/.test(q.id))throw Error('Unsupported ID');const remote=await read(profDB,'answers/'+q.source.slice(5)+'/'+q.matchedKey+'/'+q.id+'/text');answer=remote||answer;}else if(!q.source.startsWith('prof:')&&/^[A-Za-z0-9_-]+$/.test(q.id)){const override=await read(db,'question_edits/'+subject+'/overrides/'+q.id);if(override)answer=applyCorrection(q,override).explanation||answer;}if(!authorized)return;rich(expl,answer||'No explanation has been uploaded.',q.source);expl.hidden=false;}catch(e){expl.textContent='Answer unavailable. '+e.message;expl.hidden=false;}finally{reveal.disabled=false;}};controls.append(reveal);
+ const controls=el('div',null,'row');const reveal=el('button',q.kind==='Theory'?'Show answer':'Show explanation','btn secondary');reveal.onclick=async()=>{if(!authorized)return;reveal.disabled=true;try{let answer=q.explanation||q.answer||'';if(q.source.startsWith('prof:')){await ensureProfs();if(!/^[A-Za-z0-9_-]+$/.test(q.id))throw Error('Unsupported ID');const remote=await read(profDB,'answers/'+q.source.slice(5)+'/'+q.matchedKey+'/'+q.id+'/text');answer=remote||answer;}else if(!q.source.startsWith('prof:')&&/^[A-Za-z0-9_-]+$/.test(q.id)){const override=await read(db,'question_edits/'+subject+'/overrides/'+q.id);if(override)answer=applyCorrection(q,override).explanation||answer;}if(!authorized)return;rich(expl,answer||'No explanation has been uploaded.',q.source);expl.hidden=false;}catch(e){expl.textContent='Answer unavailable. '+e.message;expl.hidden=false;}finally{reveal.disabled=false;}};controls.append(reveal);
  if(!q.source.startsWith('prof:')&&/^[A-Za-z0-9_-]+$/.test(q.id)){
  const save=el('button',bookmarks[q.id]?'Saved':'Save','btn secondary');save.onclick=async()=>{if(!authorized)return;save.disabled=true;try{const item=bookmarks[q.id]?null:{exam:q.source,subject,current_step:1,next_review_date:Date.now()+86400000};await set(ref(db,'users/'+user.uid+'/bookmarks/'+q.id),item);if(item)bookmarks[q.id]=item;else delete bookmarks[q.id];save.textContent=item?'Saved':'Save';}catch{save.textContent='Retry';}finally{save.disabled=false;}};controls.append(save);
  const original=el('a',admin?'Open original / edit':'Concept links & original');original.href='viewer.html?exam='+encodeURIComponent(q.source)+'&subject='+encodeURIComponent(subject)+'&qid='+encodeURIComponent(q.id);controls.append(original);
