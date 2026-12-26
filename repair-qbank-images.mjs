@@ -10,6 +10,9 @@ const root=dirname(fileURLToPath(import.meta.url));
 const exams=['neet-pg','inicet','upsc-cms'],project='medpyq-elearning',instance='medpyq-elearning-default-rtdb';
 const apply=process.argv.includes('--apply');
 const questionImages=process.argv.includes('--question-images');
+const qidArg=process.argv.indexOf('--qid');
+const onlyQid=qidArg<0?null:String(process.argv[qidArg+1]||'').trim().toUpperCase();
+if(qidArg>=0&&!/^[A-Z0-9_-]+$/.test(onlyQid))throw Error('Invalid --qid');
 if(questionImages&&process.argv.includes('--retry-report'))throw Error('Use --question-images by itself to clean all explanations and audit question images.');
 const retryArg=process.argv.indexOf('--retry-report');
 const retry=retryArg<0?null:JSON.parse(readFileSync(process.argv[retryArg+1],'utf8'));
@@ -193,7 +196,16 @@ async function inspect(exam,subject,key,q){
   if(cleaned!==q.explanation)change(loc,'explanation',q.explanation,cleaned,'remove empty explanation image placeholder','live bank');
  }
  const needs=field=>!retry||fields?.has(field);
- if(needs('img')){
+ // Some imported questions use figures exclusively as their answer options.
+ // A malformed stem URL may be a copy of an option's HTML, not a missing
+ // question figure. Remove it only if the original test has no stem figure
+ // and every live option image matches the same test option in order.
+ const liveOptionImages=Object.values(q.options||{}).map(o=>tags(o).map(t=>clean(t.src)));
+ const optionOnly=testMatches.length>0&&liveOptionImages.length>0&&liveOptionImages.every(a=>a.length&&a.every(src=>!blank(src)))&&testMatches.every(v=>blank(v.q.img)&&!tags(v.q.stem).length&&JSON.stringify(Object.values(v.q.options||{}).map(o=>tags(o).map(t=>clean(t.src))))===JSON.stringify(liveOptionImages));
+ const duplicateOptionMarkup=optionOnly&&typeof q.img==='string'&&liveOptionImages.flat().some(src=>q.img.startsWith(src)&&/^\s*['"]\s+(?:onclick|class|style|alt|width|height)\s*=/i.test(q.img.slice(src.length)));
+ if(needs('img')&&duplicateOptionMarkup){
+  change(loc,'img',q.img,'','remove malformed duplicate of existing answer-option figure',testMatches[0].paper);
+ }else if(needs('img')&&!(optionOnly&&blank(q.img))){
  const multi=q.img&&typeof q.img==='object';
  if(multi){
   // Firebase stores a multi-figure question as an array or numbered object.
@@ -237,10 +249,10 @@ for(const exam of exams){
   if(!safeKey(subject)||!records||typeof records!=='object')continue;
   for(const [key,q] of Object.entries(records)){
    if(!safeKey(key)||!q||typeof q!=='object'||!id(q)||typeof q.stem!=='string')continue;
-   if(!retry||retryFields.has([exam,subject,key].join('/')))tasks.push(()=>inspect(exam,subject,key,q));
+   if((!onlyQid||id(q)===onlyQid)&&(!retry||retryFields.has([exam,subject,key].join('/'))))tasks.push(()=>inspect(exam,subject,key,q));
   }
  }
- if(!tasks.length){if(retry){counts[exam]=0;continue;}throw Error('No records recognized in '+exam+'; aborting without writes.');}
+ if(!tasks.length){if(retry||onlyQid){counts[exam]=0;continue;}throw Error('No records recognized in '+exam+'; aborting without writes.');}
  counts[exam]=tasks.length;console.log('Auditing '+tasks.length+' records in '+exam);await runPool(tasks,retry||questionImages?4:8);
 }
 const write=(name,data)=>writeFileSync(join(out,name),JSON.stringify(data,null,2),{mode:0o600});
