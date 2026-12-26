@@ -304,3 +304,6 @@ exports.sharedStudyAccess=onRequest({region:'us-central1',minInstances:0,maxInst
   return res.json({eligible});
  }catch(err){return res.status(403).json({eligible:false});}
 });
+
+// Automatic concept links: separate generated projections, no changes to manual links or user progress.
+exports.refreshTeenPatti=require('./teen-patti-job.cjs').makeRefreshTeenPatti(studyRuntime,db);
