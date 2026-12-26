@@ -66,7 +66,7 @@
         .ms-content { display: none; position: absolute; top: 100%; left: 0; background-color: white; min-width: 100%; max-height: 300px; overflow-y: auto; box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.1); z-index: 100; border-radius: 8px; border: 1px solid #e2e8f0; margin-top: 5px; }
         .ms-content.show { display: block; }
         .ms-label { display: flex; align-items: center; gap: 10px; padding: 10px 15px; cursor: pointer; border-bottom: 1px solid #f1f5f9; font-size: 0.85rem; transition: 0.2s;}
-        .ms-label:hover { background-color: #f8fafc; }
+        .ms-label:hover:where(:not(.medpyq-touch-input *)) { background-color: #f8fafc; }
         .ms-label input { width: 16px; height: 16px; accent-color: #0f2b52; cursor: pointer; }
 
         .post-table-container { overflow-x: auto; background: white; border-radius: 12px; border: 1px solid #e2e8f0; }
@@ -85,14 +85,14 @@
         .multi-badge-container { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; justify-content: center;}
 
         .btn-ask-ai { display: inline-flex; align-items: center; gap: 5px; background: #f8fafc; border: 1px solid #e2e8f0; color: #64748b; padding: 6px 10px; border-radius: 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer; margin-top: 10px; }
-        .btn-ask-ai:hover { background: #e0f2fe; color: #0284c7; border-color: #bae6fd; }
+        .btn-ask-ai:hover:where(:not(.medpyq-touch-input *)) { background: #e0f2fe; color: #0284c7; border-color: #bae6fd; }
 
         /* --- STACKED FABs --- */
         #float-eye-btn { position: fixed; bottom: 100px; right: 30px; width: 56px; height: 56px; background: var(--app-blue); color: white; border-radius: 50%; border: none; font-size: 20px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 100; transition: 0.2s; display: none; align-items: center; justify-content: center; padding: 0; }
         #float-eye-btn.active { background: var(--app-gold); color: var(--app-blue); }
 
         #view-toggle-btn { position: fixed; bottom: 30px; right: 30px; width: 56px; height: 56px; border-radius: 50%; border: none; cursor: pointer; display: none; align-items: center; justify-content: center; font-size: 22px; color: white; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 999999; transition: transform 0.2s; }
-        #view-toggle-btn:hover { transform: scale(1.1); }
+        #view-toggle-btn:hover:where(:not(.medpyq-touch-input *)) { transform: scale(1.1); }
         #view-toggle-btn.btn-red { background: #ef4444; } 
         #view-toggle-btn.btn-blue { background: #0ea5e9; }
 
@@ -111,13 +111,13 @@
         .ud-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
         .ud-label { background: #f1f5f9; color: #0f2b52; font-weight: 800; font-size: 13px; padding: 4px 10px; border-radius: 6px; }
         .ud-ai-btn { background: none; border: 1px solid #e0f2fe; color: #0284c7; padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: 0.2s;}
-        .ud-ai-btn:hover { background: #e0f2fe; }
+        .ud-ai-btn:hover:where(:not(.medpyq-touch-input *)) { background: #e0f2fe; }
         
         .ud-stem { font-size: 17px; font-weight: 600; color: #1e293b; line-height: 1.5; margin-bottom: 20px; }
         .ud-img { max-width: 100%; max-height: 300px; border-radius: 8px; margin: 10px auto 20px; display:block; cursor: zoom-in; }
         
         .ud-option { padding: 14px 16px; margin-bottom: 10px; border: 2px solid #e2e8f0; border-radius: 12px; cursor: pointer; display: flex; gap: 12px; color: #475569; transition: all 0.2s; font-size: 15px; }
-        .ud-option:hover { background: #f8fafc; }
+        .ud-option:hover:where(:not(.medpyq-touch-input *)) { background: #f8fafc; }
         .ud-option.correct { background: #dcfce7 !important; border-color: #22c55e !important; color: #14532d !important; font-weight: 600;}
         .ud-option.wrong { background: #fee2e2 !important; border-color: #ef4444 !important; color: #7f1d1d !important; }
         .ud-option.disabled { pointer-events: none; }
@@ -148,10 +148,10 @@
         .ud-nav-item.status-left {background:#fed7aa;color:#9a3412}
         
         .ud-chk-row { display: flex; align-items: center; gap: 10px; padding: 12px 15px; border-bottom: 1px solid #f1f5f9; cursor: pointer; transition: 0.2s; font-size: 0.85rem;}
-        .ud-chk-row:hover { background: #f8fafc; }
+        .ud-chk-row:hover:where(:not(.medpyq-touch-input *)) { background: #f8fafc; }
         .ud-chk-row input { width: 16px; height: 16px; accent-color: #0f2b52; cursor: pointer;}
         .icon-btn { width: 40px; height: 40px; border-radius: 50%; border: none; background: #f8fafc; font-size: 16px; color: #0f2b52; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
-        .icon-btn:hover { background: #e2e8f0; }
+        .icon-btn:hover:where(:not(.medpyq-touch-input *)) { background: #e2e8f0; }
 
         /* Report & AI Modals */
         .ud-modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(4px); z-index: 9999998; display: none; align-items: center; justify-content: center; padding: 20px;}
@@ -192,7 +192,7 @@
             line-height: 1;
             transition: background 0.15s;
         }
-        .ud-cluster-btn:hover:not(:disabled) { background: #e2e8f0; }
+        .ud-cluster-btn:hover:where(:not(.medpyq-touch-input *)):not(:disabled) { background: #e2e8f0; }
         .ud-cluster-btn:disabled { opacity: 0.35; cursor: default; }
         .ud-cluster-count {
             padding: 3px 7px;
@@ -205,7 +205,7 @@
             border-right: 1px solid #cbd5e1;
             transition: background 0.15s;
         }
-        .ud-cluster-count:hover { background: #e0f2fe; }
+        .ud-cluster-count:hover:where(:not(.medpyq-touch-input *)) { background: #e0f2fe; }
 
         /* --- TEEN PATTI FANNED CARD DECK --- */
         .tp-fan-wrapper {
@@ -246,7 +246,7 @@
             will-change: transform;
             overflow: hidden;
         }
-        .tp-patti:hover {
+        .tp-patti:hover:where(:not(.medpyq-touch-input *)) {
             box-shadow: 0 16px 36px rgba(15, 43, 82, 0.25);
         }
         /* Exposed side wing strips for left/right fanned cards */
@@ -537,7 +537,8 @@
     </script>
     <link rel="stylesheet" href="explanation-format.css">
     <link rel="stylesheet" href="./medical-images.css?v=1">
-<script src="combined-study-theme.js?v=1"></script><link rel="stylesheet" href="ishq-study-skin.css?v=2">
+
+<link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
 </head>
 <body>
 
@@ -642,7 +643,7 @@
             <div class='ud-backdrop' onclick='window.UD_closeDrawers()'></div>
             <div class='ud-panel'>
                 <div style='padding: max(20px, env(safe-area-inset-top, 20px)) 20px 20px; border-bottom:1px solid #eee; font-weight:800; color:#0f2b52; display:flex; justify-content:space-between;'><span>Filters</span><span onclick='window.UD_closeDrawers()' style='cursor:pointer; font-size:20px;'>&times;</span></div>
-                <label class="combined-theme-control" id="combined-theme-deck"><span>Theme</span><select data-combined-theme-choice aria-label="Combined Study theme"><option value="ishq">Ishq</option><option value="classic">Classic MedPYQ</option></select></label>
+                
                 <div id='deck-dynamic-filters' style='padding:0; overflow-y:auto; flex:1;'></div>
                 <div style='padding:15px; border-top:1px solid #eee; display:flex; gap:10px;'>
                     <button class='ud-btn' onclick='window.SYNC_resetFilters()' style='background:#f1f5f9; color:#64748b;'>Reset All</button>
@@ -4188,7 +4189,7 @@
             cursor: pointer;
             transition: all 0.15s ease;
         }
-        .ud-topic-dim-pill:hover {
+        .ud-topic-dim-pill:hover:where(:not(.medpyq-touch-input *)) {
             border-color: #0f2b52;
             color: #0f2b52;
         }
@@ -4223,7 +4224,7 @@
             cursor: pointer;
             transition: all 0.15s;
         }
-        .admin-topic-chip-btn:hover {
+        .admin-topic-chip-btn:hover:where(:not(.medpyq-touch-input *)) {
             background: #e0f2fe;
             border-color: #0284c7;
         }

@@ -20,7 +20,7 @@
         
         .header-controls { display: flex; align-items: center; gap: 15px; }
         .btn-submit-test { background: var(--green); color: white; border: none; padding: 8px 20px; border-radius: 8px; font-weight: 700; cursor: pointer; transition: 0.2s; font-size: 0.9rem;}
-        .btn-submit-test:hover { background: #16a34a; }
+        .btn-submit-test:hover:where(:not(.medpyq-touch-input *)) { background: #16a34a; }
         
         .mobile-palette-btn { display: none; background: transparent; border: none; color: white; font-size: 1.5rem; cursor: pointer; padding: 0; }
         .close-palette-btn { display: none; background: transparent; border: none; color: var(--blue); font-size: 1.2rem; cursor: pointer; }
@@ -41,7 +41,7 @@
         .option-content > :last-child { margin-bottom: 0; }
         .option-content img { max-width: 100%; height: auto; }
         .option-content table { max-width: 100%; display: block; overflow-x: auto; }
-        .option-lbl:hover { background: #f8fafc; border-color: #cbd5e1; }
+        .option-lbl:hover:where(:not(.medpyq-touch-input *)) { background: #f8fafc; border-color: #cbd5e1; }
         .option-lbl input[type="radio"] { width: 20px; height: 20px; accent-color: var(--blue); cursor: pointer; flex-shrink: 0; align-self: flex-start; margin: 0.3em 0 0; }
         .option-lbl.selected { border-color: var(--blue); background: #f0f6fc; }
 
@@ -63,9 +63,9 @@
         .footer-group.right { justify-content: flex-end; }
         .btn { padding: 10px 20px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; transition: 0.2s; font-size: 0.95rem; text-align: center; }
         .btn-outline { background: white; border: 2px solid #e2e8f0; color: #64748b; }
-        .btn-outline:hover { background: #f1f5f9; }
+        .btn-outline:hover:where(:not(.medpyq-touch-input *)) { background: #f1f5f9; }
         .btn-primary { background: var(--blue); color: white; }
-        .btn-primary:hover { background: #1e3a8a; }
+        .btn-primary:hover:where(:not(.medpyq-touch-input *)) { background: #1e3a8a; }
 
         .cbt-sidebar { width: 320px; background: white; display: flex; flex-direction: column; flex-shrink: 0; z-index: 100; transition: right 0.3s ease; }
         .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 90; }
@@ -111,7 +111,7 @@
         
         /* Clickable Stat Cards */
         .stat-card { background: white; padding: 20px; border-radius: 12px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; cursor: pointer; transition: all 0.2s ease; }
-        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(0,0,0,0.1); border-color: #cbd5e1; }
+        .stat-card:hover:where(:not(.medpyq-touch-input *)) { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(0,0,0,0.1); border-color: #cbd5e1; }
         
         .stat-val { font-size: 2rem; font-weight: 800; color: var(--blue); }
         .stat-lbl { font-size: 0.8rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; }
@@ -131,7 +131,7 @@
         .deck-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
         .deck-counter { font-weight: 800; font-size: 1.2rem; color: var(--blue); background: white; padding: 8px 15px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; }
         .deck-nav-btn { background: white; border: 1px solid #e2e8f0; width: 40px; height: 40px; border-radius: 8px; color: var(--blue); font-size: 1.1rem; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.02); transition: 0.2s; }
-        .deck-nav-btn:hover:not(:disabled) { background: #f1f5f9; border-color: #cbd5e1; }
+        .deck-nav-btn:hover:where(:not(.medpyq-touch-input *)):not(:disabled) { background: #f1f5f9; border-color: #cbd5e1; }
         .deck-nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
         .deck-card { background: white; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; display: flex; flex-direction: column; overflow: hidden; min-height: 400px;}
         .deck-scroll-area { padding: 30px; }
@@ -196,6 +196,7 @@
     </script>
     <link rel="stylesheet" href="explanation-format.css">
     <link rel="stylesheet" href="./medical-images.css?v=1">
+<link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
 </head>
 <body>
 
