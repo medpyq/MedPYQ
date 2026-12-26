@@ -4,7 +4,7 @@ import {getDatabase,ref,get,set,onValue} from 'https://www.gstatic.com/firebasej
 import {isAdminUser,isSharedStudyAdmin,loadPlusGrant,plusEmailKey,hasPlusGrant} from './roles.mjs';
 import {COLLEGES,EXAM_LABELS,SUBJECT_LABELS,sourceLabel,filterQuestions} from './combined-study.mjs';
 import {selectionURL,validSelection,viewerId} from './combined-selection.mjs';
-import {createCombinedAdapter} from './combined-native-adapter.mjs';
+import {createCombinedAdapter} from './combined-native-adapter.mjs?v=20261226-2';
 const app=initializeApp({apiKey:'AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE',authDomain:'medpyq-elearning.firebaseapp.com',projectId:'medpyq-elearning',databaseURL:'https://medpyq-elearning-default-rtdb.firebaseio.com'}),auth=getAuth(app),db=getDatabase(app);
 const $=id=>document.getElementById(id),read=async(path)=>(await get(ref(db,path))).val();
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
