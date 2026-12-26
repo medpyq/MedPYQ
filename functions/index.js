@@ -204,16 +204,19 @@ exports.syncProfsStudy=onCall({region:'us-central1',minInstances:0,maxInstances:
  // Native UID is resolved on the server. Neither clients nor synthetic accounts
  // can select another user's UID, even if they know the target database path.
  let native;
- try{native=await getAuth(studyApp).getUserByEmail(email);}catch(e){if(e.code==='auth/user-not-found')return {linked:false};throw e;}
- if(!native.emailVerified||native.disabled||native.uid.startsWith('medpyq_bridge_')||native.email.toLowerCase()!==email.toLowerCase())return {linked:false};
+ try{native=await getAuth(studyApp).getUserByEmail(email);}catch(e){if(e.code==='auth/user-not-found')return {linked:false,reason:'native-missing'};throw e;}
+ if(native.disabled||native.uid.startsWith('medpyq_bridge_')||native.email?.toLowerCase()!==email.toLowerCase())return {linked:false};
+ if(!native.emailVerified)return {linked:false,reason:'native-unverified'};
  const owner='users/'+native.uid+'/',base=owner+'solved/';
  const getBank=async b=>(await target.ref('question_banks/'+b.college+'/'+b.matchedKey).get()).val();
  if(action==='read'){
   if(!Array.isArray(d.banks)||d.banks.length>30||!d.banks.every(validBank))throw new HttpsError('invalid-argument','Invalid bank selection.');
-  const [bm,nt]=await Promise.all([target.ref(owner+'bookmarks').get(),target.ref(owner+'notes').get()]);
+  if(!d.banks.length)return {linked:true,records:{},bookmarks:{},notes:{}};
+  // A missing ancillary rules deployment must not prevent native solved-state restoration.
+  const [bm,nt]=await Promise.all([target.ref(owner+'bookmarks').get().catch(()=>null),target.ref(owner+'notes').get().catch(()=>null)]);
   const entries=await Promise.all(d.banks.map(async b=>{
    const [records,bank]=await Promise.all([target.ref(base+b.college+'/'+b.subject).get(),getBank(b)]);
-   return {key:b.college+'/'+b.subject,records:records.val()||{},...nativeCollections(bank,b,bm.val(),nt.val())};
+   return {key:b.college+'/'+b.subject,records:records.val()||{},...nativeCollections(bank,b,bm?.val(),nt?.val())};
   }));
   return {linked:true,records:Object.fromEntries(entries.map(e=>[e.key,e.records])),bookmarks:Object.assign({},...entries.map(e=>e.bookmarks)),notes:Object.assign({},...entries.map(e=>e.notes))};
  }

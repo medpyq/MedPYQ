@@ -37,6 +37,13 @@ export function createCombinedAdapter({app,auth,db,user,valid}){
  let profAuth=null,profDB=null,secondary=null,lease=0,pending=null,linked=false,consented=false,closed=false;
  const fns=getFunctions(app,'us-central1'),open=httpsCallable(fns,'openProfsBridge'),sync=httpsCallable(fns,'syncProfsStudy');
  const call=async data=>{session();const r=await sync(data);session();return r.data;};
+ const linkError=data=>data?.reason==='native-unverified'?'Verify your MBBS Profs Prep email first.':data?.reason==='native-missing'?'Sign in to MBBS Profs Prep using the same email first.':'No verified matching MBBS Profs Prep account found.';
+ async function connection(){
+  session();const saved=await read(db,owner+'combined_progress');consented=saved?.linkedProfs===true;linked=false;
+  if(!consented)return {linked:false,consented:false,connectionError:''};
+  try{await user.getIdToken(true);const data=await call({action:'read',banks:[]});linked=data.linked===true;return {linked,consented,connectionError:linked?'':linkError(data)};}
+  catch(e){return {linked:false,consented,connectionError:e.message||'Study connection unavailable.'};}
+ }
  async function bridge(){
   session();if(profAuth?.currentUser&&lease>Date.now()+30000)return;
   if(pending)return pending;
@@ -67,11 +74,24 @@ export function createCombinedAdapter({app,auth,db,user,valid}){
    for(const q of questions.filter(q=>q.source===src)){const id=viewerId(q),r=nativeProgress(solved?.[q.id],q.ans_key);if(r)records[id]=r;if(bm?.[q.id])bookmarks[id]=bm[q.id];if(notes?.[src]?.[q.id])personalNotes[id]=notes[src][q.id].text||'';}
   });
   let connectionError='';
-  if(banks.length&&consented){try{const data=await call({action:'read',banks});linked=data.linked===true;if(linked)for(const q of prof){const b=bankFor(q),id=viewerId(q),r=nativeProgress(data.records?.[b.college+'/'+b.subject]?.[q.id],q.ans_key);if(r)records[id]=r;const key=b.college+'/'+b.subject+'/'+q.id;if(data.bookmarks?.[key])bookmarks[id]=data.bookmarks[key];if(data.notes?.[key])personalNotes[id]=data.notes[key].text||'';}}catch(e){connectionError=e.message;}}
+  if(selection.sources.some(s=>s.startsWith('prof:'))&&consented){
+   try{
+    const groups=[];for(let i=0;i<banks.length;i+=30)groups.push(banks.slice(i,i+30));if(!groups.length)groups.push([]);
+    linked=true;
+    for(const group of groups){
+     const data=await call({action:'read',banks:group});
+     if(data.linked!==true){linked=false;connectionError=linkError(data);break;}
+     for(const q of prof){const b=bankFor(q),id=viewerId(q),r=nativeProgress(data.records?.[b.college+'/'+b.subject]?.[q.id],q.ans_key);if(r)records[id]=r;const key=b.college+'/'+b.subject+'/'+q.id;if(data.bookmarks?.[key])bookmarks[id]=data.bookmarks[key];if(data.notes?.[key])personalNotes[id]=data.notes[key].text||'';}
+    }
+   }catch(e){linked=false;connectionError=e.message;}
+  }
   session();return {questions:questions.map(q=>({...q,uid:viewerId(q),examKey:q.source,ans_key:/^[A-F]$/.test(String(q.ans_key||'').toUpperCase())?String(q.ans_key).toUpperCase():'',topic:q.chapters,year:sourceLabel(q.source)+(q.batch?' · '+q.batch:''),stem:safeMarkup(q.stem,q),options:q.options.map(o=>safeMarkup(o,q)),explanation:safeMarkup(q.explanation||q.answer||'',q),img:safeImage(q)})),records,bookmarks,notes:personalNotes,linked,consented,resume:saved?.resume,errors:results.filter(r=>r.error).map(r=>sourceLabel(r.src)+' unavailable'),connectionError};
  }
  async function mark(q,value){
-  session();if(isProf(q)){if(!linked)throw Error('Link your verified Profs account on the selection page.');const result=await call({action:'mark',...nativeKey(q),value});if(!result.linked)throw Error('Account link unavailable.');return nativeProgress(result.record,q.ans_key);}
+  session();if(isProf(q)){if(!linked)throw Error('Link your verified Profs account on the selection page.');const result=await call({action:'mark',...nativeKey(q),value});if(!result.linked)throw Error('Account link unavailable.');if(Object.prototype.hasOwnProperty.call(result,'record'))return nativeProgress(result.record,q.ans_key);
+   // Older deployed study functions acknowledge the write without returning a record.
+   const b=bankFor(q),fresh=await call({action:'read',banks:[b]});if(!fresh.linked)throw Error('Account link unavailable.');
+   return nativeProgress(fresh.records?.[b.college+'/'+b.subject]?.[q.id],q.ans_key);}
   const r=ref(db,owner+'solved/'+q.source+'/'+q.subject+'/'+q.id),record=nativeRecord(value);
   if(value&&['read','left'].includes(value.state)){const tx=await runTransaction(r,old=>old?.ans||['correct','wrong'].includes(old?.state)||value.state==='read'&&old?old:record);session();return nativeProgress(tx.snapshot.val(),q.ans_key);}
   await set(r,record);session();return nativeProgress(record,q.ans_key);
@@ -87,5 +107,5 @@ export function createCombinedAdapter({app,auth,db,user,valid}){
  async function explanation(q){session();if(!isProf(q))return q.explanation;await bridge();const b=bankFor(q);const result=await read(profDB,'answers/'+b.college+'/'+b.subject+'/'+q.id+'/text').catch(()=>null);session();return result?safeMarkup(result,q):q.explanation||'<em>No answer uploaded.</em>';}
  async function edit(q,ans,explanation){const result=await call({action:'edit',...nativeKey(q),ans,explanation});if(result.status!=='saved')throw Error('Correction failed.');}
  async function resume(selection,qid){session();await set(ref(db,owner+'combined_progress/resume'),{selection,qid,updatedAt:Date.now()});}
- return {load,close,colleges,mark,bookmark,note,explanation,edit,resume};
+ return {load,close,colleges,connection,mark,bookmark,note,explanation,edit,resume};
 }

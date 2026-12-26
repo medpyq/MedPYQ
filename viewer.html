@@ -809,7 +809,7 @@
           const owner=combinedOwner;pendingCombined.add(q.uid);
           try{const record=await combinedAdapter.mark(q,value);if(!combinedValid()||owner!==combinedOwner)return false;applyRecord(q,record);
             if(render&&window.UD_getAnchorAndDisplayedQ().displayedQ?.uid===q.uid)window.UD_renderCard(false);return true;
-          }catch(e){if(!quiet&&combinedValid())alert('Progress not saved: '+e.message);return false;}finally{pendingCombined.delete(q.uid);}
+          }catch(e){if(combinedValid()){if(!quiet)alert('Progress not saved: '+e.message);else{const n=document.getElementById('combined-deck-notice');n.textContent='Progress not saved: '+e.message;n.hidden=false;}}return false;}finally{pendingCombined.delete(q.uid);}
         }
         async function fetchCombined(){
           const owner=auth.currentUser?.uid,run=++combinedLoadRun;
@@ -826,7 +826,7 @@
             const saved=result.resume;const target=saved&&(sameSelection(saved.selection,p)||sameSelection(saved.selection,currentCombinedSelection()))?window.deckState.activeDb.findIndex(q=>q.key===saved.qid):-1;
             if(target>=0)window.deckState.currentIndex=target;
             const notice=document.getElementById('combined-deck-notice'),messages=[...result.errors];
-            if(p.sources.some(x=>x.startsWith('prof:'))&&!result.linked)messages.push('Professional progress unavailable until both verified accounts are linked on the selection page.');
+            if(p.sources.some(x=>x.startsWith('prof:'))&&!result.linked)messages.push(result.connectionError||'Professional progress is not connected. Link study progress on the selection page.');
             notice.textContent=messages.join(' · ');notice.hidden=!messages.length;
             if(!window.deckState.isOpen)window.UD_toggleMode();else window.UD_renderCard();
           }catch(e){if(combinedValid()&&run===combinedLoadRun)denyAccess('Combined QBank unavailable',e.message);}
@@ -3548,7 +3548,7 @@
             }).join('');
             
             if(combinedMode&&isProf(q)&&q.kind==='Theory'){
-                optsHtml=`<button class="ud-ai-btn" onclick="window.UD_showProfAnswer()">Show answer</button><div style="display:flex;gap:8px;margin-top:12px"><button class="ud-btn ud-btn-prev" onclick="window.UD_theoryMark('wrong')">Needs revision</button><button class="ud-btn ud-btn-next" onclick="window.UD_theoryMark('correct')">Correct</button></div>`;
+                optsHtml=`<button class="ud-ai-btn" onclick="window.UD_showProfAnswer()">Show answer</button>`;
             }
             if(combinedMode&&isProf(q)&&q.kind!=='Theory')optsHtml+='<button class="ud-ai-btn" onclick="window.UD_showProfAnswer()">Show explanation</button>';
             // === SMART MULTI-BADGE GENERATOR FOR DECK ===
@@ -3710,7 +3710,7 @@
                 </div>
 
                 ${adminEditorHtml}
-                ${combinedMode?`<div style="margin-top:12px"><button class="ud-ai-btn" onclick="window.UD_editCombinedNote()">Personal note${combinedNotes[q.uid]?' · Saved':''}</button>${isProf(q)?'<a class="ud-ai-btn" style="display:inline-block;margin-top:8px" href="'+originalProfURL(q)+'" target="_blank" rel="noopener">Open original Profs bank</a>':''}</div>`:''}
+                ${combinedMode?`<div style="margin-top:12px"><button class="ud-ai-btn" onclick="window.UD_editCombinedNote()">Personal note${combinedNotes[q.uid]?' · Saved':''}</button></div>`:''}
                 <div id="ud-expl-box"  style="display:${window.deckState.userStatus[q.uid] ? 'block' : 'none'}; margin-top:15px; background:#fffbeb; padding:15px; border-radius:12px; border:1px solid #fcd34d; font-size:14px; line-height:1.5;"><b>Explanation:</b><br>${q.explanation}</div>
                 
                 <div style="margin-top: 15px; display:${window.deckState.userStatus[q.uid]&&!(combinedMode&&isProf(q)) ? 'block' : 'none'};">
@@ -3741,7 +3741,6 @@
         };
 
         window.UD_showProfAnswer=async()=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(!combinedValid()||!isProf(q))return;try{const html=await combinedAdapter.explanation(q);if(!combinedValid()||window.UD_getAnchorAndDisplayedQ().displayedQ?.uid!==q.uid)return;q.explanation=html;const box=document.getElementById('ud-expl-box');box.innerHTML='<b>Explanation:</b><br>'+html;box.style.display='block';}catch(e){alert('Answer unavailable: '+e.message);}};
-        window.UD_theoryMark=async state=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(q?.kind==='Theory'&&await combinedMark(q,{state}))window.UD_showProfAnswer();};
         window.UD_editCombinedNote=async()=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(!combinedValid()||!q)return;const text=prompt('Personal note (maximum 500 characters)',combinedNotes[q.uid]||'');if(text===null)return;try{combinedNotes[q.uid]=await combinedAdapter.note(q,text);if(combinedValid()&&window.UD_getAnchorAndDisplayedQ().displayedQ?.uid===q.uid)window.UD_renderCard();}catch(e){alert('Note not saved: '+e.message);}};
         window.UD_checkAns = async function(el, selectedOption, correctOption, id) {
             const current=window.resolveQuestionByQid(id);

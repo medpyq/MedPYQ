@@ -8,11 +8,11 @@ import {createCombinedAdapter} from './combined-native-adapter.mjs';
 const app=initializeApp({apiKey:'AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE',authDomain:'medpyq-elearning.firebaseapp.com',projectId:'medpyq-elearning',databaseURL:'https://medpyq-elearning-default-rtdb.firebaseio.com'}),auth=getAuth(app),db=getDatabase(app);
 const $=id=>document.getElementById(id),read=async(path)=>(await get(ref(db,path))).val();
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
-let user=null,authorized=false,adapter=null,subject=null,questions=[],progress={},bookmarks={},resume=null,linkedConsent=false,version=0,stopGrant=null,expiryTimer=null,loadedSources=[],currentCollegeKeys=[...COLLEGES];
+let user=null,authorized=false,adapter=null,subject=null,questions=[],progress={},bookmarks={},resume=null,linkedConsent=false,linkedAccount=false,connectionMessage='',version=0,stopGrant=null,expiryTimer=null,loadedSources=[],currentCollegeKeys=[...COLLEGES];
 const selected=id=>[...$(id).querySelectorAll('input:checked')].map(x=>x.value);
 const checkList=(id,values,label,defaults=[])=>{const host=$(id);host.replaceChildren();for(const val of values){const input=el('input');input.type='checkbox';input.value=val;input.checked=defaults.includes(val);const l=el('label');l.append(input,el('span',label(val)));host.append(l);}};
 const valid=()=>authorized&&auth.currentUser?.uid===user?.uid;
-function lock(message){authorized=false;version++;clearTimeout(expiryTimer);stopGrant?.();stopGrant=null;adapter?.close();adapter=null;questions=[];progress={};bookmarks={};resume=null;loadedSources=[];$('app').hidden=true;$('status').textContent=message;}
+function lock(message){authorized=false;version++;clearTimeout(expiryTimer);stopGrant?.();stopGrant=null;adapter?.close();adapter=null;questions=[];progress={};bookmarks={};resume=null;linkedConsent=false;linkedAccount=false;connectionMessage='';loadedSources=[];$('app').hidden=true;$('status').textContent=message;}
 function expiry(at){clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>{if(at<=Date.now())lock('Plus access expired.');else expiry(at);},Math.min(2147483647,Math.max(0,at-Date.now()+10)));}
 function showHome(){$('workspace').hidden=true;$('home').hidden=false;$('resume-study').hidden=!validSelection(resume?.selection);$('subjects').replaceChildren();for(const [key,name] of Object.entries(SUBJECT_LABELS)){const b=el('button',name,'subject');b.onclick=()=>openSubject(key);$('subjects').append(b);}}
 onAuthStateChanged(auth,async u=>{
@@ -28,16 +28,33 @@ function currentSelection(){return validSelection({subject,sources:[...selected(
 function openSubject(key){
  if(!valid())return;version++;subject=key;questions=[];progress={};bookmarks={};loadedSources=[];
  $('home').hidden=true;$('workspace').hidden=false;$('subject-title').textContent=SUBJECT_LABELS[key];$('source-panel').open=true;$('filters').hidden=true;$('open-panel').hidden=true;$('sync-notice').hidden=true;$('source-status').textContent='Choose sources, then load chapters and progress.';
- $('profs-connect').textContent=linkedConsent?'Disconnect study progress':'Link study progress';
+ renderConnection();
+ if(linkedConsent)refreshConnection().catch(()=>{});
  checkList('colleges',currentCollegeKeys,k=>sourceLabel('prof:'+k),['deoghar']);checkList('exams',Object.keys(EXAM_LABELS),e=>EXAM_LABELS[e],['neet-pg']);
  const v=version;adapter.colleges().then(extra=>{if(!valid()||v!==version)return;const old=selected('colleges');currentCollegeKeys=[...new Set([...COLLEGES,...extra])];checkList('colleges',currentCollegeKeys,k=>sourceLabel('prof:'+k),old);}).catch(()=>{});
 }
 $('back').onclick=()=>{version++;showHome();};
 $('resume-study').onclick=()=>{if(valid()&&validSelection(resume?.selection))location.href=selectionURL(resume.selection);};
+function renderConnection(){
+ $('profs-connect').textContent=linkedAccount?'Disconnect study progress':linkedConsent?'Retry study connection':'Link study progress';
+ const status=$('profs-connected');status.textContent=linkedAccount?'Connected':linkedConsent?(connectionMessage||'Checking connection…'):'Not connected';
+ if(!linkedAccount&&linkedConsent&&/verify|matching/i.test(connectionMessage)){
+  const link=el('a','Verify account');link.href='https://mbbsprofsprep.github.io/MBBS-PROFS-PREP/?verifyStudy=1';link.target='_blank';link.rel='noopener';status.append(' ',link);
+ }
+}
+async function refreshConnection(){
+ const owner=user.uid,activeAdapter=adapter;
+ const result=await activeAdapter.connection();if(!valid()||owner!==user.uid||adapter!==activeAdapter)return;
+ linkedConsent=result.consented;linkedAccount=result.linked;connectionMessage=result.connectionError;renderConnection();
+}
 $('profs-connect').onclick=async()=>{
- if(!valid())return;const owner=user.uid,next=!linkedConsent;
+ if(!valid())return;const owner=user.uid,next=!linkedAccount;
  if(!confirm(next?'Share and restore personal study progress, bookmarks and notes between your verified accounts?':'Disconnect shared progress? Existing records will not be deleted.'))return;
- try{await set(ref(db,'users/'+owner+'/combined_progress/linkedProfs'),next);if(!valid()||owner!==user.uid)return;linkedConsent=next;$('profs-connect').textContent=next?'Disconnect study progress':'Link study progress';$('sync-notice').hidden=false;$('sync-notice').textContent=next?'Progress linking enabled. Reload the sources to verify both accounts.':'Link disconnected. Native progress is retained.';$('open-panel').hidden=true;}catch(e){$('source-status').textContent=e.message;}
+ $('profs-connect').disabled=true;
+ try{await set(ref(db,'users/'+owner+'/combined_progress/linkedProfs'),next);if(!valid()||owner!==user.uid)return;linkedConsent=next;linkedAccount=false;connectionMessage='';renderConnection();await refreshConnection();
+ if(!valid()||owner!==user.uid)return;$('sync-notice').hidden=true;$('open-panel').hidden=true;
+ if(next&&linkedAccount&&currentSelection())await $('load').onclick();
+ }catch(e){if(valid()&&owner===user.uid){connectionMessage=e.message;renderConnection();}}finally{$('profs-connect').disabled=false;}
 };
 $('load').onclick=async()=>{
  const selection=currentSelection();if(!selection||!valid()){$('source-status').textContent='Choose at least one source.';return;}const v=++version;
@@ -50,8 +67,10 @@ $('load').onclick=async()=>{
  checkList('units',values('units'),x=>x);checkList('chapters',values('chapters'),x=>x);checkList('batches',values('batch'),x=>x);
  $('search').value='';$('status-filter').value='all';$('filters').hidden=false;$('source-panel').open=false;
  $('source-status').textContent=result.errors.join(' · ');
+ if(selection.sources.some(s=>s.startsWith('prof:'))){linkedAccount=result.linked;linkedConsent=result.consented;connectionMessage=result.connectionError;renderConnection();}
  $('sync-notice').hidden=!selection.sources.some(s=>s.startsWith('prof:'))||result.linked;
- $('sync-notice').textContent='For professional questions, link both accounts with the same verified email. Existing native records are preserved.'+(result.connectionError?' '+result.connectionError:'');
+ $('sync-notice').textContent=result.connectionError||'Link study progress with the same verified email.';
+ if(!result.linked&&selection.sources.some(s=>s.startsWith('prof:')))$('source-panel').open=true;
  applyFilters();
  }catch(e){if(v===version)$('source-status').textContent='Unable to load: '+e.message;}finally{if(v===version)$('load').disabled=false;}
 };
