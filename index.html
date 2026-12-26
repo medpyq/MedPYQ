@@ -273,6 +273,68 @@
         #view-home #qotd-front, #view-home #qotd-back { padding: 16px !important; }
         #view-home #qotd-options > [id^="qotd-opt-"] { padding: 12px 10px !important; }
     }
+    
+    /* Show only the currently selected QOTD face in normal flow.
+       The old overlapping 3D grid reserved the hidden explanation's full height
+       and could extend the Flutter WebView when its HTML tables were wide. */
+    #view-home #inline-qotd-wrapper {
+        perspective: none !important;
+        overflow-x: hidden;
+        overflow-x: clip;
+        contain: inline-size;
+    }
+    #view-home #qotd-flipper {
+        display: block !important;
+        transform: none !important;
+        transform-style: flat !important;
+        transition: none !important;
+        contain: inline-size;
+    }
+    #view-home #qotd-front, #view-home #qotd-back {
+        transform: none !important;
+        backface-visibility: visible !important;
+        -webkit-backface-visibility: visible !important;
+        grid-area: auto !important;
+    }
+    #view-home #qotd-back { display: none !important; }
+    /* The existing View Explanation / Back / reset handlers set this inline
+       transform; use it solely as presentation state, without any 3D geometry. */
+    #view-home #qotd-flipper[style*="rotateY(180deg)"] #qotd-front {
+        display: none !important;
+    }
+    #view-home #qotd-flipper[style*="rotateY(180deg)"] #qotd-back {
+        display: flex !important;
+        animation: qotdFaceReveal .18s ease-out;
+    }
+    @keyframes qotdFaceReveal { from { opacity: .65; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+        #view-home #qotd-back { animation: none !important; }
+    }
+
+    /* Override the generic 450px table minimum only inside the homepage QOTD.
+       Cell content stays readable and wider tables can scroll independently. */
+    #view-home #qotd-stem table,
+    #view-home #qotd-expl-text table,
+    #view-home #qotd-options table {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        box-sizing: border-box !important;
+    }
+    #view-home :is(#qotd-stem,#qotd-expl-text,#qotd-options) :is(div,p,section,figure,blockquote,ul,ol,pre) {
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box;
+    }
+    #view-home :is(#qotd-stem,#qotd-expl-text,#qotd-options) :is(td,th) {
+        overflow-wrap: anywhere;
+    }
+    #view-home :is(#qotd-stem,#qotd-expl-text,#qotd-options) :is(img,svg,video,iframe) {
+        max-width: 100% !important;
+    }
     </style>
 
     <!-- Google tag (gtag.js) -->
