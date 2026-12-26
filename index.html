@@ -1256,7 +1256,7 @@
                 const privileged=isAdminUser(user)||!!await loadPlusGrant(user,async key=>(await get(ref(db,'plus_members/'+key))).val());
                 const authorized=()=>auth.currentUser?.uid===user.uid&&privileged;
                 if(authorized()){
-                    try{const {enter}=await import('./medpyq-gateway.mjs?v=1');await enter(authorized);}
+                    try{const {enter}=await import('./medpyq-gateway.mjs?v=2');await enter(authorized);}
                     catch{if(authorized())location.href='combined-study.html';}
                 }
             }finally{studyGatewayOpening=false;}
