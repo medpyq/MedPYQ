@@ -17,7 +17,7 @@
         /* HEADER & MODE CONTROLS */
         .recall-header { padding: max(20px, env(safe-area-inset-top, 20px)) 20px 15px; display: flex; justify-content: space-between; align-items: center; color: white; flex-shrink: 0; position: relative; z-index: 999999;}
         .btn-exit { background: rgba(255,255,255,0.1); color: white; border: none; padding: 8px 15px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.2s; position: relative; z-index: 100; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
-        .btn-exit:hover { background: rgba(255,255,255,0.2); }
+        .btn-exit:hover:where(:not(.medpyq-touch-input *)) { background: rgba(255,255,255,0.2); }
         
         .mode-toggles { padding: 0 20px 15px; display: flex; gap: 10px; flex-shrink: 0; position: relative; z-index: 999999; }
         .mode-btn { flex: 1; padding: 10px; border-radius: 10px; border: none; font-weight: 800; font-size: 0.85rem; cursor: pointer; transition: 0.2s; }
@@ -49,7 +49,7 @@
         .q-img { max-width: 100%; max-height: 250px; border-radius: 12px; margin-bottom: 25px; border: 1px solid #e2e8f0; }
         
         .opt-row { padding: 15px; border: 2px solid #e2e8f0; border-radius: 12px; margin-bottom: 12px; font-size: 1rem; color: #334155; cursor: pointer; transition: 0.2s; display: flex; align-items: center; }
-        .opt-row:hover { border-color: #cbd5e1; background: #f8fafc; }
+        .opt-row:hover:where(:not(.medpyq-touch-input *)) { border-color: #cbd5e1; background: #f8fafc; }
         .opt-letter { font-weight: 800; margin-right: 12px; color: #94a3b8; background: #f1f5f9; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.85rem; }
         
         /* POST-ANSWER STYLES */
@@ -72,7 +72,7 @@
         .btn-state.active { display: flex; }
         
         .neuro-btn { flex: 1; padding: 16px 10px; border: none; border-radius: 12px; font-weight: 800; color: white; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: all 0.2s; font-size: 1rem; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
-        .neuro-btn:hover { transform: translateY(-3px); filter: brightness(1.1); }
+        .neuro-btn:hover:where(:not(.medpyq-touch-input *)) { transform: translateY(-3px); filter: brightness(1.1); }
         .neuro-btn:active { transform: translateY(0); }
         
         .btn-wrong { background: #ef4444; }
@@ -95,6 +95,7 @@
     </script>
     <link rel="stylesheet" href="explanation-format.css">
     <link rel="stylesheet" href="./medical-images.css?v=1">
+<link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
 </head>
 <body>
 

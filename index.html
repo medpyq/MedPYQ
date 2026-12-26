@@ -79,7 +79,7 @@
     }
     
     .dropdown-option:last-child { border-bottom: none; }
-    .dropdown-option:hover, .dropdown-option.active { background: #f8fafc; color: var(--app-gold); }
+    .dropdown-option:hover:where(:not(.medpyq-touch-input *)), .dropdown-option.active { background: #f8fafc; color: var(--app-gold); }
     
     @keyframes dropFade { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
     
@@ -106,14 +106,14 @@
     .exam-label { font-size: 0.8rem; color: rgba(255,255,255,0.7); margin-bottom: 10px; text-transform: uppercase; }
     .exam-options { display: flex; flex-direction: column; gap: 8px; }
     .exam-option { padding: 10px; border-radius: 4px; background: rgba(255,255,255,0.05); cursor: pointer; transition: background 0.2s; font-size: 0.9rem; color: white; }
-    .exam-option:hover { background: rgba(255,255,255,0.1); }
+    .exam-option:hover:where(:not(.medpyq-touch-input *)) { background: rgba(255,255,255,0.1); }
     .exam-option.active { background: var(--app-gold); color: var(--app-blue); font-weight: bold; }
 
     .sidebar .widget { margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; }
     .sidebar .widget h2 { font-size: 0.8rem; color: rgba(255,255,255,0.7); margin-bottom: 10px; text-transform: uppercase; }
     .sidebar .widget li { margin-bottom: 12px; }
     .sidebar .widget li a { font-size: 1rem; color: white; font-weight: 500; display: block; }
-    .sidebar .widget li a:hover { color: var(--app-gold); }
+    .sidebar .widget li a:hover:where(:not(.medpyq-touch-input *)) { color: var(--app-gold); }
     .sidebar-footer { padding: 20px; opacity: 0.8; font-size: 0.8rem; margin-top: auto; }
 
     .sidebar-donate-btn {
@@ -122,7 +122,7 @@
         padding: 12px 15px; border-radius: 8px; color: #eebb4d; 
         text-decoration: none; margin-bottom: 25px; transition: all 0.2s ease-in-out; cursor: pointer;
     }
-    .sidebar-donate-btn:hover { background: rgba(238, 187, 77, 0.3); transform: translateY(-2px); }
+    .sidebar-donate-btn:hover:where(:not(.medpyq-touch-input *)) { background: rgba(238, 187, 77, 0.3); transform: translateY(-2px); }
 
     /* --- HOME: HERO & CARDS --- */
     .medpyq-hero {
@@ -187,7 +187,7 @@
     #admin-fab {
         position: fixed; bottom: 80px; left: 20px; width: 60px; height: 60px; background: #dc2626; color: white; border-radius: 50%; display: none; align-items: center; justify-content: center; font-size: 24px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); z-index: 9999; cursor: pointer; transition: transform 0.2s;
     }
-    #admin-fab:hover { transform: scale(1.1); }
+    #admin-fab:hover:where(:not(.medpyq-touch-input *)) { transform: scale(1.1); }
 
     /* --- MODALS & OVERLAYS  --- */
     #offline-overlay, #auth-overlay, #session-conflict-overlay, #reset-success-overlay, #pro-paywall-overlay, #admin-modal-overlay {
@@ -248,6 +248,7 @@
         }, true); // The 'true' is required to capture the error phase
     </script>
     <link rel="stylesheet" href="explanation-format.css">
+<link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
 </head>
 <body>
     <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
@@ -1133,18 +1134,18 @@
             }).catch((error) => { console.warn("Analytics blocked by browser or extension"); });
             
         
-        let profileTapTimes=[],ishqOpening=false;
+        let profileTapTimes=[],studyGatewayOpening=false;
         window.openCombinedStudy=async function(){
-            const user=auth.currentUser;if(!user||ishqOpening)return;
-            ishqOpening=true;
+            const user=auth.currentUser;if(!user||studyGatewayOpening)return;
+            studyGatewayOpening=true;
             try{
                 const privileged=isAdminUser(user)||!!await loadPlusGrant(user,async key=>(await get(ref(db,'plus_members/'+key))).val());
                 const authorized=()=>auth.currentUser?.uid===user.uid&&privileged;
                 if(authorized()){
-                    try{const {enter}=await import('./ishq-gateway.mjs');await enter(authorized);}
+                    try{const {enter}=await import('./medpyq-gateway.mjs?v=1');await enter(authorized);}
                     catch{if(authorized())location.href='combined-study.html';}
                 }
-            }finally{ishqOpening=false;}
+            }finally{studyGatewayOpening=false;}
         };
         window.profileWorldTap=function(){
             const now=Date.now();profileTapTimes=profileTapTimes.filter(t=>now-t<3500);profileTapTimes.push(now);

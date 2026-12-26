@@ -24,7 +24,7 @@
         .contact-info h3 { margin: 0 0 5px 0; color: #0f2b52; font-size: 1.2rem; font-weight: 700; }
         .contact-info p { margin: 0; color: #475569; font-size: 0.95rem; margin-bottom: 8px;}
         .contact-info a { color: #0f2b52; font-weight: 800; text-decoration: none; font-size: 1.1rem; border-bottom: 2px solid #eebb4d; transition: 0.2s;}
-        .contact-info a:hover { color: #eebb4d; }
+        .contact-info a:hover:where(:not(.medpyq-touch-input *)) { color: #eebb4d; }
 
         .support-hours { background: #fff8e1; border: 1px solid #eebb4d; padding: 15px; border-radius: 8px; color: #b45309; font-size: 0.95rem; margin-bottom: 40px; font-weight: 500; display: flex; gap: 10px; align-items: center; }
 
@@ -35,6 +35,7 @@
         .faq-q i { color: #eebb4d; margin-top: 4px; }
         .faq-a { color: #475569; font-size: 0.95rem; padding-left: 26px; margin: 0;}
     </style>
+<link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
 </head>
 <body>
 

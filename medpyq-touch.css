@@ -1,0 +1,31 @@
+/* MedPYQ touch presentation. Native controls and handlers keep their behavior. */
+.medpyq-touch-input :where(button,a[href],a[onclick],summary,label[for],
+ input[type=button],input[type=submit],input[type=reset],input[type=checkbox],input[type=radio],select,
+ [role=button],.medpyq-touch-target,.ud-option,.option-lbl,.opt-row,.ud-nav-item,.ms-label,.ud-chk-row,.checks label){
+ -webkit-tap-highlight-color:transparent;
+ touch-action:manipulation;
+}
+.medpyq-touch-input :where(button,a[href],a[onclick],summary,[role=button],.medpyq-touch-target,
+ .ud-option,.option-lbl,.opt-row,.ud-nav-item,.ms-label,.ud-chk-row,.checks label){
+ -webkit-user-select:none;
+ user-select:none;
+}
+/* Do not disable selection, zoom or the context menu for question content, images, or text fields. */
+.medpyq-touch-input .medpyq-pressed{
+ filter:brightness(.92);
+ scale:.98;
+}
+.medpyq-touch-input .medpyq-pressed:is(.ud-option,.option-lbl,.opt-row,.ms-label,.ud-chk-row,.checks label){scale:.99}
+.medpyq-touch-input :where(button,a[href],a[onclick],[role=button],.medpyq-touch-target,.ud-option,.option-lbl,.opt-row,.ud-nav-item,.ms-label,.ud-chk-row,.checks label):not(.tp-patti){
+ transition-property:scale,filter,background-color,border-color,color,box-shadow,opacity;
+ transition-duration:120ms;
+ transition-timing-function:ease-out;
+}
+.medpyq-touch-input :where(button,a[href],a[onclick],[role=button],.medpyq-touch-target,.ud-option,.option-lbl,.opt-row,.ud-nav-item,.ms-label,.ud-chk-row,.checks label).medpyq-pressed{
+ transition-duration:55ms;
+}
+.medpyq-touch-input :where(button,[role=button],a[href],summary):focus:not(:focus-visible){outline:none}
+.medpyq-touch-input :where(button,[role=button],a[href],summary):focus-visible{outline:2px solid #0e7490;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){
+ .medpyq-touch-input .medpyq-pressed{scale:none;transition:none}
+}
