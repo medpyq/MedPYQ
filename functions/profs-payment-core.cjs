@@ -39,4 +39,8 @@ function applyPayment(user,record,paymentId,now){
  return {...old,subscription:{...sub,status:'active',planName:record.name,validUntil,validUntilMs,paymentId,purchaseDate:new Date(now).toISOString()},profs_verified_payments:{...ledger,[record.orderId]:{paymentId,planId:record.planId,amount:record.amount,currency:record.currency,validUntil,validUntilMs,activatedAt:now}}};
 }
 function nativeUser(auth){return !!auth?.uid&&typeof auth.uid==='string'&&!auth.uid.startsWith('medpyq_bridge_')&&auth.token?.medpyqBridge!==true;}
-module.exports={PLANS,planFor,verifyHmac,orderIdValid,paymentIdValid,checkCaptured,nextExpiry,applyPayment,nativeUser};
+function verifiedProfsIdentity(decoded,projectId){
+ const auth=decoded&&{uid:decoded.uid,token:decoded};
+ return nativeUser(auth)&&typeof projectId==='string'&&decoded.aud===projectId&&decoded.iss==='https://securetoken.google.com/'+projectId&&/^[A-Za-z0-9_-]{1,128}$/.test(decoded.uid)?auth:null;
+}
+module.exports={verifiedProfsIdentity,PLANS,planFor,verifyHmac,orderIdValid,paymentIdValid,checkCaptured,nextExpiry,applyPayment,nativeUser};

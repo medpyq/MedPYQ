@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),{createHmac}=require('node:crypto');
-const {planFor,verifyHmac,checkCaptured,nextExpiry,applyPayment,nativeUser}=require('./payment-core.cjs');
+const {planFor,verifyHmac,checkCaptured,nextExpiry,applyPayment,nativeUser}=require('./profs-payment-core.cjs');
 const orderId='order_Test123',paymentId='pay_Test123',record={orderId,planId:'in_1m',...planFor('in_1m')};
 const order={id:orderId,status:'paid',amount:12900,amount_paid:12900,currency:'INR'};
 const payment={id:paymentId,order_id:orderId,status:'captured',amount:12900,currency:'INR',amount_refunded:0};
@@ -47,4 +47,15 @@ test('block unauthenticated and cross-project read-only bridge identities from p
  assert.equal(nativeUser({uid:'medpyq_bridge_abc',token:{}}),false);
  assert.equal(nativeUser({uid:'normal',token:{medpyqBridge:true}}),false);
  assert.equal(nativeUser({uid:'native',token:{email:'normal@example.com'}}),true);
+});
+test('only a verified target-project native ID token identity is accepted by shared backend',()=>{
+ const {verifiedProfsIdentity:check}=require('./profs-payment-core.cjs');
+ const verifiedProfsIdentity=token=>check(token,'mbbs-profs-prep48c');
+ const token={uid:'profsNative',aud:'mbbs-profs-prep48c',iss:'https://securetoken.google.com/mbbs-profs-prep48c',email:'student@example.com'};
+ assert.equal(verifiedProfsIdentity(token).uid,'profsNative');
+ assert.equal(verifiedProfsIdentity({...token,aud:'medpyq-elearning'}),null);
+ assert.equal(verifiedProfsIdentity({...token,iss:'https://securetoken.google.com/medpyq-elearning'}),null);
+ assert.equal(verifiedProfsIdentity({...token,uid:'medpyq_bridge_payment_service'}),null);
+ assert.equal(verifiedProfsIdentity({...token,uid:'bad/path'}),null);
+ assert.equal(verifiedProfsIdentity({...token,medpyqBridge:true}),null);
 });

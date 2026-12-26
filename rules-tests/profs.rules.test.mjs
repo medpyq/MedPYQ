@@ -44,3 +44,18 @@ test('Profs users cannot write server-only order receipts or payment state; nume
  await assertFails(get(ref(db('expired'),'question_banks/deoghar/anatomy')));
  await assertSucceeds(get(ref(db('newpaid'),'question_banks/deoghar/anatomy')));
 });
+
+test('shared MedPYQ payment runtime is scoped to individual users and payment records, not banks or settings',async()=>{
+ const uid='medpyq_bridge_payment_service';
+ const service=db(uid,{profsPaymentService:true});
+ await assertSucceeds(get(ref(service,'users/native')));
+ await assertSucceeds(update(ref(service,'users/native'),{'subscription/status':'active','profs_verified_payments/order_valid':{paymentId:'pay_valid'}}));
+ await assertSucceeds(set(ref(service,'profs_payment_orders/order_valid'),{uid:'native',status:'active'}));
+ await assertSucceeds(set(ref(service,'profs_order_limits/native'),future));
+ for(const path of ['users','question_banks/deoghar/anatomy','answers/deoghar/anatomy/A1/text','admin_private','settings/ai_config','clinical_data','cross_links'])await assertFails(get(ref(service,path)));
+ await assertFails(set(ref(service,'question_banks/deoghar/anatomy/qnaData/A1/q'),'blocked'));
+ for(const impostor of [db(uid,{}),db('native',{profsPaymentService:true}),db('medpyq_bridge_abc',{medpyqBridge:true,bridgeUntil:future})]){
+  await assertFails(set(ref(impostor,'profs_payment_orders/order_fake'),{status:'active'}));
+  await assertFails(set(ref(impostor,'users/native/subscription/status'),'active'));
+ }
+});

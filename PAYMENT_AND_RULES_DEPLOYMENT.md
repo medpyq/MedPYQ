@@ -36,3 +36,6 @@
 6. Zero warm instances, bounded maximum instances, order throttle, payment-triggered functions instead of periodic reads, one bounded query for admin pending queue. Monitor Firebase/Cloud costs; Blaze is pay-as-you-go and no guaranteed zero costs. Set budget alerts and consider spend caps where appropriate (a cap may pause payment functions, so monitor/communicate interruptions).
 
 Docs: https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/ ; https://firebase.google.com/docs/database/security/core-syntax ; https://firebase.google.com/docs/functions/config-env ; https://firebase.google.com/docs/cloud-messaging/server-environment ; https://firebase.google.com/pricing
+
+## Shared Profs payment backend
+The owner approved Blaze only on MedPYQ. Deploy the Profs native payment API and webhook to MedPYQ under separate service account and separate secret names; Profs project remains Spark. See SHARED_FIREBASE_DEPLOYMENT.md and Profs PR #1. Do not deploy MedPYQ functions to Profs.
