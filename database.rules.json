@@ -3,7 +3,7 @@
     ".read": false,
     ".write": false,
     "question_banks": {
-      ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')) || (auth != null && root.child('users').child(auth.uid).child('accessLevel').val() == 'pro' && root.child('users').child(auth.uid).child('planExpiry').isNumber() && root.child('users').child(auth.uid).child('planExpiry').val() > now) || (auth != null && auth.token.email_verified == true && auth.token.email != null && auth.token.email.toLowerCase().matches(/^[a-z0-9._+@-]+$/) && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('email').val() == auth.token.email.toLowerCase() && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('enabled').val() == true && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('expiresAt').isNumber() && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('expiresAt').val() > now) || (auth != null && auth.token.email_verified == true && auth.token.email == 'pankajmahto109@gmail.com')",
+      ".read": "((auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')) || (auth != null && root.child('users').child(auth.uid).child('accessLevel').val() == 'pro' && root.child('users').child(auth.uid).child('planExpiry').isNumber() && root.child('users').child(auth.uid).child('planExpiry').val() > now) || (auth != null && auth.token.email_verified == true && auth.token.email != null && auth.token.email.toLowerCase().matches(/^[a-z0-9._+@-]+$/) && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('email').val() == auth.token.email.toLowerCase() && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('enabled').val() == true && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('expiresAt').isNumber() && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('expiresAt').val() > now) || (auth != null && auth.token.email_verified == true && auth.token.email == 'pankajmahto109@gmail.com')) || (auth != null && auth.uid == 'medpyq_concept_service' && auth.token.teenPattiService == true)",
       ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')"
     },
     "cross_links": {
@@ -11,7 +11,7 @@
       ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')"
     },
     "question_edits": {
-      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')",
+      ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')) || (auth != null && auth.uid == 'medpyq_concept_service' && auth.token.teenPattiService == true)",
       ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')",
       "$subject": {
         "overrides": {
@@ -168,13 +168,15 @@
     "teen_patti_auto": {
       "subjects": {
         ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')) || (auth != null && root.child('users').child(auth.uid).child('accessLevel').val() == 'pro' && root.child('users').child(auth.uid).child('planExpiry').isNumber() && root.child('users').child(auth.uid).child('planExpiry').val() > now) || (auth != null && auth.token.email_verified == true && auth.token.email != null && auth.token.email.toLowerCase().matches(/^[a-z0-9._+@-]+$/) && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('email').val() == auth.token.email.toLowerCase() && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('enabled').val() == true && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('expiresAt').isNumber() && root.child('plus_members').child(auth.token.email.toLowerCase().replace('.', '%2E')).child('expiresAt').val() > now) || (auth != null && auth.token.email_verified == true && auth.token.email == 'pankajmahto109@gmail.com')"
-      }
+      },
+      ".write": "(auth != null && auth.uid == 'medpyq_concept_service' && auth.token.teenPattiService == true)"
     },
     "teen_patti_registry": {
-      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')"
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')",
+      ".write": "(auth != null && auth.uid == 'medpyq_concept_service' && auth.token.teenPattiService == true)"
     },
     "teen_patti_reviews": {
-      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')",
+      ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')) || (auth != null && auth.uid == 'medpyq_concept_service' && auth.token.teenPattiService == true)",
       ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')"
     }
   }
