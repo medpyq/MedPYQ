@@ -24,7 +24,7 @@ import {isAdminUser} from './roles.mjs';
 const app=initializeApp({apiKey:'AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE',authDomain:'medpyq-elearning.firebaseapp.com',projectId:'medpyq-elearning',databaseURL:'https://medpyq-elearning-default-rtdb.firebaseio.com'});
 const auth=getAuth(app),db=getDatabase(app),review=httpsCallable(getFunctions(app,'us-central1'),'reviewPaymentOrder');
 const $=id=>document.getElementById(id);
-let unsub=[],pending={},processing={},busy=new Set(),clock;
+let unsub=[],pending={},processing={},busy=new Set(),checked=new Set(),clock;
 function el(tag,text,cls){const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;}
 function render(){
  if(!isAdminUser(auth.currentUser))return;
@@ -37,8 +37,8 @@ function render(){
   for(const [label,value] of [['Account',record.email||record.uid],['Payment ID',record.paymentId],['Order ID',record.orderId],['Received',new Date(record.receivedAt).toLocaleString()]])card.append(el('p',label+': '+value,'detail'));
   const check=el('label',null,'check'),box=el('input');box.type='checkbox';check.append(box,el('span','I have checked this payment and confirmed the correct account and amount.'));card.append(check);
   const row=el('div',null,'row'),approve=el('button',record.status==='processing'?'Retry approval':'Approve & activate','btn'),reject=el('button','Reject','btn reject');approve.type=reject.type='button';
-  const locked=record.status==='processing'&&record.processingUntil>Date.now();approve.disabled=true;reject.disabled=record.status!=='pending'||busy.has(record.orderId);
-  box.onchange=()=>{approve.disabled=!box.checked||locked||busy.has(record.orderId);};
+  const locked=record.status==='processing'&&record.processingUntil>Date.now();box.checked=checked.has(record.orderId);approve.disabled=!box.checked||locked||busy.has(record.orderId);reject.disabled=record.status!=='pending'||busy.has(record.orderId);
+  box.onchange=()=>{if(box.checked)checked.add(record.orderId);else checked.delete(record.orderId);approve.disabled=!box.checked||locked||busy.has(record.orderId);};
   approve.onclick=()=>act(record,'approve',box.checked,approve,reject);
   reject.onclick=()=>{if(confirm('Reject this captured payment request? This will not refund it. Arrange a refund or support review if needed.'))act(record,'reject',true,approve,reject);};
   row.append(approve,reject);card.append(row);
@@ -48,14 +48,14 @@ function render(){
 }
 async function act(record,action,confirmReview,a,b){
  if(!isAdminUser(auth.currentUser)||busy.has(record.orderId)||!confirmReview)return;
- if(action==='approve'&&!confirm('Activate '+record.name+' for '+(record.email||record.uid)+'?'))return;
+ // The explicit required checkbox is the confirmation; WebViews may suppress window.confirm().
  busy.add(record.orderId);a.disabled=b.disabled=true;$('status').textContent='Submitting review…';
  try{const result=(await review({orderId:record.orderId,action,confirm:true})).data;$('status').textContent=result.status==='approved'?'Approved. Access extended until '+new Date(result.expiry).toLocaleDateString()+'.':'Rejected. No membership was changed.';}
- catch(error){$('status').textContent=error.message||'Review not confirmed. Refresh and retry if needed.';}
- finally{busy.delete(record.orderId);render();}
+ catch(error){$('status').textContent=(error.message||'Review not confirmed. Refresh and retry if needed.')+(error.code?' ('+error.code+')':'');}
+ finally{busy.delete(record.orderId);checked.delete(record.orderId);render();}
 }
 onAuthStateChanged(auth,user=>{
- unsub.forEach(fn=>fn());unsub=[];clearInterval(clock);pending={};processing={};$('list').replaceChildren();$('status').textContent='';
+ unsub.forEach(fn=>fn());unsub=[];clearInterval(clock);pending={};processing={};checked.clear();$('list').replaceChildren();$('status').textContent='';
  const ok=isAdminUser(user);$('app').hidden=!ok;$('auth-status').textContent=ok?'Administrator signed in.':'Sign in with a verified administrator account on the MedPYQ homepage.';
  if(!ok)return;
  for(const status of ['pending','processing']){
