@@ -540,7 +540,7 @@
             <!-- ATTEMPT STATUS DROPDOWN -->
             <select id="filter-attempt-status" onchange="window.SYNC_setAttemptFilter(this.value)" style="padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: white; color: #0f2b52; font-size: 0.9rem; font-weight: bold; font-family: inherit; outline: none; cursor: pointer;">
                 <option value="all">All Questions</option>
-                <option value="unattempted">Unattempted Only</option>
+                <option value="unattempted">Unattempted Only</option><option value="unseen">Unseen</option><option value="read">Read Only</option><option value="left">Left</option>
                 <option value="incorrect">Incorrect Only</option>
                 <option value="correct">Correct Only</option>
             </select>
@@ -1821,7 +1821,7 @@
                 <div style="padding: 10px 20px;">
                     <select id="deck-filter-attempt-status" onchange="window.SYNC_setAttemptFilter(this.value)" style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: white; color: #0f2b52; font-size: 0.9rem; font-weight: bold; font-family: inherit; outline: none; cursor: pointer;">
                         <option value="all">All Questions</option>
-                        <option value="unattempted">Unattempted Only</option>
+                        <option value="unattempted">Unattempted Only</option><option value="unseen">Unseen</option><option value="read">Read Only</option><option value="left">Left</option>
                         <option value="incorrect">Incorrect Only</option>
                         <option value="correct">Correct Only</option>
                     </select>
@@ -2030,6 +2030,10 @@
                 const userAns = window.deckState.userStatus[item.uid];
                 if (window.filterState.attemptStatus === 'unattempted') {
                     matchesStatus = !userAns;
+                } else if(window.filterState.attemptStatus==='unseen'){
+                    matchesStatus=!userAns&&!window.deckState.studyStates[item.uid];
+                } else if(['read','left'].includes(window.filterState.attemptStatus)){
+                    matchesStatus=!userAns&&window.deckState.studyStates[item.uid]===window.filterState.attemptStatus;
                 } else if (window.filterState.attemptStatus === 'incorrect') {
                     matchesStatus = userAns && userAns !== item.ans_key;
                 } else if (window.filterState.attemptStatus === 'correct') {
@@ -3754,6 +3758,18 @@
             }
         };
 
+        // A restored WebView/browser page must not show an outdated local cache.
+        window.addEventListener('pageshow',async event=>{
+            if(!event.persisted||!auth.currentUser)return;
+            const uid=auth.currentUser.uid;
+            try{
+                const cloud=(await get(ref(db,`users/${uid}/solved/${activeExam}/${activeSubject}`))).val()||{};
+                if(auth.currentUser?.uid!==uid)return;
+                window.deckState.userStatus={};window.deckState.studyStates={};
+                for(const [id,r] of Object.entries(cloud)){if(/^[A-F]$/.test(r?.ans||''))window.deckState.userStatus[id]=r.ans;else if(['read','left'].includes(r?.state))window.deckState.studyStates[id]=r.state;}
+                if(window.deckState.isOpen)window.UD_renderCard();
+            }catch(err){console.warn('Progress refresh unavailable',err);}
+        });
         window.UD_toggleDrawer = function(id) { 
             if(id === 'nav') {
                 document.getElementById('ud-nav-grid').innerHTML = window.deckState.activeDb.map((q,i) => {
