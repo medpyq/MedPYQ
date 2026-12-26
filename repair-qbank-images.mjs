@@ -11,13 +11,18 @@ const exams=['neet-pg','inicet','upsc-cms'],project='medpyq-elearning',instance=
 const apply=process.argv.includes('--apply');
 const questionImages=process.argv.includes('--question-images');
 const mededOnly=process.argv.includes('--meded-figures');
-// Original question image URLs read from the corresponding MedEd completed paper solutions.
+// Original MedEd question images, plus the explicitly authorized N1943 replacement.
 const mededFigures={
   "N364": [
     "Identify the grade of the condition given in the image below",
     "https://static.pw.live/5eb393ee95fab7468a79d189/QBG/b36fa317-45fd-41b5-b804-c4f2b1369dd8.png"
   ],
-  // N1943 has no image in MedEd itself; no substitute is inserted.
+  // N1943: MedEd has no original image. Replacement: CDC/Dr. Edwin P. Ewing, Jr.
+  // Public domain (CC0); source: https://commons.wikimedia.org/wiki/File:Gross_pathology_of_alcoholic_liver_cirrhosis.jpg
+  "N1943": [
+    "Which of the following criteria is used to assess the prognosis of the liver condition as represented in the picture below",
+    "https://upload.wikimedia.org/wikipedia/commons/2/2c/Gross_pathology_of_alcoholic_liver_cirrhosis.jpg"
+  ],
   "IN76": [
     "What is shown in the below image",
     "https://static.pw.live/5eb393ee95fab7468a79d189/QBG/fd0197da-aee5-4763-8517-dee67e5e4c59.png"
@@ -96,7 +101,7 @@ async function probe(value){
   u=original;
   try{
    for(let redirect=0;redirect<=3;redirect++){
-    const r=await fetch(u,{redirect:'manual',headers:attempt===0&&!retry&&!questionImages?{Range:'bytes=0-127'}:{'Accept':'image/*','Connection':'close'},signal:AbortSignal.timeout(15000)});
+    const r=await fetch(u,{redirect:'manual',headers:u.hostname==='upload.wikimedia.org'?{'Accept':'image/*','User-Agent':'MedPYQ-ImageRepair/1.0 (https://github.com/medpyq/MedPYQ)'}:attempt===0&&!retry&&!questionImages?{Range:'bytes=0-127'}:{'Accept':'image/*','Connection':'close'},signal:AbortSignal.timeout(15000)});
     if([301,302,303,307,308].includes(r.status)){await r.body?.cancel().catch(()=>{});const dest=r.headers.get('location');if(!dest)return 'unverified-redirect';u=new URL(dest,u);if(!hostAllowed(u))return 'unverified-redirect';continue;}
     if(r.status===404||r.status===410){await r.body?.cancel().catch(()=>{});return 'broken-'+r.status;}
     if(!r.ok){await r.body?.cancel().catch(()=>{});return 'unverified-http-'+r.status;}
@@ -246,9 +251,10 @@ async function inspect(exam,subject,key,q){
   const status=await probe(q.img);
   if(status==='ok')return;
   if(!repairable(status)){issue(loc,'img','existing figure not confirmed broken',{currentStatus:status});return;}
+  const replacement=id(q)==='N1943';
   const sourceStatus=await probe(src);
-  if(sourceStatus!=='ok'){issue(loc,'img','original MedEd figure '+sourceStatus);return;}
-  change(loc,'img',q.img,src,'original MedEd question figure','MedEd PYQ solutions');
+  if(sourceStatus!=='ok'){issue(loc,'img',(replacement?'CC0 replacement figure ':'original MedEd figure ')+sourceStatus);return;}
+  change(loc,'img',q.img,src,replacement?'CC0 representative liver cirrhosis figure (not original exam image)':'original MedEd question figure',replacement?'CDC/Dr. Edwin P. Ewing, Jr.; CC0; https://commons.wikimedia.org/wiki/File:Gross_pathology_of_alcoholic_liver_cirrhosis.jpg':'MedEd PYQ solutions');
   return;
  }
  const peers=(livePeers.get(exam+'/'+id(q))||[]).filter(v=>v.q!==q&&norm(v.q.stem)===norm(q.stem)&&norm(v.q.year_paper)===norm(q.year_paper));
