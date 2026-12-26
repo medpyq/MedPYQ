@@ -222,6 +222,57 @@
     .q-stem table, .expl-box table { width: 100%; border-collapse: collapse; min-width: 450px; margin: 10px 0; }
     .q-stem th, .q-stem td, .expl-box th, .expl-box td { border: 1px solid #cbd5e1; padding: 10px; text-align: left; font-size: 0.9rem; }
     .q-stem th, .expl-box th { background-color: #f8fafc; color: #0f2b52; }
+    
+    /* Home only: prevent intrinsic QOTD/table/grid widths from widening the WebView. */
+    #view-home {
+        width: 100%; max-width: 100%; min-width: 0;
+        overflow-x: hidden;
+        overflow-x: clip;
+        overflow-wrap: break-word; overflow-wrap: anywhere;
+    }
+    #view-home > * { min-width: 0; max-width: 100%; }
+    #view-home #inline-qotd-wrapper,
+    #view-home #qotd-flipper,
+    #view-home #qotd-front,
+    #view-home #qotd-back,
+    #view-home #qotd-content,
+    #view-home #qotd-options {
+        width: 100%; min-width: 0; max-width: 100%;
+    }
+    #view-home #qotd-flipper { grid-template-columns: minmax(0, 1fr); }
+    #view-home #qotd-stem,
+    #view-home #qotd-expl-text {
+        width: 100%; min-width: 0; max-width: 100%;
+        overflow-x: auto; -webkit-overflow-scrolling: touch;
+    }
+    #view-home #qotd-options > [id^="qotd-opt-"] { min-width: 0; max-width: 100%; }
+    #view-home #qotd-options > [id^="qotd-opt-"] > span:first-child { flex: 0 0 26px; }
+    #view-home #qotd-options > [id^="qotd-opt-"] > div {
+        flex: 1 1 0; min-width: 0; max-width: 100%;
+        overflow-wrap: anywhere; overflow-x: auto;
+    }
+    #view-home :is(#qotd-stem,#qotd-expl-text,#qotd-options) :is(img,svg,video,iframe) {
+        max-width: 100%; box-sizing: border-box;
+    }
+    #view-home :is(#qotd-stem,#qotd-expl-text,#qotd-options) pre {
+        max-width: 100%; overflow-x: auto;
+    }
+    #view-home .medpyq-grid { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+    #view-home .medpyq-card,
+    #view-home .medpyq-card > div,
+    #view-home .medpyq-card button { min-width: 0; max-width: 100%; }
+    #view-home #exam-info-container { width: 100%; min-width: 0; }
+    #view-home #exam-info-container .exam-info-block { min-width: 0; max-width: 100%; }
+    #view-home #exam-info-container [style*="overflow-x"] { min-width: 0; max-width: 100%; }
+    #view-home #exam-info-container [style*="display: flex"] > span { min-width: 0; }
+    #view-home #exam-info-container [style*="grid-template-columns"] {
+        grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)) !important;
+    }
+    @media (max-width: 360px) {
+        #view-home .medpyq-grid { grid-template-columns: minmax(0, 1fr); }
+        #view-home #qotd-front, #view-home #qotd-back { padding: 16px !important; }
+        #view-home #qotd-options > [id^="qotd-opt-"] { padding: 12px 10px !important; }
+    }
     </style>
 
     <!-- Google tag (gtag.js) -->
