@@ -76,6 +76,13 @@ export function planAnswerUpdate(bank,source,exam,newKey,explanation,activeSubje
         const ids=new Set([qid,t.q.q,questionRefId(t.q),t.q.legacy_qid].filter(safeKey).map(id=>id.toUpperCase()));
         for(const id of ids) patch['question_edits/'+t.subject+'/overrides/'+id]={ans_key:t.ans,explanation,optionText,examKey:exam,updatedAt:now};
     }
+    // Write the protected exam lookup in the same atomic update as native overrides.
+    for(const [path,edit] of Object.entries(patch)){
+        const m=/^question_edits\/([^/]+)\/overrides\/([^/]+)$/.exec(path);
+        if(m)patch['question_edits/__exam_lookup/overrides/'+exam+'/entries/'+m[1]+'/'+m[2]]=edit;
+    }
+    patch['question_banks/'+exam+'/__content_revision']=now;
+    for(const t of targets){const preview=bank?.__viewer_index?.[t.subject];if(preview?.version===1){for(const [i,e] of Object.entries(preview.entries||{}))if(e?.key===t.key&&e.q===t.q.q)patch['question_banks/'+exam+'/__viewer_index/'+t.subject+'/entries/'+i+'/ans_key']=t.ans;}}
     return {patch,count:targets.length,subjects:[...bySubject.keys()]};
 }
 // All questions in a curated concept have reciprocal membership. Preserve
@@ -147,4 +154,29 @@ export function findConceptCandidates(anchor,questions,phrase,limit=30) {
         if(score) hits.push({id,exam:q.examKey||examFromId(id),stem:stem.slice(0,160),score});
     }
     return hits.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id,undefined,{numeric:true})).slice(0,limit);
+}
+
+export const CORRECTION_LOOKUP='question_edits/__exam_lookup/overrides';
+const CORRECTION_MAX_AGE=7*86400000;
+export function buildCorrectionLookup(root,now=Date.now()){
+ const out=Object.fromEntries(['neet-pg','inicet','fmge','upsc-cms'].map(exam=>[exam,{version:1,builtAt:now}]));
+ for(const subject of SUBJECT_KEYS)for(const [id,edit] of Object.entries(root?.[subject]?.overrides||{})){
+  const exam=edit?.examKey||examFromId(id);
+  if(!Object.hasOwn(out,exam)||!safeKey(id)||!edit||typeof edit!=='object')continue;
+  (((out[exam].entries||={})[subject]||={}))[id]=edit;
+ }
+ return out;
+}
+export async function readExamCorrections(exams,readPath,now=Date.now()){
+ const selected=[...new Set(exams.map(x=>String(x||'').toLowerCase()))];
+ if(selected.length&&selected.every(validExam)){
+  try {
+   const values=await mapLimit(selected,4,async exam=>[exam,await readPath(CORRECTION_LOOKUP+'/'+exam)]);
+   if(values.every(([,v])=>v?.version===1&&Number.isFinite(v.builtAt)&&v.builtAt<=now+60000&&now-v.builtAt<=CORRECTION_MAX_AGE)){
+    const entries=[];for(const [exam,v] of values)for(const [subject,edits] of Object.entries(v.entries||{}))for(const [id,edit] of Object.entries(edits||{}))if((edit?.examKey||examFromId(id))===exam)entries.push({subject,id,edit});
+    return {entries,failed:[]};
+   }
+  }catch{}
+ }
+ return readCorrections(subject=>readPath('question_edits/'+subject+'/overrides'));
 }

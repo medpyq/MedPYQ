@@ -622,6 +622,7 @@
             </div>
         </div>
 
+        <div id="qbank-pagination" hidden style="align-items:center;justify-content:center;gap:12px;padding:12px;flex-wrap:wrap"><button type="button" class="ms-btn" id="qbank-prev" onclick="window.changeQbankPage(-1)">Previous</button><span id="qbank-page-label" role="status"></span><button type="button" class="ms-btn" id="qbank-next" onclick="window.changeQbankPage(1)">Next</button></div>
         <div id="table-container" class="post-table-container">
             <table class="post-table" id="cfmTable">
                 <thead><tr><th style="width: 60px;">ID</th><th>Question</th><th style="width: 180px; text-align:center;">Exam & AI</th></tr></thead>
@@ -781,6 +782,8 @@
         import { getDatabase, ref, get, set, update, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
         import {plusEmailKey,hasPlusGrant,isSharedStudyAdmin,advancedStudyAllowed,isAdminUser,studyMembership} from './roles.mjs';
         import {planAnswerUpdate,applyCorrection,correctionFor,indexConcepts,uniqueConceptMembers as nativeUniqueConceptMembers,examFromId,findConceptCandidates} from './question-sync.mjs';
+        import {VIEWER_KEY,viewerPreview,hydratePreview} from './study-index.mjs';
+        import {mapLimit} from './app-core.mjs';
         import {questionRefId,displayQuestionId,matchesQuestionId} from './fmge-ids.mjs';
         import {selectionFromURL,selectionURL,sameSelection,isProf} from './combined-selection.mjs';
         import {createCombinedAdapter} from './combined-native-adapter.mjs?v=20261226-3';
@@ -1569,7 +1572,7 @@
         onAuthStateChanged(auth, async (user) => {
             const epoch=++sessionEpoch;stopSessionWatch?.();stopSessionWatch=null;
             if(plusUnsubscribe){plusUnsubscribe();plusUnsubscribe=null;}
-            window.viewerPro=false;window.isAdminUser=false;clearExtendedAccess();if(combinedMode)clearCombined();
+            window.viewerPro=false;window.isAdminUser=false;clearBankReads();clearExtendedAccess();if(combinedMode)clearCombined();else{window.appData=[];window.deckState.activeDb=[];window.allExamLookup={};window.examBanks[activeExam]=[];window.userBookmarks=[];document.getElementById('ud-card-area').replaceChildren();document.getElementById('tableBody').replaceChildren();}
             if (user) {
                 window.currentUserUid = user.uid;
                 let localSessionId = localStorage.getItem('medpyq_session_id');
@@ -1681,7 +1684,7 @@
         }
 
         function denyAccess(title, message) {
-            clearTimeout(plusExpiryTimer);window.isAdminUser = false;window.viewerPro=false;if(combinedMode)clearCombined();
+            clearTimeout(plusExpiryTimer);window.isAdminUser = false;window.viewerPro=false;clearBankReads();if(combinedMode)clearCombined();
             if(plusUnsubscribe){plusUnsubscribe();plusUnsubscribe=null;}
             clearExtendedAccess();
             if(unsubscribeEdits) {unsubscribeEdits();unsubscribeEdits=null;}
@@ -1695,18 +1698,52 @@
         }
 
         window.userBookmarks = [];
-
-        async function fetchData() {
+        const PAGE_SIZE=15;
+        let previewMode=false,initializingBank=false,tablePage=0,tableRenderVersion=0,cardRenderVersion=0,bankRequest=0,tableData=[];
+        const pendingHydration=new Map();
+        const viewerAccess=uid=>window.viewerPro===true&&auth.currentUser?.uid===uid;
+        function clearBankReads(){bankRequest++;tableRenderVersion++;cardRenderVersion++;pendingHydration.clear();previewMode=false;tablePage=0;tableData=[];}
+        async function ensureQuestion(q){
+            if(!q?._preview)return q;
+            const uid=auth.currentUser?.uid,run=bankRequest;
+            if(!uid||!viewerAccess(uid))throw Error('Study session ended.');
+            const key=q._bankKey;
+            if(pendingHydration.has(key))return pendingHydration.get(key);
+            const promise=(async()=>{
+                const raw=await hydratePreview(q,async key=>(await get(ref(db,'question_banks/'+activeExam+'/'+activeSubject+'/'+key))).val());
+                if(run!==bankRequest||!viewerAccess(uid))throw Error('Study session changed.');
+                const normalized={topic:q.topic,units:q.units,year:q.year,uid:q.uid,examKey:q.examKey,_bankKey:key,_preview:false};
+                Object.assign(q,raw,normalized);
+                for(const [id,edit] of Object.entries(window.questionEditsMap||{}))applyMemoryCorrection(q,id,edit);
+                return q;
+            })();
+            pendingHydration.set(key,promise);
+            try{return await promise;}finally{if(pendingHydration.get(key)===promise)pendingHydration.delete(key);}
+        }
+        function prefetchNext(){
+            if(!previewMode||!window.deckState.isOpen||document.hidden)return;
+            const i=window.deckState.currentIndex;
+            for(const q of window.deckState.activeDb.slice(i+1,i+3))if(q._preview)ensureQuestion(q).catch(()=>{});
+        }
+        window.reloadFullQbank=()=>fetchData(true,window.UD_getAnchorAndDisplayedQ().displayedQ?.uid);
+        async function fetchData(forceFull=false,restoreId=null) {
+            clearBankReads();initializingBank=true;
+            const request=bankRequest;
             try {
                 const user = auth.currentUser;
                 const dbPath = `question_banks/${activeExam}/${activeSubject}`;
-                const [snapshot,bSnap,solvedSnap,resumeSnap] = await Promise.all([
-                    get(ref(db,dbPath)),
+                const bankRead=async()=>{
+                    if(!forceFull&&!advancedAuthorized()&&user){try{const preview=viewerPreview((await get(ref(db,'question_banks/'+activeExam+'/'+VIEWER_KEY+'/'+activeSubject))).val());if(preview)return {preview:true,rows:preview};}catch(err){console.debug('QBank preview unavailable',err);}}
+                    const snapshot=await get(ref(db,dbPath));return {preview:false,rows:snapshot.val()};
+                };
+                const [bank,bSnap,solvedSnap,resumeSnap] = await Promise.all([
+                    bankRead(),
                     user ? get(ref(db,`users/${user.uid}/bookmarks`)) : Promise.resolve(null),
                     user ? get(ref(db,`users/${user.uid}/solved/${activeExam}/${activeSubject}`)) : Promise.resolve(null),
                     user ? get(ref(db,`users/${user.uid}/preferences/qbankResume/${activeExam}/${activeSubject}`)).catch(()=>null) : Promise.resolve(null)
                 ]);
-                if(auth.currentUser?.uid !== user?.uid) return;
+                if(request!==bankRequest||!viewerAccess(user?.uid))return;
+                previewMode=bank.preview;
                 if(user) {
                     window.userBookmarks = Object.keys(bSnap.val() || {});
 
@@ -1721,9 +1758,10 @@
                 }
 
                 
-                if (snapshot.exists()) {
-                    processData(snapshot.val());
-                    const requested=urlParams.get('qid');
+                if (bank.rows) {
+                    processData(bank.rows);
+                    initializingBank=false;
+                    const requested=restoreId||urlParams.get('qid');
                     if(requested&&/^[A-Za-z0-9_-]+$/.test(requested)){
                         const i=window.deckState.activeDb.findIndex(q=>matchesQuestionId(q,requested)||q.uid===requested);
                         if(i>=0){window.deckState.currentIndex=i;if(!window.deckState.isOpen)window.UD_toggleMode();else window.UD_renderCard();return;}
@@ -1751,7 +1789,8 @@
                 }
             } catch (error) {
                 console.error("Error fetching data:", error);
-            }
+                if(request===bankRequest&&window.viewerPro){document.getElementById('tableBody').innerHTML='<tr><td colspan="3">Could not open bank. <button onclick="window.reloadFullQbank()">Retry</button></td></tr>';document.getElementById('ud-card-area').innerHTML='<p>Could not open bank. <button onclick="window.reloadFullQbank()">Retry</button></p>';}
+            }finally{if(request===bankRequest)initializingBank=false;}
         }
 
        function processData(rawData) {
@@ -1878,7 +1917,7 @@
             buildSynchronizedFilters(window.nestedCurriculum, flatChapters, uniqueYears);
             
             initUniversalDeck(window.appData);
-            if(combinedMode){document.querySelectorAll('[data-filter-type]').forEach(c=>{const k={unit:'units',chapter:'chapters',year:'years'}[c.dataset.filterType];if(k)c.checked=window.filterState[k].includes(c.value);});document.getElementById('deck-filter-attempt-status').value=window.filterState.attemptStatus;}
+            {document.querySelectorAll('[data-filter-type]').forEach(c=>{const k={unit:'units',chapter:'chapters',year:'years'}[c.dataset.filterType];if(k)c.checked=window.filterState[k].includes(c.value);});document.getElementById('deck-filter-attempt-status').value=window.filterState.attemptStatus;}
             window.SYNC_applyFilters();
 
             // --- INDEPENDENT SPACED REPETITION ENGINE ---
@@ -2215,6 +2254,7 @@
 
             document.getElementById('q-count').innerText = `${filtered.length} Qs`;
             
+            tablePage=0;
             window.renderTable(filtered);
 
             window.deckState.activeDb = filtered;
@@ -2226,7 +2266,7 @@
             }
         };
 
-        window.renderTable = function(data) {
+        function renderTableRows(data) {
             const tbody = document.getElementById('tableBody');
             if(data.length === 0) { tbody.innerHTML = "<tr><td colspan='3' style='text-align:center; padding:40px; color:#94a3b8;'>No questions match your filters.</td></tr>"; return; }
             
@@ -2270,8 +2310,21 @@
                 </tr>`;
             });
             tbody.innerHTML = html;
+        }
+        window.changeQbankPage=delta=>{tablePage=Math.max(0,Math.min(Math.ceil(tableData.length/PAGE_SIZE)-1,tablePage+delta));window.renderTable(tableData);};
+        window.renderTable=function(data){
+            if(combinedMode){renderTableRows(data);return;}
+            tableData=data;const version=++tableRenderVersion;
+            if(initializingBank||window.deckState.isOpen)return;
+            const pager=document.getElementById('qbank-pagination'),total=Math.max(1,Math.ceil(data.length/PAGE_SIZE));
+            tablePage=Math.min(tablePage,total-1);pager.hidden=data.length<=PAGE_SIZE;pager.style.display=pager.hidden?'none':'flex';
+            document.getElementById('qbank-page-label').textContent='Page '+(tablePage+1)+' of '+total;
+            document.getElementById('qbank-prev').disabled=tablePage===0;document.getElementById('qbank-next').disabled=tablePage+1>=total;
+            const page=data.slice(tablePage*PAGE_SIZE,(tablePage+1)*PAGE_SIZE),uid=auth.currentUser?.uid;
+            if(page.every(q=>!q._preview)){renderTableRows(page);return;}
+            document.getElementById('tableBody').innerHTML='<tr><td colspan="3" style="text-align:center;padding:30px">Loading questions…</td></tr>';
+            mapLimit(page,4,ensureQuestion).then(()=>{if(version===tableRenderVersion&&viewerAccess(uid)&&!window.deckState.isOpen)renderTableRows(page);}).catch(()=>{if(version===tableRenderVersion&&viewerAccess(uid))document.getElementById('tableBody').innerHTML='<tr><td colspan="3">Question list unavailable. <button onclick="window.reloadFullQbank()">Load full bank</button></td></tr>';});
         };
-
         window.toggleTableAnswers = function() {
             document.getElementById('cfmTable').classList.toggle('reveal-active');
             document.getElementById('float-eye-btn').classList.toggle('active');
@@ -3588,11 +3641,13 @@
                 if(eyeBtn) eyeBtn.style.display = 'flex';
                 btn.className = 'btn-red'; 
                 btn.innerHTML = '<i class="fas fa-layer-group"></i>'; 
+                window.renderTable(window.deckState.activeDb);
             }
         };
 
         let studyReadTimer;
         function markStudyState(q,state){
+            if(q?._preview)return;
             if(combinedMode&&q?.source){if(!window.deckState.userStatus[q.uid]&&!['correct','wrong','left'].includes(window.deckState.studyStates[q.uid])&&(state!=='read'||!window.deckState.studyStates[q.uid]))combinedMark(q,{state},{render:false,quiet:true});return;}
             if(!q||!auth.currentUser||window.deckState.userStatus[q.uid]||window.deckState.studyStates[q.uid]==='left')return;
             const user=auth.currentUser,exam=q.examKey||activeExam,sub=activeSubject;
@@ -3611,7 +3666,15 @@
             }
             
             const { anchorQ, displayedQ: q } = window.UD_getAnchorAndDisplayedQ();
+            const render=++cardRenderVersion,uid=auth.currentUser?.uid;
             if(combinedMode&&!combinedValid())return;
+            if(q?._preview){
+                area.innerHTML='<div role="status" style="text-align:center;padding:40px;color:#64748b">Loading question…</div>';
+                document.getElementById('ud-counter').textContent=(window.deckState.currentIndex+1)+'/'+window.deckState.activeDb.length;
+                ensureQuestion(q).then(()=>{if(render===cardRenderVersion&&viewerAccess(uid)&&window.deckState.isOpen&&window.UD_getAnchorAndDisplayedQ().displayedQ===q)window.UD_renderCard(animateFade);}).catch(()=>{if(render===cardRenderVersion&&viewerAccess(uid))area.innerHTML='<div style="padding:30px">Question unavailable. <button onclick="window.UD_renderCard()">Retry</button> <button onclick="window.reloadFullQbank()">Load full bank</button></div>';});
+                return;
+            }
+            prefetchNext();
             window.currentQIDForReport = q.uid;
             studyReadTimer=setTimeout(()=>{if(window.deckState.isOpen&&!document.hidden&&window.UD_getAnchorAndDisplayedQ().displayedQ?.uid===q.uid)markStudyState(q,'read');},2000);
 

@@ -369,7 +369,7 @@
 
     <script type="module">
         import {fmgeTestId, storageKey, remainingSeconds, validExam, sameQuestionOrder, restoreAnswers} from './app-core.mjs';
-        import {readCorrections,refreshCorrections,canonicalSubject,readHandoff,handoffKey} from './question-sync.mjs';
+        import {readExamCorrections,refreshCorrections,canonicalSubject,readHandoff,handoffKey} from './question-sync.mjs';
         import {questionRefId} from './fmge-ids.mjs';
         import {studyMembership} from "./roles.mjs";
         import {validDemo,demoTestId} from "./free-access.mjs";
@@ -943,7 +943,7 @@
                 }catch{correctionWarning='Current demo corrections unavailable.';}
                 return;
             }
-            const result=await readCorrections(async subject => (await get(ref(db,`question_edits/${subject}/overrides`))).val());
+            const result=await readExamCorrections([config.exam],async path=>(await get(ref(db,path))).val());
             const refreshed=refreshCorrections(questions,config.exam,result.entries);
             questions=refreshed.questions;
             correctionWarning=(result.failed.length||refreshed.issues) ? 'Some current answer corrections could not be verified.' : '';

@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {indexedExam,viewerPreview,hydratePreview} from './study-index.mjs';
+import {buildCorrectionLookup,readExamCorrections,planAnswerUpdate,CORRECTION_LOOKUP,SUBJECT_KEYS} from './question-sync.mjs';
+const now=1000000;
+const q={q:'N1',stem:'Question',options:['one','two'],ans_key:'A',explanation:'Long explanation',img:'figure',topic:['Chapter'],exam:'NEET-PG'};
+test('QBank preview preserves list metadata; full record only fetched on demand',async()=>{
+ const bank=indexedExam({medicine:{key1:q,key2:{...q,q:'N2'}}},now);
+ const rows=viewerPreview(bank.__viewer_index.medicine,now);
+ assert.equal(rows.length,2);assert.equal(rows[0]._bankKey,'key1');assert.equal(rows[0].uid,'N1');
+ assert.equal(rows[0].explanation,undefined);assert.equal(rows[0].img,undefined);
+ assert.equal(rows[0].ans_key,'A');assert.deepEqual(rows[0].topic,['Chapter']);
+ let reads=[];assert.deepEqual(await hydratePreview(rows[1],async key=>{reads.push(key);return bank.medicine[key];}),bank.medicine.key2);assert.deepEqual(reads,['key2']);
+ await assert.rejects(hydratePreview(rows[0],async()=>bank.medicine.key2));
+ assert.equal(viewerPreview({...bank.__viewer_index.medicine,count:3},now),null);
+ assert.equal(viewerPreview(bank.__viewer_index.medicine,now+8*86400000),null);
+ assert.equal(bank.__content_revision,now);
+});
+test('exam correction lookup preserves corrections and falls back on missing/expired index',async()=>{
+ const edit={ans_key:'B',explanation:'Corrected',examKey:'neet-pg',updatedAt:now};
+ const root={medicine:{overrides:{N1:edit,F1:{...edit,examKey:'fmge'}}}};
+ const mirror=buildCorrectionLookup(root,now);let calls=[];
+ let result=await readExamCorrections(['neet-pg'],async path=>{calls.push(path);return mirror['neet-pg'];},now);
+ assert.deepEqual(calls,[CORRECTION_LOOKUP+'/neet-pg']);assert.deepEqual(result.entries,[{subject:'medicine',id:'N1',edit}]);
+ calls=[];result=await readExamCorrections(['neet-pg'],async path=>{calls.push(path);return path.includes('__exam_lookup')?null:root[path.split('/')[1]]?.overrides;},now);
+ assert.equal(calls.length,1+SUBJECT_KEYS.length);assert.equal(result.entries.length,2);
+ const patch=planAnswerUpdate(indexedExam({medicine:{key1:q}},now),q,'neet-pg','B','Corrected','medicine',now+1).patch;
+ assert.equal(patch['question_banks/neet-pg/__content_revision'],now+1);
+ assert.equal(patch[CORRECTION_LOOKUP+'/neet-pg/entries/medicine/N1'].ans_key,'B');
+ assert.equal(patch['question_banks/neet-pg/__viewer_index/medicine/entries/0/ans_key'],'B');
+});

@@ -178,7 +178,7 @@
 
     <script type="module">
         import {indexedRecall} from './study-index.mjs';
-        import {canonicalSubject,readCorrections,refreshCorrections,examFromId,SUBJECT_KEYS} from './question-sync.mjs';
+        import {canonicalSubject,readExamCorrections,refreshCorrections,examFromId,SUBJECT_KEYS} from './question-sync.mjs';
         import {mapLimit} from "./app-core.mjs";
         import {studyMembership} from "./roles.mjs";
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
@@ -322,7 +322,7 @@
             const extra=[...new Set(missing.flatMap(([,d])=>SUBJECT_KEYS.map(s=>`${d.exam}_${s}`)))];
             for(const [key,bank] of await mapLimit(extra,4,combo=>fetchSubject(combo,true))) lookup.set(key,bank);
             if (request !== queueRequest || auth.currentUser?.uid !== uid) return;
-            const corrections=await readCorrections(async subject=>(await get(ref(db,`question_edits/${subject}/overrides`))).val());
+            const corrections=await readExamCorrections(normalized.map(([,d])=>d.exam),async path=>(await get(ref(db,path))).val());
             if (request !== queueRequest || auth.currentUser?.uid !== uid) return;
             if(corrections.failed.length) correctionWarning=' Some answer corrections could not be verified.';
             dueQueue = [];
