@@ -66,3 +66,8 @@ Separate `firebase.preview.json` and `firebase.hosting.json` contain only Hostin
 4. Use Firebase custom domain wizard for exact DNS values and certificate setup, not GitHub Pages IPs. Keep apex canonical and configure www redirect only after tests. Do not mix provider records. Submit sitemap after confirming HTTPS and all integrations.
 
 References: https://firebase.google.com/docs/hosting/full-config ; https://firebase.google.com/docs/hosting/manage-hosting-resources ; https://firebase.google.com/docs/hosting/custom-domain .
+
+## GitHub domain ownership verified (2026-12-27)
+- Owner `medpyq` authenticated successfully via Google. Repository Pages settings show the site currently published from `main` / root at `https://medpyq.github.io/MedPYQ/`; custom domain is currently empty.
+- Added the GitHub-provided TXT record at `_github-pages-challenge-medpyq.medpyq.com` in Hostinger after owner approval. GitHub displayed **Successfully verified medpyq.com**. Keep the verification record in DNS. The original four Google A records and the www CNAME were confirmed unchanged after this addition.
+- No Pages custom-domain association, production routing, auth, payment, database or app settings changed. Next: review public paper visibility, stage Firebase preview and verify integrations, choose canonical host, then coordinate a routing cutover with rollback. GitHub Pages use for the commercial app still requires eligibility confirmation.
