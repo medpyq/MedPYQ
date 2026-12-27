@@ -133,10 +133,21 @@
 
     /* --- HOME: HERO & CARDS --- */
     .medpyq-hero {
-        background: linear-gradient(135deg, #0f2b52 0%, #1a428a 100%); color: white; padding: 40px 20px; text-align: center; border-radius: 0 0 20px 20px; margin-bottom: 30px;
+        background: linear-gradient(135deg, #0f2b52 0%, #1a428a 100%); color: white; padding: 28px 20px 32px; text-align: center; border-radius: 0 0 20px 20px; margin-bottom: 30px;
     }
     .medpyq-hero h1 { font-size: 2rem; margin-bottom: 10px; font-weight: 700; }
     .medpyq-hero p { font-size: 1rem; opacity: 0.9; margin-bottom: 20px; }
+    .guest-tour-link { display:inline-flex; align-items:center; gap:7px; background:none; border:0; color:#e0ecff; font:inherit; font-size:.84rem; font-weight:600; cursor:pointer; padding:10px 8px; min-height:44px; }
+    .guest-tour-link:focus-visible, .home-pro-banner:focus-visible { outline:2px solid #eebb4d; outline-offset:3px; }
+    .home-pro-banner { display:flex; align-items:center; gap:12px; margin:0 15px 22px; padding:13px 14px; background:#fff9e9; border:1px solid #ead29a; border-radius:12px; text-decoration:none; color:var(--app-blue); }
+    .home-pro-banner[hidden] { display:none; }
+    .home-pro-banner-icon { color:#a67b18; font-size:1.25rem; flex-shrink:0; }
+    .home-pro-banner-copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+    .home-pro-banner-copy strong { font-size:.94rem; line-height:1.2; }
+    .home-pro-banner-copy small { color:#64748b; font-size:.74rem; line-height:1.3; }
+    .home-pro-banner-action { display:flex; align-items:center; gap:5px; flex-shrink:0; color:#886313; font-size:.8rem; font-weight:700; }
+    @media (max-width:360px) { .home-pro-banner { gap:8px; padding:12px 10px; } .home-pro-banner-copy small { font-size:.7rem; } }
+
     .medpyq-btn {
         display: inline-block; background-color: var(--app-gold); color: var(--app-blue); padding: 10px 25px; font-weight: bold; border-radius: 50px; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 4px 6px rgba(0,0,0,0.2); cursor:pointer;
     }
@@ -449,14 +460,12 @@
 
             <div style="font-size: 2.5rem; margin-bottom: 10px; color: #eebb4d;"><i class="fa-solid fa-user-doctor"></i></div>
             <h1 style="font-size: 1.8rem; margin: 0 0 10px 0; font-weight: 800;">Welcome to MedPYQ</h1>
-            <p style="font-size: 0.95rem; opacity: 0.9; margin: 0 auto 25px auto; max-width: 400px; line-height: 1.5;">Your dedicated partner for mastering NEET PG, INI-CET, FMGE, and UPSC CMS.</p>
+            <p style="font-size: 0.95rem; opacity: 0.9; margin: 0 auto 20px auto; max-width: 400px; line-height: 1.5;">Your dedicated partner for mastering NEET PG, INI-CET, FMGE, and UPSC CMS.</p>
             
             <button onclick="switchTab('qbank')" style="background-color: #eebb4d; color: #0f2b52; padding: 12px 35px; font-weight: 800; border: none; border-radius: 50px; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); cursor:pointer; font-size: 0.95rem;">Start Practicing</button>
             
-            <div id="guest-welcome" style="margin-top:16px;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;">
-                <button type="button" onclick="window.replayMedpyqTour?.()" style="border:1px solid #eebb4d;background:transparent;color:white;padding:10px 14px;border-radius:24px;font-weight:700;cursor:pointer;">Explore app features</button>
-                <a href="premium.html" style="border:1px solid #eebb4d;color:white;padding:10px 14px;border-radius:24px;font-weight:700;text-decoration:none;">View Pro plans</a>
-                <button type="button" onclick="window.authApp?.open()" style="border:0;background:transparent;color:#eebb4d;padding:10px 14px;font-weight:700;cursor:pointer;">Sign in / register</button>
+            <div id="guest-welcome" style="margin-top:4px;display:flex;justify-content:center;">
+                <button type="button" class="guest-tour-link" onclick="window.replayMedpyqTour?.()"><i class="fa-regular fa-circle-play" aria-hidden="true"></i> Take a quick app tour</button>
             </div>
             <!-- INLINE DUE TEXT -->
             <div id="inline-due-badge" onclick="window.location.href='recall-engine.html'" style="margin-top: 15px; cursor: pointer; display: none; align-items: center; justify-content: center; gap: 6px; font-weight: 700; color: #eebb4d; font-size: 0.9rem;">
@@ -465,14 +474,14 @@
         </div>
 
         <!-- INLINE QUESTION OF THE DAY (3D FLIP CARD) -->
-        <div id="inline-qotd-wrapper" style="padding: 0 15px; margin-top: -20px; margin-bottom: 30px; position: relative; z-index: 10; perspective: 1000px;">
+        <div id="inline-qotd-wrapper" style="padding: 0 15px; margin-top: -20px; margin-bottom: 18px; position: relative; z-index: 10; perspective: 1000px;">
             <div id="qotd-flipper" style="position: relative; width: 100%; transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1); transform-style: preserve-3d; display: grid;">
                 
                 <!-- FRONT: QUESTION -->
                 <div id="qotd-front" style="grid-area: 1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: white; border-radius: 16px; padding: 25px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); border: 2px solid #e2e8f0; align-self: start;">
                     <div style="color: #ef4444; font-weight: 800; font-size: 0.75rem; text-transform: uppercase; margin-bottom: 15px; display: flex; align-items: center; gap: 6px;"><i class="fas fa-calendar-day"></i> Question of the Day</div>
                     
-                    <div id="qotd-loading" style="text-align: center; color: #94a3b8; padding: 20px 0;"><p style="margin:0 0 10px;">Sign in for the daily question and a free demo test.</p><button type="button" class="btn-primary" onclick="window.authApp?.open()">Sign in / create free account</button></div>
+                    <div id="qotd-loading" style="text-align: center; color: #64748b; padding: 5px 0;"><p style="margin:0 0 8px;">Unlock your daily question and free demo tests.</p><button type="button" class="btn-primary" onclick="window.authApp?.open();window.authApp?.toggleMode('signup')">Get Started Free</button></div>
                     
                     <div id="qotd-content" style="display: none;">
                         <div id="qotd-stem" class="q-stem" style="font-size: 1.05rem; font-weight: 600; color: #0f172a; margin-bottom: 15px; line-height: 1.5;"></div>
@@ -494,6 +503,12 @@
 
             </div>
         </div>
+
+        <a class="home-pro-banner" id="home-pro-banner" href="premium.html">
+            <i class="fa-solid fa-crown home-pro-banner-icon" aria-hidden="true"></i>
+            <span class="home-pro-banner-copy"><strong>MedPYQ Pro</strong><small>Unlock the complete study experience</small></span>
+            <span class="home-pro-banner-action">View plans <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></span>
+        </a>
 
         <h2 class="medpyq-section-title">Select Your Target</h2>
 
@@ -1747,6 +1762,7 @@
             tour.invalidate();
             setAuthGate(user?'pending':null);
             document.getElementById('guest-welcome').style.display=user?'none':'flex';
+            document.getElementById('home-pro-banner').hidden=!!user;
             if(user) document.getElementById('auth-box-content').innerHTML='<div class="auth-brand">MedPYQ</div><h2>Opening your account…</h2><p role="status">Checking your membership.</p><button class="btn-secondary" onclick="location.reload()">Retry connection</button>';
             watchAdminPayments(user);
             reads.clear(); performanceRequest++;
@@ -1817,6 +1833,7 @@
                 if(auth.currentUser?.uid!==user.uid)return;
                 isPro=membership.pro;
                 window.isUserPro=isPro;window.isPlusUser=membership.plus;
+                document.getElementById('home-pro-banner').hidden=isPro;
                 if(new URLSearchParams(location.search).get('combined')==='1'&&(membership.admin||membership.plus)){location.replace('combined-study.html');return;}
                 if(adminFab)adminFab.style.display=membership.admin?'flex':'none';
                 if(membership.admin)validityText="Lifetime Access";
@@ -1850,7 +1867,7 @@
                 document.getElementById('qotd-expl-text').textContent='';
                 const guestDaily=document.getElementById('qotd-loading');
                 guestDaily.style.display='block';
-                guestDaily.innerHTML='<p style="margin:0 0 10px;">Sign in for the daily question and a free demo test.</p><button type="button" class="btn-primary" onclick="window.authApp.open()">Sign in / create free account</button>';
+                guestDaily.innerHTML='<p style="margin:0 0 8px;">Unlock your daily question and free demo tests.</p><button type="button" class="btn-primary" onclick="window.authApp.open();window.authApp.toggleMode(\'signup\')">Get Started Free</button>';
                 
                 window.renderTestsTab([]);
                 document.getElementById('performance-list').innerHTML = '<div style="text-align:center; padding:40px; color:#94a3b8; background:white; border-radius:12px; box-shadow: 0 2px 10px rgba(0,0,0,0.02);"><i class="fas fa-lock" style="font-size:3rem; margin-bottom:15px; opacity:0.5;"></i><br>Sign in to track your test results and progress.<button type="button" class="btn-primary" onclick="window.authApp.open()">Sign in / create free account</button><button type="button" class="btn-secondary" onclick="window.replayMedpyqTour()">Preview app features</button></div>';
