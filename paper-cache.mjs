@@ -19,3 +19,14 @@ export function validateFmgeCache(data,session,part) {
     const validated=fmgePaperQuestions(bank,session,part);
     return validated.length===150?validated:null;
 }
+
+ // Public catalog contains counts only, never question text or answer keys.
+export function buildFmgeCatalog(records,now=Date.now()){
+    return {updatedAt:now,papers:Object.fromEntries(records.map(p=>[p.id,p.count]))};
+}
+export function validFmgeCatalog(value,now=Date.now()){
+    if(!value||!Number.isFinite(value.updatedAt)||value.updatedAt>now+300000||now-value.updatedAt>7*86400000||!value.papers)return null;
+    const expected=FMGE_SESSIONS.flatMap(s=>[1,2].map(p=>fmgeTestId(s.key,p)));
+    if(Object.keys(value.papers).length!==expected.length||!expected.every(id=>Number.isInteger(value.papers[id])&&value.papers[id]>=0&&value.papers[id]<=150))return null;
+    return {updatedAt:value.updatedAt,papers:Object.fromEntries(expected.map(id=>[id,value.papers[id]]))};
+}
