@@ -116,3 +116,17 @@ test('protected static papers: paid, verified Plus and both admin roles read onl
  for(const client of allowed){await assertSucceeds(get(ref(client,path)));await assertFails(set(ref(client,path),record));await assertFails(get(ref(client,'protected_test_papers')));}
  for(const client of denied){await assertFails(get(ref(client,path)));await assertFails(get(ref(client,path+'/payload')));await assertFails(set(ref(client,path),record));}
 });
+
+test('FMGE public catalog exposes only validated counts and remains administrator-writable',async()=>{
+ const admin=db('admin','educateindiainstitute@gmail.com'),guest=env.unauthenticatedContext().database(),free=db('free','free@example.com');
+ const papers=Object.fromEntries(['january-2026','july-2025','january-2025','july-2024','january-2024','july-2023','january-2023','july-2022'].flatMap(s=>[1,2].map(p=>['fmge-'+s+'-part-'+p,0])));
+ const catalog={updatedAt:Date.now(),papers};
+ await assertSucceeds(set(ref(admin,'public_fmge_catalog'),catalog));
+ await assertSucceeds(get(ref(guest,'public_fmge_catalog')));
+ await assertFails(get(ref(guest,'test_papers/fmge/fmge-january-2026-part-1')));
+ await assertFails(set(ref(free,'public_fmge_catalog'),catalog));
+ await assertFails(set(ref(admin,'public_fmge_catalog/papers/fmge-january-2026-part-1'),{question:'private'}));
+ await assertFails(set(ref(admin,'public_fmge_catalog/papers/fmge-january-2026-part-1'),151));
+ await assertFails(set(ref(admin,'public_fmge_catalog/papers/fmge-january-2026-part-1'),1.5));
+ await assertFails(set(ref(admin,'public_fmge_catalog/questions'),{foo:'private'}));
+});
