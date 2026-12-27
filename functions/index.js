@@ -308,3 +308,6 @@ exports.sharedStudyAccess=onRequest({region:'us-central1',minInstances:0,maxInst
 // Automatic concept links: separate generated projections, no changes to manual links or user progress.
 const teenPattiRuntime=defineString('TEEN_PATTI_RUNTIME',{description:'Dedicated Teen Patti registry writer service account'});
 exports.refreshTeenPatti=require('./teen-patti-job.cjs').makeRefreshTeenPatti(teenPattiRuntime);
+
+// Public QOTD snapshots: daily automatic fallback; no premium bank access changes.
+exports.refreshPublicQotd=require('./qotd-job.cjs').refreshPublicQotd;
