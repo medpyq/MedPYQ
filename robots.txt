@@ -1,4 +1,4 @@
 User-agent: *
 Disallow: /*.json$
 Disallow: /*.json?
-Sitemap: https://medpyq.github.io/sitemap.xml
+Sitemap: https://medpyq.com/sitemap.xml
