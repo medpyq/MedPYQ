@@ -72,6 +72,44 @@
         .fade-in { animation: fadeIn 0.4s ease-out forwards; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
         .divider { height: 1px; background: #e2e8f0; margin: 24px 0; }
+    /* Compact mobile-first checkout */
+        * {transition:none}
+        body {align-items:flex-start;background:#f3f6fa}
+        .orb {display:none}
+        #premium-wrapper {max-width:580px; background:white;backdrop-filter:none;padding:24px;border-radius:22px;margin:24px auto;box-shadow:0 8px 30px #102b5010}
+        .back-btn {top:24px;right:24px}
+        .brand-logo {margin-bottom:16px}
+        h1 {font-size:1.2rem}
+        p.subtext {margin-bottom:14px}
+        .checkout-benefits {background:linear-gradient(135deg,#102b50,#204579);color:white;border-radius:16px;padding:18px;margin:0 0 22px}
+        .checkout-benefits h2 {font-size:1.3rem;margin:0 0 5px;color:white}
+        .checkout-benefits p {margin:0 0 12px;color:#dce8fa;font-size:.86rem}
+        .benefit-list {display:grid;grid-template-columns:1fr 1fr;gap:9px 12px;font-size:.79rem;line-height:1.3}
+        .benefit-list i {color:#f4c65d;margin-right:5px}
+        .plans-container {gap:8px;margin-bottom:14px}
+        .plan-card {padding:12px;border-radius:12px;font:inherit;width:100%}
+        .plan-card:hover:where(:not(.medpyq-touch-input *)) {transform:none}
+        .plan-details h3 {font-size:.92rem}
+        .plan-details .badge {font-size:.58rem;color:#89550c;white-space:nowrap}
+        .divider {margin:16px 0}
+        .checkout-contact {border:1px solid #dce3ed;border-radius:14px;padding:14px;margin-bottom:16px}
+        .contact-head,.order-row {display:flex;align-items:center;justify-content:space-between;gap:12px}
+        .contact-head h2 {font-size:1rem;color:#102b50;margin:0}
+        .text-action {border:0;background:none;color:#164687;font:600 .85rem Inter,sans-serif;padding:8px 0;cursor:pointer}
+        #checkout-contact-summary {font-size:.86rem;line-height:1.55;color:#334155;overflow-wrap:anywhere;white-space:pre-line;margin:7px 0}
+        #checkout-profile-status {font-size:.75rem;color:#64748b;margin:0}
+        #checkout-contact-editor {margin-top:16px}
+        .input-group {margin-bottom:11px}
+        .floating-label {color:#475569;letter-spacing:0;text-transform:none;font-size:.8rem}
+        .premium-input,.premium-select {padding:12px;min-height:44px;font-size:1rem}
+        .order-row {padding:0 0 9px;font-size:.9rem;color:#475569}
+        #checkout-total {font-size:1.4rem;color:#102b50;font-weight:800}
+        .pay-btn {padding:15px;border-radius:12px;box-shadow:none}
+        .checkout-trust {font-size:.76rem;line-height:1.5;color:#526376;text-align:center;margin:11px 0}
+        .history-link {display:block;text-align:center;font-size:.8rem;color:#31547e;margin-top:14px}
+        #payment-history-list p {padding:12px;border:1px solid #e2e8f0;border-radius:10px}
+        @media(max-width:600px){body{background:white}#premium-wrapper{margin:0 auto;max-width:100%;border-radius:0;box-shadow:none;padding: max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}.back-btn{top:max(16px,env(safe-area-inset-top));right:16px}.checkout-benefits{padding:16px}.plan-card{padding:11px}}
+        @media(prefers-reduced-motion:reduce){.fade-in{animation:none}}
     </style>
 <link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
 </head>
@@ -87,6 +125,18 @@
             <div class="brand-icon"><i class="fa-solid fa-bolt"></i></div> MedPYQ Pro
         </div>
 
+        <section id="checkout-benefits" class="checkout-benefits">
+            <h2>Prepare smarter with Pro</h2>
+            <p>Unlock MedPYQ across all supported exams.</p>
+            <div class="benefit-list">
+                <span><i class="fas fa-check" aria-hidden="true"></i>Full QBank</span>
+                <span><i class="fas fa-check" aria-hidden="true"></i>Previous year tests</span>
+                <span><i class="fas fa-check" aria-hidden="true"></i>Detailed explanations</span>
+                <span><i class="fas fa-check" aria-hidden="true"></i>Custom practice</span>
+                <span><i class="fas fa-check" aria-hidden="true"></i>Active Recall</span>
+                <span><i class="fas fa-check" aria-hidden="true"></i>Performance analysis</span>
+            </div>
+        </section>
         <div id="view-auth-warning" class="hidden fade-in" style="text-align:center;">
             <div class="brand-icon" style="margin: 0 auto 16px;"><i class="fa-solid fa-lock"></i></div>
             <h1 style="margin-bottom: 8px;">Sign In Required</h1>
@@ -114,8 +164,8 @@
         </div>
 
         <div id="view-country" class="fade-in">
-            <h1>Where are you based?</h1>
-            <p class="subtext">We'll customize your pricing plan and currency automatically.</p>
+            <h1>Choose your country</h1>
+            <p class="subtext">See plans in your applicable currency.</p>
             
             <div class="country-select-wrapper">
                 <select id="country-selector" class="premium-select" onchange="handleCountrySelection()">
@@ -133,16 +183,18 @@
         </div>
 
         <div id="view-pricing" class="hidden">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                <h1 id="pricing-title">Pro Access</h1>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <h1 id="pricing-title">Choose a plan</h1>
                 <button onclick="resetFlow()" style="background:none; border:none; color:#64748b; font-size:0.85rem; font-weight:700; cursor:pointer; text-decoration:underline;">Change Country</button>
             </div>
 
             <div id="plans-container" class="plans-container"></div>
             <div class="divider"></div>
-            <div id="checkout-details" class="hidden">
-            <h2 style="font-size:1.05rem;color:#102b50;margin:0 0 8px">Your contact details</h2>
-            <p id="checkout-profile-status" role="status" class="subtext" style="font-size:.83rem;margin:0 0 14px">Your saved profile details will appear here. You can edit them before paying.</p>
+            <div id="checkout-details" class="checkout-contact hidden">
+            <div class="contact-head"><h2>Contact details</h2><button type="button" class="text-action" id="checkout-edit" aria-expanded="false" aria-controls="checkout-contact-editor" onclick="toggleCheckoutEditor()">Edit</button></div>
+            <p id="checkout-contact-summary"></p>
+            <p id="checkout-profile-status" role="status">Your saved profile details will appear here.</p>
+            <div id="checkout-contact-editor" class="hidden">
 
             <div class="input-group">
                 <label class="floating-label">Account Email (Auto-filled)</label>
@@ -160,17 +212,18 @@
                 <label class="floating-label" for="inp-phone">Phone</label>
                 <input type="tel" id="inp-phone" class="premium-input" placeholder="Mobile number" autocomplete="tel" maxlength="32">
             </div>
-            <label style="display:flex;align-items:flex-start;gap:9px;font-size:.85rem;color:#475569;margin:10px 0 16px;line-height:1.4"><input type="checkbox" id="save-checkout-profile" style="accent-color:#0f2b52;margin-top:3px"> Save my edited contact details to my profile for future payments</label>
-            <p style="font-size:.85rem;color:#475569;line-height:1.5">Pay securely via Razorpay. Your confirmed payment is sent automatically to the administrator for approval. Your details are included in the administrator's payment review. No separate payment form or payment ID is required.</p>
+            <label style="display:flex;align-items:flex-start;gap:9px;font-size:.85rem;color:#475569;margin:10px 0 16px;line-height:1.4"><input type="checkbox" id="save-checkout-profile" style="accent-color:#0f2b52;margin-top:3px"> Save details for future payments</label>
+            <button type="button" class="text-action" onclick="toggleCheckoutEditor(false)">Done</button>
             </div>
-            <p id="guest-price-note" class="subtext">Explore all plans freely. Create an account or sign in before payment.</p>
+            </div>
+            <p id="guest-price-note" class="subtext">Sign in or create an account to purchase.</p>
+            <div class="order-row"><div><strong id="checkout-plan-label">Selected plan</strong><div style="font-size:.76rem;margin-top:4px">One-time payment</div></div><strong id="checkout-total"></strong></div>
             <button onclick="initiatePayment()" class="pay-btn" id="btn-pay-text">
                 Proceed to Pay <i class="fa-solid fa-arrow-right"></i>
             </button>
 
-            <div style="text-align: center; margin-top: 15px; font-size: 0.75rem; color: #94a3b8; font-weight: 600;">
-                <i class="fa-solid fa-lock"></i> Secured by Razorpay
-            </div>
+            <p class="checkout-trust"><i class="fa-solid fa-lock" aria-hidden="true"></i> Secured by Razorpay. Access activates after payment verification and admin approval.</p>
+            <a class="history-link hidden" id="checkout-history-link" href="premium.html?history=1">Payment history</a>
         </div>
 
         <section id="payment-history" class="hidden" style="margin-top:24px">
@@ -211,7 +264,7 @@
         // --- 2. DATA (WITH MONTHS ADDED FOR FIREBASE CALCULATION) ---
         let profileLoadEpoch=0,countrySelectionEpoch=0;
         const historyOnly=new URLSearchParams(location.search).get('history')==='1';
-        if(historyOnly){document.getElementById('view-country').classList.add('hidden');const back=document.querySelector('.back-btn');back.href='index.html?account=1';back.innerHTML='<i class="fa-solid fa-arrow-left" aria-hidden="true"></i> My Account';}
+        if(historyOnly){document.getElementById('checkout-benefits').classList.add('hidden');document.getElementById('view-country').classList.add('hidden');const back=document.querySelector('.back-btn');back.href='index.html?account=1';back.innerHTML='<i class="fa-solid fa-arrow-left" aria-hidden="true"></i> My Account';}
         
         const plansIndia = [
             { id: 'in_1m', name: '1 Month', desc: 'Quick Revision', price: 29, display: '₹29', badge: '', months: 1 },
@@ -282,7 +335,9 @@
             const profileEpoch=++profileLoadEpoch,previousUid=currentUserUid;
             if(previousUid&&previousUid!==user?.uid){selectedCountry='';selectedPlan=null;countrySelectionEpoch++;}
             document.getElementById('save-checkout-profile').checked=false;
-            watchPaymentHistory(user);
+            watchPaymentHistory(historyOnly?user:null);
+            document.getElementById('checkout-history-link').classList.toggle('hidden',!user);
+            window.toggleCheckoutEditor(false);
             if(historyOnly){
                 currentUserEmail=user?.email||'';currentUserUid=user?.uid||'';
                 document.getElementById('view-country').classList.add('hidden');
@@ -297,6 +352,7 @@
                 document.getElementById('inp-name').value = user.displayName || '';
                 document.getElementById('inp-phone').value = user.phoneNumber || '';
                 document.getElementById('inp-city').value = '';
+                refreshCheckoutSummary();
                 
                 document.getElementById('view-auth-warning').classList.add('hidden');
                 document.getElementById('checkout-details').classList.remove('hidden');
@@ -321,7 +377,7 @@
                     }
                     status.textContent=snapshot.exists()?'Saved contact details are ready. You can edit them before paying.':'Enter your contact details. You may save them for future payments.';
                 }catch{if(profileEpoch===profileLoadEpoch&&auth.currentUser?.uid===user.uid)status.textContent='Could not load your profile. You can still enter details manually.';}
-                finally{for(const field of Object.values(fields))field.removeEventListener('input',track);}
+                finally{for(const field of Object.values(fields))field.removeEventListener('input',track);if(profileEpoch===profileLoadEpoch)refreshCheckoutSummary();}
             } else {
                 currentUserEmail='';currentUserUid='';
                 for(const id of ['inp-email','inp-name','inp-city','inp-phone'])document.getElementById(id).value='';
@@ -346,6 +402,7 @@
             countrySelectionEpoch++;
             selectedCountry=country;
             isIndia = (selectedCountry === "India");
+            refreshCheckoutSummary();
             document.getElementById('view-country').classList.add('hidden');
             
             const pricingView = document.getElementById('view-pricing');
@@ -368,13 +425,14 @@
             const container = document.getElementById('plans-container');
             container.innerHTML = "";
             const plans = isIndia ? plansIndia : plansGlobal;
-            document.getElementById('pricing-title').innerText = isIndia ? "Pro Access (India)" : "Global Pro Access";
+            document.getElementById('pricing-title').innerText = "Choose your plan";
 
             plans.forEach((plan, index) => {
                 const isSelected = index === (plans.length - 1); 
                 if(isSelected) selectedPlan = plan;
 
-                const card = document.createElement('div');
+                const card = document.createElement('button');
+                card.type='button';card.setAttribute('aria-pressed',String(isSelected));
                 card.className = `plan-card ${isSelected ? 'active' : ''}`;
                 card.onclick = () => selectPlanUI(card, plan);
                 card.innerHTML = `
@@ -393,14 +451,32 @@
         }
 
         function selectPlanUI(element, planObj) {
-            document.querySelectorAll('.plan-card').forEach(el => el.classList.remove('active'));
-            element.classList.add('active');
+            document.querySelectorAll('.plan-card').forEach(el => {el.classList.remove('active');el.setAttribute('aria-pressed','false');});
+            element.classList.add('active');element.setAttribute('aria-pressed','true');
             selectedPlan = planObj;
             updatePayButton();
         }
 
+        function refreshCheckoutSummary(){
+            const get=id=>document.getElementById(id).value.trim();
+            const name=get('inp-name'),email=get('inp-email'),city=get('inp-city'),phone=get('inp-phone');
+            const locationText=[city,selectedCountry].filter(Boolean).join(', ');
+            document.getElementById('checkout-contact-summary').textContent=[name||'Add your full name',email,phone||'Add your phone number',locationText||'Add your city'].filter(Boolean).join('\n');
+        }
+        window.toggleCheckoutEditor=function(open){
+            const editor=document.getElementById('checkout-contact-editor'),button=document.getElementById('checkout-edit');
+            const expanded=typeof open==='boolean'?open:editor.classList.contains('hidden');
+            editor.classList.toggle('hidden',!expanded);
+            button.textContent=expanded?'Close':'Edit';
+            button.setAttribute('aria-expanded',String(expanded));
+            refreshCheckoutSummary();
+        };
+        for(const id of ['inp-name','inp-phone','inp-city'])document.getElementById(id).addEventListener('input',refreshCheckoutSummary);
         function updatePayButton() {
-            document.getElementById('btn-pay-text').innerHTML = auth.currentUser ? `Pay ${selectedPlan.display} <i class="fa-solid fa-arrow-right"></i>` : 'Sign in to subscribe <i class="fa-solid fa-arrow-right"></i>';
+            if(!selectedPlan)return;
+            document.getElementById('checkout-plan-label').textContent='Pro · '+selectedPlan.name;
+            document.getElementById('checkout-total').textContent=selectedPlan.display;
+            document.getElementById('btn-pay-text').innerHTML = auth.currentUser ? `Pay ${selectedPlan.display} securely <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>` : 'Sign in to subscribe <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>';
         }
 
         // --- 5. RAZORPAY PAYMENT ---
@@ -409,7 +485,7 @@
             if(!plan)return;
             if(!user){const panel=document.getElementById('view-auth-warning');panel.classList.remove('hidden');panel.scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('auth-login-email').focus({preventScroll:true});return;}
             const customer={fullName:document.getElementById('inp-name').value.trim(),city:document.getElementById('inp-city').value.trim(),phone:document.getElementById('inp-phone').value.trim(),country:selectedCountry};
-            if(!customer.fullName||!customer.city||!COUNTRIES.includes(customer.country)||!validProfilePhone(customer.phone)){alert("Please enter your full name, city and valid phone number.");return;}
+            if(!customer.fullName||!customer.city||!COUNTRIES.includes(customer.country)||!validProfilePhone(customer.phone)){window.toggleCheckoutEditor(true);const missing=document.getElementById(!customer.fullName?'inp-name':!customer.city?'inp-city':'inp-phone');missing.focus();alert("Please enter your full name, city and valid phone number.");return;}
             const btn = document.getElementById('btn-pay-text');
             if(btn.disabled)return;
             btn.disabled=true; btn.innerText="Connecting to Secure Gateway...";
@@ -431,6 +507,7 @@
                     handler:async response=>{
                         document.getElementById('view-pricing').classList.add('hidden');
                         document.getElementById('view-loading').classList.remove('hidden');
+                        document.getElementById('checkout-benefits').classList.add('hidden');
                         const paymentId=response.razorpay_payment_id;
                         try {
                             const result=(await verifyPaymentOrder({orderId:order.orderId,paymentId,signature:response.razorpay_signature})).data;
@@ -442,7 +519,7 @@
                         }
                         document.getElementById("view-loading").classList.add("hidden");
                         document.getElementById("view-pricing").classList.add("hidden");
-                        document.getElementById("payment-history").classList.remove("hidden");
+                        if(auth.currentUser?.uid===user.uid)watchPaymentHistory(user);
                     },
                     modal:{ondismiss:()=>{btn.disabled=false;updatePayButton();}}
                 });
