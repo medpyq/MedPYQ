@@ -18,17 +18,19 @@ export async function createUserWithEmailAndPassword(a,e,p){return signInWithEma
 export async function signOut(){change(null)}
 export async function sendPasswordResetEmail(){}
 export async function sendEmailVerification(){}
+export const inMemoryPersistence={};export async function setPersistence(){};export async function signInWithCustomToken(){throw Error('Not used in fixture')};
 export async function updateProfile(u,p){Object.assign(u,p);localStorage.setItem('fakeUser',JSON.stringify(u));}
 `;
 const dbStub=`
 export const getDatabase=()=>({});
 export const ref=(db,path='')=>({path});
-const read=p=>{window.__reads.push(p);if(Object.hasOwn(window.__writes,p))return window.__writes[p];if(p.endsWith('/profile/accountDetails'))return JSON.parse(localStorage.getItem('test-profile:'+p)||'null');if(p==='users/paid/accessLevel')return 'pro';if(p==='users/paid/planExpiry')return Date.now()+86400000;return null};
+const read=p=>{window.__reads.push(p);if(Object.hasOwn(window.__writes,p))return window.__writes[p];if(p.endsWith('/profile/accountDetails'))return JSON.parse(localStorage.getItem('test-profile:'+p)||'null');if(p==='users/fixture-admin/combined_progress')return {resume:{selection:{subject:'anatomy',sources:['prof:deoghar','neet-pg'],chapters:['Upper limb']}}};if(p==='public_fmge_catalog')return {updatedAt:Date.now(),papers:Object.fromEntries(['january-2026','july-2025','january-2025','july-2024','january-2024','july-2023','january-2023','july-2022'].flatMap((s,i)=>[1,2].map(part=>['fmge-'+s+'-part-'+part,i===0?(part===1?150:75):0])))};if(p==='users/paid/solved/neet-pg')return {cfm:{a:{correct:true},b:{correct:false},c:{state:'read'}},pathology:{d:{correct:true}}};if(p==='users/paid/testHistory')return {TEST_demo:{testFile:'neet-pg-2025-test.json',exam:'neet-pg',title:'NEET PG 2025',score:3,maxScore:800,accuracy:50,correct:1,wrong:1,skipped:198,answers:{0:{ans:'A'}},date:'27 Dec 2026'}};if(p==='users/paid/accessLevel')return 'pro';if(p==='users/paid/planExpiry')return Date.now()+86400000;return null};
 const snap=v=>({val:()=>v,exists:()=>v!=null,forEach:()=>{}});
 export const get=async r=>snap(read(r.path));
 export const set=async(r,v)=>{window.__writes[r.path]=v;if(r.path.endsWith('/profile/accountDetails'))localStorage.setItem('test-profile:'+r.path,JSON.stringify(v));};
 export const update=async(r,v)=>set(r,{...(read(r.path)||{}),...v});
 export const onValue=(r,cb)=>{if(r.path.includes('active_sessions'))setTimeout(()=>cb(snap(window.__writes[r.path])),5);return ()=>{};};
+export const runTransaction=async()=>{throw Error('Not used in fixture')};
 export const query=r=>r;
 export const orderByKey=()=>null,orderByChild=()=>null,equalTo=()=>null,startAt=()=>null,limitToFirst=()=>null,limitToLast=()=>null;
 `;
@@ -39,7 +41,7 @@ await page.route('**/*',async route=>{
  // fixture clickable without downloading any third-party assets.
  if(u.pathname.includes('/font-awesome/')&&u.pathname.endsWith('.css'))return route.fulfill({body:'.fas,.far,.fa-solid,.fa-regular{display:inline-block;width:1em;height:1em;text-align:center}',contentType:'text/css'});
  let body='';
- if(u.pathname.endsWith('firebase-app.js'))body='export const initializeApp=()=>({});export const getApps=()=>[];';
+ if(u.pathname.endsWith('firebase-app.js'))body='export const initializeApp=()=>({});export const getApps=()=>[];export const deleteApp=async()=>{};';
  else if(u.pathname.endsWith('firebase-auth.js'))body=authStub;
  else if(u.pathname.endsWith('firebase-database.js'))body=dbStub;
  else if(u.pathname.endsWith('firebase-analytics.js'))body='export const isSupported=async()=>false;';
@@ -55,7 +57,7 @@ assert.equal(await page.evaluate(()=>window.__reads.some(s=>/^(public_qotd|quest
 assert.equal(requests.some(u=>u.includes('onboarding-visual')),false);
 await page.locator('.nav-item').filter({hasText:'Tests'}).click();
 await page.getByRole('heading',{name:'NEET PG Test Series'}).waitFor();
-assert.equal(await page.getByRole('button',{name:'Create free account',exact:true}).isVisible(),true);
+assert.equal(await page.locator('#test-demo-slot').getByRole('button',{name:'Create free account',exact:true}).isVisible(),true);
 await page.locator('#test-search').fill('2024');
 assert.equal(await page.locator('#dynamic-test-list .test-card').count(),2);
 assert.equal(await page.getByRole('button',{name:'Unlock with Pro',exact:true}).count(),2);
@@ -172,11 +174,34 @@ await page.keyboard.press('Escape');
 await page.locator('.nav-item').filter({hasText:'Tests'}).click();
 await page.getByRole('button',{name:'Start test',exact:true}).first().waitFor();
 assert.equal(await page.getByRole('button',{name:'Unlock with Pro',exact:true}).count(),0);
+await page.locator('.nav-item').filter({hasText:'Analysis'}).click();
+await page.getByRole('heading',{name:'Subject-wise accuracy'}).waitFor();
+assert.match(await page.locator('#analytics-qbank').innerText(),/Questions attempted\s*3/); 
+assert.match(await page.locator('#analytics-qbank').innerText(),/Limited practice data/);
+await page.getByRole('button',{name:'Tests',exact:true}).click();
+await page.getByRole('heading',{name:'Test history'}).waitFor();
+assert.match(await page.locator('.analytics-history').innerText(),/3 \/ 800/);
+assert.equal(await page.getByRole('button',{name:'Review answers'}).isVisible(),true);
+await page.locator('.nav-item').filter({hasText:'Tests'}).click();
 await page.evaluate(()=>filterExam('FMGE'));
 await page.getByRole('heading',{name:'FMGE Test Series'}).waitFor();
-await page.getByRole('button',{name:'Check & start',exact:true}).first().waitFor();
-assert.equal(await page.locator('#test-fmge-note').isVisible(),true);
-assert.match(await page.locator('.test-card').first().innerText(),/Question count checked when opened/);
+await page.locator('.fmge-status.complete').first().waitFor();
+assert.equal(await page.locator('#test-fmge-note').isVisible(),false);
+assert.match(await page.locator('.test-card').first().innerText(),/150 MCQs/);
+assert.match(await page.locator('.test-card').nth(1).innerText(),/75 MCQs/);
+assert.equal(await page.getByRole('button',{name:'Coming soon',exact:true}).first().isEnabled(),false);
+assert.equal(await page.evaluate(()=>window.__reads.filter(p=>p==='public_fmge_catalog').length),1);
+assert.equal(await page.evaluate(()=>window.__reads.some(p=>p==='question_banks/fmge')),false);
+await page.evaluate(()=>localStorage.setItem('fakeUser',JSON.stringify({uid:'fixture-admin',email:'educateindiainstitute@gmail.com',emailVerified:true,displayName:'Fixture Admin'})));
+await page.goto('https://medpyq.test/combined-study.html');
+await page.getByRole('heading',{name:'One subject. Multiple exams.'}).waitFor();
+assert.equal(await page.locator('#subjects .subject').count(),19);
+assert.equal(await page.locator('#resume-title').innerText(),'Anatomy');
+assert.match(await page.locator('#resume-detail').innerText(),/Upper limb/);
+await page.getByRole('searchbox',{name:'Search combined study subjects'}).fill('pathology');
+assert.equal(await page.locator('#subjects .subject').count(),1);
+assert.equal(await page.getByRole('button',{name:'Pathology',exact:true}).isVisible(),true);
+assert.equal(await page.evaluate(()=>window.__reads.some(p=>p.startsWith('question_banks/'))),false);
 assert.deepEqual(errors,[]);
 console.log('PASS: guest exploration and dismissible login, no guest private reads/writes, free/paid walkthrough, profile save, checkout prefill and edits, logout; no script errors');
 await browser.close();

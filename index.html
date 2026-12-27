@@ -478,18 +478,71 @@ body.account-open{overflow:hidden}
 .account-option[aria-pressed=true]{background:#fff4d0;border-color:#eebb4d;color:#102b50}
 .account-security-action{background:#f1f5f9;border:0;border-radius:9px;min-height:44px;padding:9px;font-weight:700;color:#102b50;cursor:pointer}
 @media(min-width:800px){#auth-box-content.account-profile{border-inline:1px solid #e2e8f0}.account-body{padding:20px}.account-card{padding:19px 20px}}
+/* Compact member navigation and analytics */
+.sidebar:not(.active){visibility:hidden}
+.sidebar{height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);display:block}
+.sidebar-header{padding:18px 16px;gap:12px;flex-wrap:wrap;cursor:default}
+.sidebar-header .user-avatar{width:48px;height:48px;margin:0;flex:none}
+.sidebar-header .user-info{flex:1;min-width:0}
+.sidebar-header .user-info h3{color:white;font-size:1rem;text-transform:none;overflow-wrap:anywhere}
+.sidebar-header .user-info p{margin:6px 0 0;line-height:1.45;font-size:.77rem;color:#d3e0f0}
+.sidebar-role{display:inline-block;border-radius:5px;background:#eebb4d;color:#102b50;padding:3px 7px;font-weight:800;margin-bottom:4px}
+.sidebar-role-detail{display:block;color:#cbd5e1}
+.sidebar-member-action{width:100%;font:inherit;font-weight:750;min-height:42px;color:#102b50;background:#eebb4d;border:0;border-radius:8px;cursor:pointer}
+.sidebar-content{overflow:visible;padding:0 16px}
+.sidebar .exam-selector{margin:17px 0 12px;padding:0 0 15px}
+.sidebar .exam-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sidebar .exam-option{border:0;text-align:left;font-weight:600;min-height:44px;border-radius:8px}
+.sidebar .widget{margin:12px 0}
+.sidebar .widget h2{font-size:.78rem;margin:0 0 6px}
+.sidebar .widget ul{margin:0;padding:0}
+.sidebar .widget li{margin:0;border:0}
+.sidebar .widget li a{display:flex;align-items:center;min-height:43px;font-size:.91rem;gap:10px}
+.sidebar .widget li a i{width:17px;text-align:center;color:#eebb4d;margin:0!important}
+.sidebar-footer{padding:12px 16px 20px;margin:0;opacity:1}
+.sidebar-donate-btn{margin:0;min-height:44px;font-size:.82rem}
+.analytics-wrap{max-width:800px;margin:auto;padding:16px}
+.analytics-wrap h2{font-size:1.35rem;margin:0 0 7px;color:#102b50}
+.analytics-wrap h3{font-size:1.05rem;color:#102b50;margin:18px 0 10px}
+.analytics-intro{color:#64748b;margin:0 0 14px;font-size:.86rem}
+.analytics-tabs{display:flex;gap:6px;background:#e7edf5;padding:4px;border-radius:10px;margin-bottom:12px}
+.analytics-tabs button{flex:1;border:0;border-radius:7px;min-height:42px;color:#475569;background:transparent;font:inherit;font-weight:700;cursor:pointer}
+.analytics-tabs button[aria-pressed=true]{background:#fff;color:#102b50;box-shadow:0 1px 3px #102b5018}
+.analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.analytics-metric,.analytics-panel,.analytics-subject,.analytics-history{background:#fff;border:1px solid #e0e6ef;border-radius:12px;padding:12px}
+.analytics-metric span{display:block;font-size:.75rem;color:#64748b;margin-bottom:5px}
+.analytics-metric strong{font-size:1.35rem;color:#102b50}
+.analytics-subject{margin-bottom:8px}
+.analytics-subject-head,.analytics-history-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#102b50}
+.analytics-subject-head strong{font-size:.92rem}
+.analytics-bar{height:7px;background:#edf1f6;border-radius:8px;overflow:hidden;margin:9px 0}
+.analytics-bar span{display:block;height:100%;border-radius:8px}
+.analytics-caption{font-size:.77rem;color:#64748b;line-height:1.5;margin:4px 0}
+.analytics-history{margin-bottom:10px}
+.analytics-history-head{margin-bottom:12px}
+.analytics-history .analytics-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.analytics-history .analytics-metric{padding:8px 4px;border:0;background:#f4f6fa;text-align:center}
+.analytics-history .analytics-metric strong{font-size:1.02rem;overflow-wrap:anywhere}
+.analytics-history .test-actions{margin-top:10px}
+.analytics-empty{padding:18px;color:#64748b;text-align:center;background:white;border:1px solid #e2e8f0;border-radius:12px;font-size:.85rem;line-height:1.5}
+.analytics-revision{background:#fff8e8;border:1px solid #f1da9d;border-radius:12px;padding:12px;margin-top:12px}
+.analytics-revision button{margin-top:8px}
+.fmge-status{font-size:.7rem;font-weight:700;padding:4px 7px;border-radius:5px;background:#eef2f7;color:#64748b;white-space:nowrap}
+.fmge-status.complete{color:#166534;background:#dcfce7}
+.fmge-status.partial{color:#92400e;background:#fff3d5}
+.fmge-status.unavailable{color:#64748b;background:#edf0f4}
 </style>
 </head>
 <body>
     <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
 
     <aside class="sidebar" id="app-sidebar">
-        <div class="sidebar-header" onclick="if(window.authApp) window.authApp.open();">
+        <div class="sidebar-header">
             <img alt="User" class="user-avatar" src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgmZCvBG0AQGL_GETLyEhJk2AFjghV6myUYLndf7t7Ev0s7n2v3TGtrhnLo8pGCpW2AdN6FYNEzXLRSr1wGUfqwJOxmP4GMX_5O-Mm0TYjGbiXLYzB-E_2JnZwUzaNiWLsxN4zNO8wSDRe9_BgYm-D5ufatVrKQqu5BnWz57KPiOXq6iTuQTCUqSNMCxJ0/s1024/1763696369451.jpg"/>
             <div class="user-info">
                 <h3>Guest</h3>
-                <p>Guest · Explore freely</p>
-            </div>
+                <p>Explore freely</p>
+            </div><button type="button" id="sidebar-member-action" class="sidebar-member-action" onclick="closeSidebar();window.authApp?.open();window.authApp?.toggleMode('signup')">Create free account</button>
         </div>
         <div class="sidebar-content">
             <div class="exam-selector">
@@ -504,20 +557,21 @@ body.account-open{overflow:hidden}
             <div class="widget">
                 <h2>Menu</h2>
                 <ul>
+                    <li><a href="#" onclick="event.preventDefault();closeSidebar();window.authApp?.open()"><i class="fas fa-user" aria-hidden="true"></i>My Account</a></li>
                     <li><a href="recall-engine.html" onclick="event.preventDefault();closeSidebar();window.openRecallFromHome?.();"><i class="fas fa-bookmark" style="margin-right: 10px; color: var(--app-gold);"></i>Active Recall</a></li>
                     <li><a href="#" onclick="event.preventDefault();closeSidebar();window.replayMedpyqTour?.();"><i class="fas fa-compass" style="margin-right:10px;color:var(--app-gold)"></i>App walkthrough</a></li>
-                    <li><a href="about.html">About Us</a></li>
-                    <li><a href="contact.html">Contact</a></li>
-                    <li><a href="privacy.html">Privacy Policy</a></li>
+                    <li><a href="about.html"><i class="fas fa-info-circle" aria-hidden="true"></i>About Us</a></li>
+                    <li><a href="contact.html"><i class="fas fa-headset" aria-hidden="true"></i>Help &amp; Support</a></li>
+                    <li><a href="privacy.html"><i class="fas fa-shield-alt" aria-hidden="true"></i>Privacy Policy</a></li>
                 </ul>
             </div>
         </div>
        <div class="sidebar-footer">
             <div onclick="window.openSecureCheckout('donate.html')" class="sidebar-donate-btn">
                 <i class="fas fa-heart" style="color: #ef4444;"></i>
-                <span style="font-weight: 700; font-size: 0.95rem; text-transform: uppercase;">Support Us</span>
+                <span style="font-weight:700">Support MedPYQ</span>
             </div>
-            <div style="font-weight:800; opacity:0.3; font-size:1.5rem;">MedPYQ</div>
+
         </div>
     </aside>
 
@@ -965,9 +1019,9 @@ body.account-open{overflow:hidden}
         </div>
     </div>
     <div class="screen" id="view-performance">
-        <div style="padding:20px; max-width: 800px; margin: 0 auto;">
-            <h2 style="color:var(--app-blue); margin-top:0;">Elite Analytics</h2>
-            <p style="color:#64748b; font-size:0.95rem; margin-bottom:25px;">Track your accuracy and score progression across all mock tests.</p>
+        <div class="analytics-wrap">
+            <h2>Performance Analytics</h2>
+            <p class="analytics-intro">Track your QBank practice and test performance.</p>
             
             <div id="performance-list">
                 <div style="text-align:center; padding:40px; color:#94a3b8; background:white; border-radius:12px;">
@@ -1329,31 +1383,14 @@ body.account-open{overflow:hidden}
         window.addEventListener('online', hideOfflineScreen);
         window.addEventListener('offline', showOfflineScreen);
         
-        function updateSidebarDisplay(email, statusText, isExpired, validityDays) {
-            const safeEmailNode = document.createElement('span'); safeEmailNode.textContent = email;
-            const safeEmail = safeEmailNode.innerHTML;
-            const userTitle = document.querySelector('.user-info h3');
-            const userSub = document.querySelector('.user-info p');
-            
-            if (validityDays !== null && validityDays !== undefined) {
-                if(userTitle) { userTitle.innerText = "Pro Member"; }
-                if(userSub) { 
-                    userSub.innerHTML = `
-                        <div style='color: white; font-size: 0.85rem; margin-bottom: 5px;'>${safeEmail}</div>
-                        <div style='color: #22c55e; font-weight: bold; margin-bottom: 8px;'>Validity: ${validityDays}</div>
-                        <button onclick="event.stopPropagation();window.openSecureCheckout('premium.html')" style="background: var(--app-gold); color: var(--app-blue); border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.75rem; font-weight: 800; cursor: pointer; text-transform: uppercase; width: 100%; text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">Extend</button>
-                    `; 
-                }
-            } else {
-                if(userTitle) { userTitle.innerText = email.includes('@') ? email.split('@')[0] : email; }
-                if(userSub) { 
-                    userSub.innerHTML = `
-                        <div style="margin-bottom: 5px;">${statusText}</div>
-                        <button onclick="event.stopPropagation();window.openSecureCheckout('premium.html')" style="background: var(--app-gold); color: var(--app-blue); border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.75rem; font-weight: 800; cursor: pointer; text-transform: uppercase; width: 100%; text-align: center; margin-top: 5px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);"><i class="fa-solid fa-crown" aria-hidden="true"></i> Upgrade to Pro</button>
-                    `; 
-                    userSub.className = isExpired ? 'auth-status-expired' : 'auth-status-active'; 
-                }
-            }
+        function updateSidebarDisplay(name,role,detail) {
+            document.querySelector('.user-info h3').textContent=name||'Member';
+            const sub=document.querySelector('.user-info p'),badge=document.createElement('span'),desc=document.createElement('span');
+            badge.className='sidebar-role';badge.textContent=role;desc.className='sidebar-role-detail';desc.textContent=detail||'';
+            sub.replaceChildren(badge,desc);
+            const action=document.getElementById('sidebar-member-action');
+            action.textContent=role==='Guest'?'Create free account':role==='Free member'?'Upgrade to Pro':role==='Admin'?'Admin dashboard':'Manage membership';
+            action.onclick=()=>{closeSidebar();if(role==='Guest'){window.authApp?.open();window.authApp?.toggleMode('signup');}else if(role==='Free member')window.openSecureCheckout('premium.html');else if(role==='Admin')document.getElementById('admin-modal-overlay').style.display='flex';else window.authApp?.open();};
         }
         document.addEventListener('DOMContentLoaded', updateExamUI);
     </script>
@@ -1365,7 +1402,7 @@ body.account-open{overflow:hidden}
         import {plusEmailKey,isAdminUser,studyMembership,loadPlusGrant} from './roles.mjs';
         import {dayKey,validDaily,demoTestId} from './free-access.mjs';
         import {createTour} from './onboarding.mjs?v=3';
-        import {buildFmgePaperCache,validateFmgeCache} from './paper-cache.mjs';
+        import {buildFmgePaperCache,validateFmgeCache,buildFmgeCatalog,validFmgeCatalog} from './paper-cache.mjs?v=2';
         import {indexedQuiz} from './study-index.mjs';
         import {questionRefId} from './fmge-ids.mjs';
         import {FMGE_SESSIONS, fmgePaperQuestions, dedupeFmgePool} from './fmge-live-test.mjs?v=13';
@@ -1472,6 +1509,7 @@ body.account-open{overflow:hidden}
             function summary(id,value){const el=document.getElementById(id);el.textContent=value||'Not provided';el.classList.toggle('unset',!value);}
             function refreshSummary(){
                 document.getElementById('profile-heading').textContent=profile.fullName||user.displayName||(user.email||'Member').split('@')[0];
+                if(current()&&profile.fullName)document.querySelector('.user-info h3').textContent=profile.fullName;
                 summary('profile-summary-name',profile.fullName);summary('profile-summary-email',user.email);summary('profile-summary-phone',profile.phone);
                 summary('profile-summary-location',[profile.city,profile.country].filter(Boolean).join(', '));summary('profile-summary-institution',profile.institution);summary('profile-summary-stage',profile.stage);summary('profile-summary-exam',profile.targetExam);
             }
@@ -1631,6 +1669,13 @@ body.account-open{overflow:hidden}
         };
         
         let demoRenderVersion=0,testCatalogHistory=[],testCatalogExam=null;
+        let fmgeCatalog=null,fmgeCatalogReadUntil=0,fmgeCatalogPending=false;
+        function loadFmgeCatalog(){
+            if(selectedExam!=='FMGE'||!document.getElementById('view-tests').classList.contains('active')||fmgeCatalogPending||Date.now()<fmgeCatalogReadUntil)return;
+            fmgeCatalogPending=true;fmgeCatalogReadUntil=Date.now()+300000;
+            get(ref(db,'public_fmge_catalog')).then(snap=>{fmgeCatalog=validFmgeCatalog(snap.val());}).catch(()=>{fmgeCatalog=null;}).finally(()=>{fmgeCatalogPending=false;if(selectedExam==='FMGE'&&document.getElementById('view-tests').classList.contains('active'))window.renderTestsTab(testCatalogHistory);});
+        }
+        function fmgeCount(id){return fmgeCatalog&&Date.now()-fmgeCatalog.updatedAt<=7*86400000&&Object.hasOwn(fmgeCatalog.papers,id)?fmgeCatalog.papers[id]:null;}
         const testAction=(label,action,secondary=false)=>{const button=document.createElement('button');button.type='button';button.className=secondary?'test-action-secondary':'test-action-primary';button.textContent=label;button.onclick=()=>action(button);return button;};
         function savedTestOnDevice(id){
             const uid=auth.currentUser?.uid;if(!uid)return false;
@@ -1679,14 +1724,15 @@ body.account-open{overflow:hidden}
                 if(currentYear!==entry.year){currentYear=entry.year;const heading=document.createElement('h3');heading.className='test-year';heading.textContent=entry.year;container.append(heading);}
                 const attempt=testAttempt(testCatalogHistory,entry.id),card=document.createElement('article');card.className='test-card';
                 const info=document.createElement('div');info.className='test-card-info';
-                const copy=document.createElement('div'),title=document.createElement('h4'),meta=document.createElement('p');title.className='test-card-name';title.textContent=entry.title;meta.className='test-meta';meta.textContent=entry.fmge?'Question count checked when opened · +1 / 0':entry.count+' MCQs · '+entry.time+' min';copy.append(title,meta);info.append(copy);
+                const copy=document.createElement('div'),title=document.createElement('h4'),meta=document.createElement('p');title.className='test-card-name';title.textContent=entry.title;meta.className='test-meta';const count=entry.fmge?fmgeCount(entry.id):entry.count;meta.textContent=entry.fmge?(count===null?'Previous-year paper · +1 / 0':count===0?'Not available yet':count+' MCQs · '+count+' min · +1 / 0'):entry.count+' MCQs · '+entry.time+' min';copy.append(title,meta);if(entry.fmge&&count!==null){const tag=document.createElement('span');tag.className='fmge-status '+(count===150?'complete':count===0?'unavailable':'partial');tag.textContent=count===150?'Complete':count===0?'Coming soon':'Partial paper';copy.append(tag);}info.append(copy);
                 if(!pro||state!=='new'){const badge=document.createElement('span');badge.className='test-state '+(!pro?'locked':state);badge.textContent=!pro?'PRO · Locked':state==='resume'?'In progress':'Completed';info.append(badge);}
                 card.append(info);const actions=document.createElement('div');actions.className='test-actions';
                 const start=(button,reviewId)=>entry.fmge?window.startLiveFmgePaper(button,entry.session,entry.part,reviewId):window.navigateToTest(entry.file,reviewId);
-                if(!pro)actions.append(testAction(uid?'Unlock test':'Unlock with Pro',openLockedTest));
+                if(entry.fmge&&count===0&&!attempt){const button=testAction('Coming soon',()=>{});button.disabled=true;actions.append(button);}
+                else if(!pro)actions.append(testAction(uid?'Unlock test':'Unlock with Pro',openLockedTest));
                 else{
                     if(attempt)actions.append(testAction('Review',button=>start(button,attempt.id),true));
-                    actions.append(testAction(state==='resume'?'Resume':attempt?'Reattempt':entry.fmge?'Check & start':'Start test',button=>start(button)));
+                    const action=testAction(state==='resume'?'Resume':attempt?'Reattempt':'Start test',button=>start(button));if(entry.fmge&&count===0)action.disabled=true;actions.append(action);
                 }
                 card.append(actions);container.append(card);
             }
@@ -1697,13 +1743,13 @@ body.account-open{overflow:hidden}
             const yearSelect=document.getElementById('test-year-filter');
             if(testCatalogExam!==selectedExam){testCatalogExam=selectedExam;yearSelect.replaceChildren(new Option('All years',''));for(const year of [...new Set(entries.map(x=>x.year))])yearSelect.append(new Option(year,year));document.getElementById('test-search').value='';document.getElementById('test-status-filter').value='';}
             document.getElementById('test-catalog-title').textContent=({'NEET-PG':'NEET PG','INICET':'INI-CET','FMGE':'FMGE','UPSC-CMS':'UPSC CMS'}[selectedExam]||selectedExam)+' Test Series';
-            document.getElementById('test-fmge-note').hidden=selectedExam!=='FMGE';
+            document.getElementById('test-fmge-note').hidden=true;
             const stats=document.getElementById('test-catalog-stats');stats.replaceChildren();
             const values=[[entries.length,selectedExam==='FMGE'?'Listed papers':'Papers']];
-            if(selectedExam!=='FMGE')values.push([entries.reduce((sum,x)=>sum+x.count,0).toLocaleString(),'MCQs']);
+            if(selectedExam!=='FMGE')values.push([entries.reduce((sum,x)=>sum+x.count,0).toLocaleString(),'MCQs']);else if(entries.every(e=>fmgeCount(e.id)!==null)){values[0]=[entries.filter(e=>fmgeCount(e.id)>0).length,'Available papers'];values.push([entries.reduce((sum,e)=>sum+fmgeCount(e.id),0).toLocaleString(),'MCQs']);}
             if(auth.currentUser)values.push([entries.filter(x=>testAttempt(testCatalogHistory,x.id)).length,'Completed']);
             for(const [value,label] of values){const stat=document.createElement('div');stat.className='test-stat';const strong=document.createElement('strong'),span=document.createElement('span');strong.textContent=value;span.textContent=label;stat.append(strong,span);stats.append(stat);}
-            renderCatalogList();void renderDemoCard(testCatalogHistory,version,selectedExam);
+            renderCatalogList();loadFmgeCatalog();void renderDemoCard(testCatalogHistory,version,selectedExam);
         };
         for(const id of ['test-search','test-year-filter','test-status-filter'])document.getElementById(id).addEventListener(id==='test-search'?'input':'change',renderCatalogList);
 
@@ -1751,154 +1797,75 @@ body.account-open{overflow:hidden}
             setTimeout(()=>{if(reads.get(key)===entry) reads.delete(key);},30000);
             return entry.promise;
         }
-        let chartPromise;
-        function loadCharts() {
-            if (window.Chart) return Promise.resolve();
-            if (!chartPromise) chartPromise = new Promise((resolve,reject)=>{
-                const script = document.createElement('script');
-                script.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js';
-                script.onload = resolve;
-                script.onerror = ()=>{script.remove(); chartPromise=null; reject(new Error('Charts unavailable'));};
-                document.head.appendChild(script);
-            });
-            return chartPromise;
-        }
-        let performanceRequest = 0;
-        window.renderPerformance = async function(uid) {
-            const container = document.getElementById('performance-list');
-            const exam = selectedExam, request = ++performanceRequest;
-            const current = () => request === performanceRequest && auth.currentUser?.uid === uid && selectedExam === exam;
-            try {
-                const historySnap = await cachedRead(uid,`users/${uid}/testHistory`);
-                if (!current()) return;
-                const historyArr = recordsForExam(historySnap.val(),AVAILABLE_TESTS,exam);
-                window.renderTestsTab(historyArr);
-                if (!document.getElementById('view-performance').classList.contains('active')) return;
-                let totalCorrect = 0; let totalWrong = 0; let totalSkipped = 0;
-                let scoreLabels = []; let scoreData = [];
-                historyArr.forEach(record => {
-                    totalCorrect += record.correct || 0;
-                    totalWrong += record.wrong || 0;
-                    totalSkipped += record.skipped || 0;
-                });
-                
-                const recentTests = historyArr.slice(0, 5).reverse();
-                recentTests.forEach(t => {
-                    scoreLabels.push(String(t.title || 'Test').substring(0, 10));
-                    scoreData.push(t.accuracy);
-                });
-                
-                const solvedSnap = await cachedRead(uid,`users/${uid}/solved/${exam.toLowerCase()}`);
-                if (!current()) return;
-                const solvedData = solvedSnap.val() || {};
-                
-                let subjectHtml = `<h3 style="color:var(--app-blue); font-size:1.1rem; margin-top:30px; margin-bottom:15px;"><i class="fas fa-bullseye" style="color:var(--app-gold);"></i> Subject Mastery</h3><div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:15px; margin-bottom: 30px;">`;
-                
-                const subjects = Object.keys(solvedData);
-                if(subjects.length === 0) {
-                    subjectHtml += `<div style="color:#64748b; font-size:0.9rem; grid-column: 1 / -1; background: white; padding: 20px; border-radius: 12px; text-align: center; border: 1px dashed #cbd5e1;">No QBank data available yet. Start practicing to generate your mastery profile!</div>`;
-                } else {
-                    subjects.sort().forEach(sub => {
-                        const qList = Object.values(solvedData[sub]);
-                        const total = qList.length;
-                        const correct = qList.filter(q => q.correct).length;
-                        const acc = Math.round((correct / total) * 100) || 0;
-                        
-                        let color = '#ef4444'; let bgLight = '#fef2f2';
-                        if(acc >= 75) { color = '#22c55e'; bgLight = '#f0fdf4'; }
-                        else if(acc >= 50) { color = '#eebb4d'; bgLight = '#fffbeb'; }
-                        const formattedSub = sub.replace(/-/g, ' ');
-                        subjectHtml += `
-                        <div style="background:white; border-radius:12px; padding:15px; border:1px solid #e2e8f0; box-shadow:0 4px 15px rgba(0,0,0,0.02); transition: 0.2s;">
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                                <strong style="text-transform:capitalize; color:var(--app-blue); font-size:0.9rem;">${escapeHTML(formattedSub)}</strong>
-                                <span style="font-weight:900; color:${color}; font-size:1rem; background:${bgLight}; padding:4px 8px; border-radius:8px;">${acc}%</span>
-                            </div>
-                            <div style="width:100%; background:#f1f5f9; border-radius:10px; height:8px; overflow:hidden;">
-                                <div style="width:${acc}%; background:${color}; height:100%; border-radius:10px; transition: width 1s ease-in-out;"></div>
-                            </div>
-                            <div style="font-size:0.75rem; color:#64748b; margin-top:10px; font-weight: 600;">
-                                <i class="fas fa-check" style="color:#22c55e;"></i> ${correct} / ${total} Correct
-                            </div>
-                        </div>`;
-                    });
-                }
-                subjectHtml += `</div>`;
-                let html = `
-                <div class="chart-dashboard">
-                    <div class="chart-box">
-                        <h3>Overall Mock Accuracy</h3>
-                        <div style="width: 100%; max-width: 200px;"><canvas id="accChart"></canvas></div>
-                    </div>
-                    <div class="chart-box">
-                        <h3>Recent Mock Scores</h3>
-                        <div style="width: 100%;"><canvas id="scoreChart"></canvas></div>
-                    </div>
-                </div>
-                
-                ${subjectHtml}
-                
-                <h3 style="color:var(--app-blue); font-size:1.1rem; margin-bottom:15px;"><i class="fas fa-history" style="color:var(--app-gold);"></i> Test History Log</h3>`;
-                
-                historyArr.forEach(record => {
-                    html += `
-                    <div style="background:white; border-radius:12px; padding:20px; margin-bottom:15px; border:1px solid #e2e8f0; box-shadow:0 2px 10px rgba(0,0,0,0.02);">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; border-bottom:1px solid #f1f5f9; padding-bottom:10px;">
-                            <div style="font-weight:800; color:var(--app-blue); font-size:1rem;">${escapeHTML(record.title)}</div>
-                            <div style="font-size:0.8rem; color:#64748b; font-weight:600; background:#f8fafc; padding:4px 10px; border-radius:6px;">${escapeHTML(record.date)}</div>
-                        </div>
-                        <div style="display:flex; justify-content:space-between; text-align:center;">
-                            <div>
-                                <div style="font-size:1.2rem; font-weight:800; color:var(--app-blue);">${escapeHTML(record.score)}</div>
-                                <div style="font-size:0.7rem; font-weight:700; color:#64748b; text-transform:uppercase;">Score</div>
-                            </div>
-                            <div>
-                                <div style="font-size:1.2rem; font-weight:800; color:#16a34a;">${escapeHTML(record.accuracy)}%</div>
-                                <div style="font-size:0.7rem; font-weight:700; color:#64748b; text-transform:uppercase;">Accuracy</div>
-                            </div>
-                            <div>
-                                <div style="font-size:1.2rem; font-weight:800; color:#ef4444;">${escapeHTML(record.wrong)}</div>
-                                <div style="font-size:0.7rem; font-weight:700; color:#64748b; text-transform:uppercase;">Incorrect</div>
-                            </div>
-                        </div>
-                    </div>`;
-                });
-                
-                if(window.accChartInstance) window.accChartInstance.destroy();
-                if(window.scoreChartInstance) window.scoreChartInstance.destroy();
-                container.innerHTML = html;
-                if (!historyArr.length) {
-                    container.querySelector('.chart-dashboard').innerHTML = '<p>No test attempts yet. Your QBank mastery is shown below.</p>';
-                    return;
-                }
-                try { await loadCharts(); } catch {
-                    if(current()) container.querySelector('.chart-dashboard').textContent = 'Charts unavailable. Your history and mastery remain available below.';
-                    return;
-                }
-                if(!current()) return;
-                const ctxAcc = document.getElementById('accChart').getContext('2d');
-                window.accChartInstance = new Chart(ctxAcc, {
-                    type: 'doughnut',
-                    data: {
-                        labels: ['Correct', 'Incorrect', 'Skipped'],
-                        datasets: [{ data: [totalCorrect, totalWrong, totalSkipped], backgroundColor: ['#22c55e', '#ef4444', '#cbd5e1'], borderWidth: 0 }]
-                    },
-                    options: { cutout: '75%', responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: {family: 'Inter'} } } } }
-                });
-                const ctxScr = document.getElementById('scoreChart').getContext('2d');
-                window.scoreChartInstance = new Chart(ctxScr, {
-                    type: 'bar',
-                    data: {
-                        labels: scoreLabels,
-                        datasets: [{ label: 'Accuracy %', data: scoreData, backgroundColor: '#0f2b52', borderRadius: 4 }]
-                    },
-                    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100, ticks: {font: {family:'Inter'}} }, x: { ticks: {font: {family:'Inter', size:10}} } } }
-                });
-            } catch (e) {
-                console.log(e);
-                if(!current()) return;
-                container.innerHTML = '<div style="text-align:center; padding:40px; color:#ef4444;">Failed to load analytics.</div>';
+        let performanceRequest=0,analyticsView='qbank';
+        const finiteNumber=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
+        const subjectName=key=>({'cfm':'Community Medicine (CFM)','ent':'ENT','fmt':'Forensic Medicine','obg':'Obstetrics & Gynaecology','pediatrics':'Paediatrics','paediatrics':'Paediatrics'}[key]||key.replace(/[-_]/g,' ').replace(/\b\w/g,c=>c.toUpperCase()));
+        const metric=(label,value)=>'<div class="analytics-metric"><span>'+escapeHTML(label)+'</span><strong>'+escapeHTML(value??'—')+'</strong></div>';
+        const percent=(correct,total)=>total?Math.round(100*correct/total)+'%':'—';
+        function historyCard(record,exam){
+            const card=document.createElement('article');card.className='analytics-history';
+            const correct=finiteNumber(record.correct),wrong=finiteNumber(record.wrong),skipped=finiteNumber(record.skipped),score=finiteNumber(record.score),max=finiteNumber(record.maxScore),accuracy=finiteNumber(record.accuracy);
+            const attempted=correct!==null&&wrong!==null?correct+wrong:null;
+            card.innerHTML='<div class="analytics-history-head"><strong>'+escapeHTML(record.title||'Test')+'</strong><span class="analytics-caption">'+escapeHTML(record.date||'')+'</span></div><div class="analytics-grid">'+metric('Score',score===null?'—':max===null?score:score+' / '+max)+metric('Accuracy',accuracy===null?'—':accuracy+'%')+metric('Attempted',attempted)+metric('Correct',correct)+metric('Incorrect',wrong)+metric('Skipped',skipped)+'</div>';
+            const entry=catalogEntries(exam).find(e=>e.id===record.testFile),validId=/^[A-Za-z0-9_-]+$/.test(record.id),actions=document.createElement('div');actions.className='test-actions';
+            if(entry&&validId&&window.isUserPro===true){
+                const launch=(btn,review)=>entry.fmge?window.startLiveFmgePaper(btn,entry.session,entry.part,review):window.navigateToTest(entry.file,review);
+                if(record.answers)actions.append(testAction('Review answers',btn=>launch(btn,record.id),true));
+                actions.append(testAction('Reattempt',btn=>launch(btn)));
+            }else if(record.kind==='demo'&&validId&&record.answers){
+                actions.append(testAction('Review demo',()=>location.href='test-engine.html?demoExam='+encodeURIComponent(exam.toLowerCase())+'&reviewId='+encodeURIComponent(record.id),true));
             }
+            if(actions.childElementCount)card.append(actions);
+            else{const note=document.createElement('p');note.className='analytics-caption';note.textContent='Saved result. Review is available for supported papers with retained answers.';card.append(note);}
+            return card;
+        }
+        window.renderPerformance=async function(uid){
+            const container=document.getElementById('performance-list'),exam=selectedExam,request=++performanceRequest;
+            const current=()=>request===performanceRequest&&auth.currentUser?.uid===uid&&selectedExam===exam;
+            try{
+                if(document.getElementById('view-performance').classList.contains('active'))container.innerHTML='<div class="analytics-empty">Loading your performance…</div>';
+                const historySnap=await cachedRead(uid,'users/'+uid+'/testHistory');
+                if(!current())return;
+                const historyArr=recordsForExam(historySnap.val(),AVAILABLE_TESTS,exam);
+                window.renderTestsTab(historyArr);
+                if(!document.getElementById('view-performance').classList.contains('active'))return;
+                const solvedSnap=await cachedRead(uid,'users/'+uid+'/solved/'+exam.toLowerCase());
+                if(!current()||!document.getElementById('view-performance').classList.contains('active'))return;
+                const solved=solvedSnap.val()||{},subjects=[];
+                for(const [key,values] of Object.entries(solved)){
+                    if(!values||typeof values!=='object')continue;
+                    const records=Object.values(values).filter(q=>q&&typeof q.correct==='boolean');
+                    if(!records.length)continue;
+                    const correct=records.filter(q=>q.correct===true).length;
+                    subjects.push({key,name:subjectName(key),correct,total:records.length,wrong:records.length-correct,accuracy:Math.round(correct/records.length*100)});
+                }
+                subjects.sort((a,b)=>a.name.localeCompare(b.name));
+                const total=subjects.reduce((n,q)=>n+q.total,0),correct=subjects.reduce((n,q)=>n+q.correct,0);
+                if(window.accChartInstance){window.accChartInstance.destroy();window.accChartInstance=null;}
+                if(window.scoreChartInstance){window.scoreChartInstance.destroy();window.scoreChartInstance=null;}
+                container.innerHTML='<div class="analytics-tabs" role="group" aria-label="Analytics view"><button type="button" data-analytics-view="qbank">QBank</button><button type="button" data-analytics-view="tests">Tests</button></div><section id="analytics-qbank"></section><section id="analytics-tests"></section>';
+                const qbank=container.querySelector('#analytics-qbank'),tests=container.querySelector('#analytics-tests');
+                qbank.innerHTML='<div class="analytics-grid">'+metric('Accuracy',percent(correct,total))+metric('Questions attempted',total)+metric('Correct',correct)+metric('Incorrect',total-correct)+'</div><h3>Subject-wise accuracy</h3><p class="analytics-caption">Latest saved answer per subject; multi-tagged questions may appear in more than one subject. Accuracy is not syllabus completion.</p>';
+                if(!subjects.length)qbank.insertAdjacentHTML('beforeend','<div class="analytics-empty">No QBank attempts yet. Start practicing to see your progress.</div>');
+                for(const sub of subjects){
+                    const color=sub.accuracy>=75?'#16a34a':sub.accuracy>=50?'#ca931b':'#dc2626';
+                    const node=document.createElement('article');node.className='analytics-subject';
+                    node.innerHTML='<div class="analytics-subject-head"><strong>'+escapeHTML(sub.name)+'</strong><strong style="color:'+color+'">'+sub.accuracy+'%</strong></div><div class="analytics-bar"><span style="width:'+sub.accuracy+'%;background:'+color+'"></span></div><p class="analytics-caption">'+sub.correct+' / '+sub.total+' correct'+(sub.total<10?' · Limited practice data':'')+'</p>';
+                    qbank.append(node);
+                }
+                const focus=subjects.filter(q=>q.wrong>0).sort((a,b)=>b.wrong-a.wrong||a.accuracy-b.accuracy)[0];
+                if(focus){const rev=document.createElement('div');rev.className='analytics-revision';rev.innerHTML='<strong>Recommended revision</strong><p class="analytics-caption">'+escapeHTML(focus.name)+' · '+focus.wrong+' incorrect saved answers</p>';rev.append(testAction('Practice subject',()=>window.navigateToSubject(focus.key)));qbank.append(rev);}
+                const validTests=historyArr.filter(t=>finiteNumber(t.correct)!==null&&finiteNumber(t.wrong)!==null);
+                const tc=validTests.reduce((n,t)=>n+t.correct,0),tw=validTests.reduce((n,t)=>n+t.wrong,0);
+                tests.innerHTML='<div class="analytics-grid">'+metric('Test attempts',historyArr.length)+metric('Mock accuracy',percent(tc,tc+tw))+metric('Correct',validTests.length?tc:null)+metric('Incorrect',validTests.length?tw:null)+'</div>';
+                const recent=historyArr.filter(t=>finiteNumber(t.accuracy)!==null).slice(0,5).reverse();
+                if(recent.length){const trend=document.createElement('section');trend.className='analytics-panel';trend.style.marginTop='12px';trend.innerHTML='<strong>Recent test accuracy</strong>';for(const t of recent){const n=document.createElement('div');const a=Math.max(0,Math.min(100,t.accuracy));n.innerHTML='<div class="analytics-subject-head"><span class="analytics-caption">'+escapeHTML(t.title||'Test')+'</span><span class="analytics-caption">'+a+'%</span></div><div class="analytics-bar"><span style="width:'+a+'%;background:#102b50"></span></div>';trend.append(n);}tests.append(trend);}
+                tests.insertAdjacentHTML('beforeend','<h3>Test history</h3>');
+                if(!historyArr.length)tests.insertAdjacentHTML('beforeend','<div class="analytics-empty">No test attempts yet. Choose a paper from the Tests tab.</div>');
+                for(const record of historyArr)tests.append(historyCard(record,exam));
+                const choose=view=>{analyticsView=view;qbank.hidden=view!=='qbank';tests.hidden=view!=='tests';for(const btn of container.querySelectorAll('[data-analytics-view]'))btn.setAttribute('aria-pressed',String(btn.dataset.analyticsView===view));};
+                for(const btn of container.querySelectorAll('[data-analytics-view]'))btn.onclick=()=>choose(btn.dataset.analyticsView);choose(analyticsView);
+            }catch(e){console.debug('Analytics unavailable',e);if(current())container.innerHTML='<div class="analytics-empty">Unable to load analytics. Reopen this tab to retry.</div>';}
         };
 
         window.loadDueFlashcards = async function() {
@@ -2056,11 +2023,10 @@ body.account-open{overflow:hidden}
                 if(document.getElementById('view-tests').classList.contains('active'))window.renderPerformance(user.uid);
                 
                 if (isPro) {
-                    updateSidebarDisplay(displayName, null, false, validityText); updateExamUI();
-                    if(window.isPlusUser) document.querySelector('.user-info h3').textContent=membership.grant.name+' · Plus';
+                    updateSidebarDisplay(displayName,membership.admin?'Admin':membership.plus?'Plus member':'Pro member',validityText); updateExamUI();
                     if(loginBtn) loginBtn.style.display = 'none'; if(payBtn) payBtn.style.display = 'none';
                 } else {
-                    updateSidebarDisplay(displayName, 'Expired/Free Plan', true, null); updateExamUI();
+                    updateSidebarDisplay(displayName,'Free member','Explore free features'); updateExamUI();
                     if(loginBtn) loginBtn.style.display = 'none'; if(payBtn) payBtn.style.display = 'block'; 
                 }
                 setAuthGate(null);if(new URLSearchParams(location.search).get('account')==='1'){window.authApp.open();}else tour.maybeOpen(user.uid);
@@ -2068,7 +2034,7 @@ body.account-open{overflow:hidden}
                 window.isUserPro = false;
                 window.currentUserUid = null;
                 if(adminFab) adminFab.style.display = "none";
-                updateSidebarDisplay('Guest', 'Explore freely', false, null); updateExamUI();
+                updateSidebarDisplay('Guest','Guest','Explore freely'); updateExamUI();
                 document.getElementById('user-streak-badge').style.display='none';
                 document.getElementById('inline-due-badge').style.display='none';
                 document.getElementById('qotd-content').style.display='none';
@@ -2180,14 +2146,15 @@ body.account-open{overflow:hidden}
                 const preview=records.map(p=>p.title+': '+p.count+'/150').join('\n');
                 const bytes=new TextEncoder().encode(JSON.stringify(complete)).length;
                 status.textContent=preview+'\nEstimated new cache payload: '+(bytes/1e6).toFixed(2)+' MB.';
-                if(!complete.length||!confirm('Build '+complete.length+' complete paper caches (~'+(bytes/1e6).toFixed(2)+' MB)? Incomplete papers are not cached. Existing question banks stay unchanged.'))return;
-                for(const paper of complete){
+                if(!confirm('Refresh FMGE availability and '+complete.length+' complete paper caches (~'+(bytes/1e6).toFixed(2)+' MB)? Existing question banks stay unchanged.'))return;
+                for(const paper of records){
                     if(auth.currentUser?.uid!==user.uid)throw new Error('Admin session changed');
-                    await set(ref(db,'test_papers/fmge/'+paper.id),{...paper,builtAt:Date.now()});
-                    saved++;
+                    await set(ref(db,'test_papers/fmge/'+paper.id),paper.count===150?{...paper,builtAt:Date.now()}:null);
+                    if(paper.count===150)saved++;
                     status.textContent=preview+'\nSaved '+saved+'/'+complete.length+' caches.';
                 }
-                status.textContent=preview+'\nCompleted '+saved+' caches. Test launches now try these first.';
+                await set(ref(db,'public_fmge_catalog'),buildFmgeCatalog(records));
+                status.textContent=preview+'\nCompleted '+saved+' caches and refreshed availability.';fmgeCatalogReadUntil=0;
             } catch(err){status.textContent='Stopped after '+saved+' successful cache writes: '+err.message;}
             finally{btn.disabled=false;}
         };
