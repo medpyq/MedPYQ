@@ -210,6 +210,8 @@
         
         // --- 2. DATA (WITH MONTHS ADDED FOR FIREBASE CALCULATION) ---
         let profileLoadEpoch=0,countrySelectionEpoch=0;
+        const historyOnly=new URLSearchParams(location.search).get('history')==='1';
+        if(historyOnly){document.getElementById('view-country').classList.add('hidden');const back=document.querySelector('.back-btn');back.href='index.html?account=1';back.innerHTML='<i class="fa-solid fa-arrow-left" aria-hidden="true"></i> My Account';}
         
         const plansIndia = [
             { id: 'in_1m', name: '1 Month', desc: 'Quick Revision', price: 29, display: '₹29', badge: '', months: 1 },
@@ -281,6 +283,13 @@
             if(previousUid&&previousUid!==user?.uid){selectedCountry='';selectedPlan=null;countrySelectionEpoch++;}
             document.getElementById('save-checkout-profile').checked=false;
             watchPaymentHistory(user);
+            if(historyOnly){
+                currentUserEmail=user?.email||'';currentUserUid=user?.uid||'';
+                document.getElementById('view-country').classList.add('hidden');
+                document.getElementById('view-pricing').classList.add('hidden');
+                document.getElementById('view-auth-warning').classList.toggle('hidden',!!user);
+                return;
+            }
             if (user) {
                 currentUserEmail = user.email;
                 currentUserUid = user.uid;
