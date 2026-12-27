@@ -373,6 +373,7 @@
         import {questionRefId} from './fmge-ids.mjs';
         import {studyMembership} from "./roles.mjs";
         import {validDemo,demoTestId} from "./free-access.mjs";
+        import {loadProtectedPaper} from './protected-papers.mjs';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
@@ -523,10 +524,7 @@
                         config.marksCorrect = 4; config.marksWrong = 1;
                     }
                 } else {
-                    if (!testFileName || !/^[a-zA-Z0-9_-]+\.json$/.test(testFileName)) throw new Error('Invalid test file');
-                    const response = await fetch(testFileName);
-                    if (!response.ok) throw new Error('Test file not found');
-                    questions = await response.json();
+                    questions = await loadProtectedPaper(testFileName,async path=>(await get(ref(db,path))).val());
                 }
                 if (!Array.isArray(questions) || !questions.length || questions.some(q=>!q || !Array.isArray(q.options))) throw new Error('No valid questions');
                 questions.forEach((q,i) => { if(!q.uid) q.uid = questionRefId(q,"Q"+i); });

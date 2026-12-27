@@ -8,6 +8,7 @@ import {getDatabase,ref,get,update} from 'https://www.gstatic.com/firebasejs/11.
 import {isAdminUser} from './roles.mjs';
 import {EXAMS,buildDailySchedule,demoRecord,demoMeta,dayKey} from './free-access.mjs';
 import {AVAILABLE_TESTS} from './test-catalog.mjs';
+import {loadProtectedPaper} from './protected-papers.mjs';
 import {FMGE_SESSIONS,fmgePaperQuestions} from './fmge-live-test.mjs';
 import {fmgeTestId} from './app-core.mjs';
 import {SUBJECT_KEYS,readCorrections,refreshCorrections} from './question-sync.mjs';
@@ -27,7 +28,7 @@ async function publish(kind){
    const exam=$('demo-exam').value,paper=papers(exam).find(p=>p.id===$('paper').value);if(!paper)throw Error('Select a paper');
    let questions;
    if(exam==='fmge'){try{questions=validateFmgeCache(await read('test_papers/fmge/'+paper.id),paper.session,paper.part);}catch{}if(!questions)questions=fmgePaperQuestions(await read('question_banks/fmge'),paper.session,paper.part);}
-   else{const res=await fetch(paper.file);if(!res.ok)throw Error('Paper unavailable');questions=await res.json();}
+   else{questions=await loadProtectedPaper(paper.file,read);}
    const corrections=await readCorrections(s=>read('question_edits/'+s+'/overrides'));if(corrections.failed.length)throw Error('Could not verify current corrections');
    const corrected=refreshCorrections(questions,exam,corrections.entries);if(corrected.issues)throw Error('Conflicting correction; resolve first');
    const record=demoRecord(exam,paper,corrected.questions);
