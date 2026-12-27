@@ -42,7 +42,7 @@ test('one accessible target per interactive scene, no target in result, no exter
   }
  }
  assert.equal(TOUR_VERSION,2);assert.equal(tourSeen({version:1,completed:true}),false);
- assert.ok(TOUR_STEPS.every(s=>!/(combined study|admin|\bplus\b)/i.test(s.title+' '+s.body)));
+ assert.ok(TOUR_STEPS.every(s=>!/(combined study|admin|\bplus\b)/i.test(s.title+' '+s.where)));
 });
 test('asset failure can retry and stale reads cannot reopen after logout',async()=>{
  const {dialog,elements}=fake(),storage={getItem:()=>null,setItem(){}};
