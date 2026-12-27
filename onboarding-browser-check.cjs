@@ -2,7 +2,7 @@ const {chromium}=require('playwright');
 const fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const root=process.cwd();
 (async()=>{
-const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.MEDPYQ_CHROMIUM?{executablePath:process.env.MEDPYQ_CHROMIUM}:{})});
 const ctx=await browser.newContext({viewport:{width:360,height:740}});
 const page=await ctx.newPage();
 const errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
@@ -18,36 +18,52 @@ export async function createUserWithEmailAndPassword(a,e,p){return signInWithEma
 export async function signOut(){change(null)}
 export async function sendPasswordResetEmail(){}
 export async function sendEmailVerification(){}
-export async function updateProfile(){}
+export async function updateProfile(u,p){Object.assign(u,p);localStorage.setItem('fakeUser',JSON.stringify(u));}
 `;
 const dbStub=`
 export const getDatabase=()=>({});
 export const ref=(db,path='')=>({path});
-const read=p=>{window.__reads.push(p);if(Object.hasOwn(window.__writes,p))return window.__writes[p];if(p==='users/paid/accessLevel')return 'pro';if(p==='users/paid/planExpiry')return Date.now()+86400000;return null};
+const read=p=>{window.__reads.push(p);if(Object.hasOwn(window.__writes,p))return window.__writes[p];if(p.endsWith('/profile/accountDetails'))return JSON.parse(localStorage.getItem('test-profile:'+p)||'null');if(p==='users/paid/accessLevel')return 'pro';if(p==='users/paid/planExpiry')return Date.now()+86400000;return null};
 const snap=v=>({val:()=>v,exists:()=>v!=null,forEach:()=>{}});
 export const get=async r=>snap(read(r.path));
-export const set=async(r,v)=>{window.__writes[r.path]=v;};
+export const set=async(r,v)=>{window.__writes[r.path]=v;if(r.path.endsWith('/profile/accountDetails'))localStorage.setItem('test-profile:'+r.path,JSON.stringify(v));};
+export const update=async(r,v)=>set(r,{...(read(r.path)||{}),...v});
 export const onValue=(r,cb)=>{if(r.path.includes('active_sessions'))setTimeout(()=>cb(snap(window.__writes[r.path])),5);return ()=>{};};
 export const query=r=>r;
-export const orderByKey=()=>null,orderByChild=()=>null,equalTo=()=>null,startAt=()=>null,limitToFirst=()=>null;
+export const orderByKey=()=>null,orderByChild=()=>null,equalTo=()=>null,startAt=()=>null,limitToFirst=()=>null,limitToLast=()=>null;
 `;
 await page.route('**/*',async route=>{
  const u=new URL(route.request().url());
  if(u.hostname==='medpyq.test'){let p=path.join(root,u.pathname==='/'?'index.html':u.pathname.slice(1));if(fs.existsSync(p)&&fs.statSync(p).isFile())return route.fulfill({body:fs.readFileSync(p),contentType:p.endsWith('.mjs')||p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':'text/html'});return route.fulfill({status:404,body:''})}
+ // The real app uses Font Awesome CDN CSS for icon geometry. Keep the offline
+ // fixture clickable without downloading any third-party assets.
+ if(u.pathname.includes('/font-awesome/')&&u.pathname.endsWith('.css'))return route.fulfill({body:'.fas,.far,.fa-solid,.fa-regular{display:inline-block;width:1em;height:1em;text-align:center}',contentType:'text/css'});
  let body='';
  if(u.pathname.endsWith('firebase-app.js'))body='export const initializeApp=()=>({});export const getApps=()=>[];';
  else if(u.pathname.endsWith('firebase-auth.js'))body=authStub;
  else if(u.pathname.endsWith('firebase-database.js'))body=dbStub;
  else if(u.pathname.endsWith('firebase-analytics.js'))body='export const isSupported=async()=>false;';
+ else if(u.pathname.endsWith('firebase-functions.js'))body='export const getFunctions=()=>({});export const httpsCallable=()=>async()=>{throw Error("Payment calls are disabled in browser tests")};';
  else return route.fulfill({status:200,body:'',contentType:'text/plain'});
  return route.fulfill({body,contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}});
 });
 await page.goto('https://medpyq.test/');
-await page.getByRole('heading',{name:'Sign in to continue'}).waitFor();
-assert.equal(await page.locator('#view-home').isVisible(),false);
-assert.equal(await page.locator('#auth-box-content').getByText('Cancel',{exact:true}).count(),0);
-assert.equal(await page.evaluate(()=>window.__reads.some(s=>s.startsWith('public_qotd/'))),false);
+await page.waitForFunction(()=>window.authApp&&window.isUserPro===false);
+assert.equal(await page.locator('#view-home').isVisible(),true);
+assert.equal(await page.locator('#auth-overlay').isVisible(),false);
+assert.equal(await page.evaluate(()=>window.__reads.some(s=>/^(public_qotd|question_banks|users)\//.test(s))),false);
 assert.equal(requests.some(u=>u.includes('onboarding-visual')),false);
+await page.getByRole('button',{name:'Take a quick app tour'}).click();
+await page.locator('#tour-preview [data-tour-tap]').waitFor();
+await page.keyboard.press('Escape');
+assert.equal(await page.locator('#medpyq-tour').isVisible(),false);
+assert.equal(await page.evaluate(()=>Object.keys(window.__writes).length),0);
+await page.getByRole('button',{name:'Account / sign in'}).click();
+await page.getByRole('heading',{name:'Sign in to continue'}).waitFor();
+assert.equal(await page.locator('#auth-box-content').getByText('Cancel',{exact:true}).count(),1);
+await page.getByRole('button',{name:'Cancel',exact:true}).click();
+assert.equal(await page.locator('#auth-overlay').isVisible(),false);
+await page.getByRole('button',{name:'Account / sign in'}).click();
 await page.locator('#auth-email').fill('free@example.com');await page.locator('#auth-pass').fill('not-a-real-password');await page.getByRole('button',{name:'Sign In',exact:true}).click();
 await page.locator('#medpyq-tour[open]').waitFor();
 assert.equal(await page.locator('body').getAttribute('data-auth-gate'),null);
@@ -81,12 +97,42 @@ assert.equal(await page.locator('#medpyq-tour').isVisible(),false);
 await page.reload();await page.waitForFunction(()=>!document.body.hasAttribute('data-auth-gate'));
 assert.equal(await page.locator('#medpyq-tour').isVisible(),false);
 await page.evaluate(()=>window.replayMedpyqTour());await page.locator('#medpyq-tour[open]').waitFor();await page.keyboard.press('Escape');
-await page.evaluate(()=>window.authApp.logout());await page.getByRole('heading',{name:'Sign in to continue'}).waitFor();
-assert.equal(await page.locator('#view-home').isVisible(),false);
+// Exercise private profile persistence and checkout prefill without calling a payment API.
+await page.getByRole('button',{name:'Account / sign in'}).click();
+await page.locator('#profile-save:enabled').waitFor();
+await page.locator('#profile-name').fill('Test Student');
+await page.locator('#profile-phone').fill('+91 9999999999');
+await page.locator('#profile-city').fill('Delhi');
+await page.locator('#profile-country').selectOption('India');
+await page.locator('#profile-institution').fill('Test Medical College');
+await page.locator('#profile-stage').selectOption('MBBS student');
+await page.locator('#profile-exam').selectOption('NEET-PG');
+await page.locator('#profile-save').click();
+await page.getByText('Profile saved. Checkout will use these details.',{exact:true}).waitFor();
+assert.equal(await page.locator('#profile-email').getAttribute('readonly'),'');
+assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('test-profile:users/free/profile/accountDetails')).fullName),'Test Student');
+await page.getByRole('button',{name:'Close account'}).click();
+await page.goto('https://medpyq.test/premium.html');
+await page.getByText('Saved contact details are ready. You can edit them before paying.',{exact:true}).waitFor();
+assert.equal(await page.locator('#view-pricing').isVisible(),true);
+assert.equal(await page.locator('#inp-name').inputValue(),'Test Student');
+assert.equal(await page.locator('#inp-phone').inputValue(),'+91 9999999999');
+assert.equal(await page.locator('#inp-city').inputValue(),'Delhi');
+await page.locator('#inp-city').fill('Patna');
+assert.equal(await page.locator('#inp-city').inputValue(),'Patna');
+assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('test-profile:users/free/profile/accountDetails')).city),'Delhi');
+await page.goto('https://medpyq.test/');
+await page.waitForFunction(()=>window.authApp&&window.isUserPro===false&&!document.body.hasAttribute('data-auth-gate'));
+await Promise.all([page.waitForNavigation(),page.evaluate(()=>window.authApp.logout())]);
+await page.waitForFunction(()=>window.authApp&&window.isUserPro===false&&!document.body.hasAttribute('data-auth-gate'));
+assert.equal(await page.locator('#view-home').isVisible(),true);
+assert.equal(await page.locator('#auth-overlay').isVisible(),false);
+await page.getByRole('button',{name:'Account / sign in'}).click();
+await page.getByRole('heading',{name:'Sign in to continue'}).waitFor();
 await page.locator('#auth-email').fill('paid@example.com');await page.locator('#auth-pass').fill('not-a-real-password');await page.getByRole('button',{name:'Sign In',exact:true}).click();
 await page.locator('#medpyq-tour[open]').waitFor();assert.equal(await page.evaluate(()=>window.isUserPro),true);
 assert.equal(await page.locator('#medpyq-tour').evaluate(el=>el.getBoundingClientRect().width<=innerWidth),true);
 assert.deepEqual(errors,[]);
-console.log('PASS: mobile guest gate, no guest QOTD request, free login, account-specific walkthrough, completion, reload, replay, logout, paid login; no script errors');
+console.log('PASS: guest exploration and dismissible login, no guest private reads/writes, free/paid walkthrough, profile save, checkout prefill and edits, logout; no script errors');
 await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});
