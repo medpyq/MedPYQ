@@ -6,6 +6,7 @@ const root = dirname(fileURLToPath(import.meta.url));
 const dist = resolve(root, 'hosting-dist');
 const clientFiles = [
   "about.html",
+  "account-profile.mjs",
   "admin-free-access.html",
   "admin-importer.html",
   "admin-payments.html",

@@ -141,6 +141,8 @@
             <div id="plans-container" class="plans-container"></div>
             <div class="divider"></div>
             <div id="checkout-details" class="hidden">
+            <h2 style="font-size:1.05rem;color:#102b50;margin:0 0 8px">Your contact details</h2>
+            <p id="checkout-profile-status" role="status" class="subtext" style="font-size:.83rem;margin:0 0 14px">Your saved profile details will appear here. You can edit them before paying.</p>
 
             <div class="input-group">
                 <label class="floating-label">Account Email (Auto-filled)</label>
@@ -158,6 +160,7 @@
                 <label class="floating-label" for="inp-phone">Phone</label>
                 <input type="tel" id="inp-phone" class="premium-input" placeholder="Mobile number" autocomplete="tel" maxlength="32">
             </div>
+            <label style="display:flex;align-items:flex-start;gap:9px;font-size:.85rem;color:#475569;margin:10px 0 16px;line-height:1.4"><input type="checkbox" id="save-checkout-profile" style="accent-color:#0f2b52;margin-top:3px"> Save my edited contact details to my profile for future payments</label>
             <p style="font-size:.85rem;color:#475569;line-height:1.5">Pay securely via Razorpay. Your confirmed payment is sent automatically to the administrator for approval. Your details are included in the administrator's payment review. No separate payment form or payment ID is required.</p>
             </div>
             <p id="guest-price-note" class="subtext">Explore all plans freely. Create an account or sign in before payment.</p>
@@ -185,8 +188,9 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-        import { getDatabase, ref, onValue, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+        import { getDatabase, ref, get, update, onValue, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
         import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
+        import {COUNTRIES,accountDetailsPath,normalizeAccountDetails,validProfilePhone,checkoutContact,fillOptions} from './account-profile.mjs';
 
         // --- 1. CONFIGURATION ---
         const firebaseConfig = {
@@ -205,7 +209,7 @@
  
         
         // --- 2. DATA (WITH MONTHS ADDED FOR FIREBASE CALCULATION) ---
-        const topCountries = ["India", "United States", "United Kingdom", "Canada", "Australia", "Nepal", "Bangladesh", "UAE", "Saudi Arabia"];
+        let profileLoadEpoch=0,countrySelectionEpoch=0;
         
         const plansIndia = [
             { id: 'in_1m', name: '1 Month', desc: 'Quick Revision', price: 29, display: '₹29', badge: '', months: 1 },
@@ -272,7 +276,10 @@
                 }
             },()=>{list.textContent='Payment request status unavailable. Please refresh later.';});
         }
-        onAuthStateChanged(auth, (user) => {
+        onAuthStateChanged(auth, async (user) => {
+            const profileEpoch=++profileLoadEpoch,previousUid=currentUserUid;
+            if(previousUid&&previousUid!==user?.uid){selectedCountry='';selectedPlan=null;countrySelectionEpoch++;}
+            document.getElementById('save-checkout-profile').checked=false;
             watchPaymentHistory(user);
             if (user) {
                 currentUserEmail = user.email;
@@ -289,6 +296,23 @@
                 document.getElementById('view-pricing').classList.toggle('hidden',!selectedCountry);
                 if(!selectedCountry)populateCountries();
                 if(selectedPlan)updatePayButton();
+                const countryEpoch=countrySelectionEpoch;
+                const fields={fullName:document.getElementById('inp-name'),city:document.getElementById('inp-city'),phone:document.getElementById('inp-phone')};
+                const edited=new Set(),track=event=>edited.add(event.target.id);
+                for(const field of Object.values(fields))field.addEventListener('input',track);
+                const status=document.getElementById('checkout-profile-status');status.textContent='Loading your saved profile…';
+                try{
+                    const snapshot=await get(ref(db,accountDetailsPath(user.uid)));
+                    if(profileEpoch!==profileLoadEpoch||auth.currentUser?.uid!==user.uid)return;
+                    const profile=normalizeAccountDetails(snapshot.val(),user);
+                    for(const [key,field] of Object.entries(fields))if(!edited.has(field.id))field.value=profile[key];
+                    if(profile.country&&!selectedCountry&&countryEpoch===countrySelectionEpoch){
+                        document.getElementById('country-selector').value=profile.country;
+                        window.handleCountrySelection();
+                    }
+                    status.textContent=snapshot.exists()?'Saved contact details are ready. You can edit them before paying.':'Enter your contact details. You may save them for future payments.';
+                }catch{if(profileEpoch===profileLoadEpoch&&auth.currentUser?.uid===user.uid)status.textContent='Could not load your profile. You can still enter details manually.';}
+                finally{for(const field of Object.values(fields))field.removeEventListener('input',track);}
             } else {
                 currentUserEmail='';currentUserUid='';
                 for(const id of ['inp-email','inp-name','inp-city','inp-phone'])document.getElementById(id).value='';
@@ -304,19 +328,14 @@
 
         // --- 4. UI LOGIC ---
         function populateCountries() {
-            const select = document.getElementById('country-selector');
-            select.innerHTML = '<option value="" disabled selected>Select your country...</option>'; // Reset
-            
-            topCountries.forEach(c => { select.appendChild(new Option(c, c)); });
-            select.appendChild(new Option("──────────", "", true, true)).disabled = true;
-            
-            const otherCountries = ["Afghanistan","Argentina","Belgium","Brazil","China","Denmark","Egypt","France","Germany","Indonesia","Italy","Japan","Malaysia","Mexico","Netherlands","New Zealand","Nigeria","Philippines","Russia","Singapore","South Africa","South Korea","Spain","Sri Lanka","Sweden","Switzerland","Thailand","Turkey","Ukraine","Vietnam"];
-            otherCountries.sort().forEach(c => { if(!topCountries.includes(c)) select.appendChild(new Option(c, c)); });
-            select.value = ""; 
+            fillOptions(document.getElementById('country-selector'),COUNTRIES,'Select your country…');
         }
 
         window.handleCountrySelection = function() {
-            selectedCountry = document.getElementById('country-selector').value;
+            const country=document.getElementById('country-selector').value;
+            if(!COUNTRIES.includes(country))return;
+            countrySelectionEpoch++;
+            selectedCountry=country;
             isIndia = (selectedCountry === "India");
             document.getElementById('view-country').classList.add('hidden');
             
@@ -327,6 +346,7 @@
         }
 
         window.resetFlow = function() {
+            countrySelectionEpoch++;
             selectedCountry='';selectedPlan=null;
             document.getElementById('view-auth-warning').classList.add('hidden');
             document.getElementById('view-pricing').classList.add('hidden');
@@ -380,13 +400,17 @@
             if(!plan)return;
             if(!user){const panel=document.getElementById('view-auth-warning');panel.classList.remove('hidden');panel.scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('auth-login-email').focus({preventScroll:true});return;}
             const customer={fullName:document.getElementById('inp-name').value.trim(),city:document.getElementById('inp-city').value.trim(),phone:document.getElementById('inp-phone').value.trim(),country:selectedCountry};
-            const digits=customer.phone.replace(/\D/g,'');
-            if(!customer.fullName||!customer.city||!customer.country||!/^[+0-9 ()-]{7,32}$/.test(customer.phone)||digits.length<7||digits.length>15){alert("Please enter your full name, city and valid phone number.");return;}
+            if(!customer.fullName||!customer.city||!COUNTRIES.includes(customer.country)||!validProfilePhone(customer.phone)){alert("Please enter your full name, city and valid phone number.");return;}
             const btn = document.getElementById('btn-pay-text');
             if(btn.disabled)return;
             btn.disabled=true; btn.innerText="Connecting to Secure Gateway...";
             let order;
             try {
+                if(document.getElementById('save-checkout-profile').checked){
+                    try{await update(ref(db,accountDetailsPath(user.uid)),checkoutContact(customer));}
+                    catch{alert('Could not save the contact details. Please retry or uncheck Save my edited contact details to continue.');btn.disabled=false;updatePayButton();return;}
+                }
+                if(auth.currentUser?.uid!==user.uid||selectedPlan!==plan||selectedCountry!==customer.country)throw Error('Account or plan changed.');
                 order=(await createPaymentOrder({planId:plan.id,customer})).data;
                 if(auth.currentUser?.uid!==user.uid || !order?.orderId || order.amount!==Math.round(plan.price*100) || order.currency!==(isIndia?"INR":"USD")){
                     throw new Error("Account or price changed. Refresh before paying.");
