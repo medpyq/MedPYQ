@@ -57,7 +57,7 @@ assert.equal(await page.evaluate(()=>window.__reads.some(s=>/^(public_qotd|quest
 assert.equal(requests.some(u=>u.includes('onboarding-visual')),false);
 await page.locator('.nav-item').filter({hasText:'Tests'}).click();
 await page.getByRole('heading',{name:'NEET PG Test Series'}).waitFor();
-assert.equal(await page.getByRole('button',{name:'Create free account',exact:true}).isVisible(),true);
+assert.equal(await page.locator('#test-demo-slot').getByRole('button',{name:'Create free account',exact:true}).isVisible(),true);
 await page.locator('#test-search').fill('2024');
 assert.equal(await page.locator('#dynamic-test-list .test-card').count(),2);
 assert.equal(await page.getByRole('button',{name:'Unlock with Pro',exact:true}).count(),2);
