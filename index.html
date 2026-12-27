@@ -383,7 +383,33 @@
 <style>body[data-auth-gate] > :not(#auth-overlay):not(#reset-success-overlay):not(script){display:none!important}body[data-auth-gate] #auth-overlay{display:flex!important}</style>
 <link rel="stylesheet" href="onboarding.css?v=2">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"MedPYQ","url":"https://medpyq.com/"}</script>
-<style>#auth-box-content{max-height:calc(100dvh - 32px);overflow:auto}</style>
+<style>
+#auth-box-content{max-height:calc(100dvh - 32px);overflow:auto}
+#auth-box-content.account-profile{width:calc(100% - 28px);max-width:480px;padding:0;text-align:left;border-radius:20px;overflow-y:auto}
+.account-head{position:relative;background:linear-gradient(145deg,#102b50,#1a428a);padding:22px 20px;color:#fff}
+.account-head h2{color:white;margin:8px 0 4px;font-size:1.35rem;overflow-wrap:anywhere}
+.account-head p{color:#dbeafe;margin:0;font-size:.82rem;overflow-wrap:anywhere}
+.account-avatar{display:grid;place-items:center;width:48px;height:48px;background:#ffffff15;color:#eebb4d;border:1px solid #eebb4d;border-radius:50%;font-size:1.25rem;cursor:pointer}
+.account-close{position:absolute;right:12px;top:12px;background:#ffffff15;color:white;border:0;border-radius:50%;width:38px;height:38px;cursor:pointer;font-size:1.05rem}
+.account-membership{margin-top:12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:.8rem}
+.account-plan{background:#eebb4d;color:#102b50;padding:5px 10px;border-radius:20px;font-weight:800}
+.account-body{padding:18px 20px 22px;display:flex;flex-direction:column;gap:14px}
+ .account-body .account-section-title{font-size:.94rem;font-weight:800;color:#102b50;margin:0}
+.account-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.account-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.account-field.wide{grid-column:1/-1}
+.account-field label{font-size:.75rem;font-weight:700;color:#475569}
+.account-field input,.account-field select{width:100%;min-width:0;box-sizing:border-box;border:1px solid #dce3ed;border-radius:9px;background:white;padding:11px 10px;font:inherit;font-size:16px;color:#0f172a}
+.account-field input[readonly]{background:#f1f5f9}
+.account-meta{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:.8rem;color:#64748b}
+.account-body p.account-note{margin:0;color:#64748b;font-size:.78rem;line-height:1.4}
+.account-status{font-size:.8rem;color:#475569;min-height:1.2em}
+.account-actions{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.account-signout{border:0;background:none;color:#b91c1c;cursor:pointer;font-weight:700;padding:9px 0}
+.account-verify{border:0;background:none;color:#0f2b52;text-decoration:underline;font-weight:700;cursor:pointer;padding:0}
+.account-body .btn-primary{margin:0}
+@media(max-width:360px){.account-fields{grid-template-columns:1fr}.account-field.wide{grid-column:auto}.account-body{padding:15px}.account-head{padding:18px 15px}}
+</style>
 </head>
 <body>
     <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
@@ -926,7 +952,7 @@
     </div>
     <div id="pro-paywall-overlay">
         <div class="modal-card" style="border: 1px solid rgba(255,255,255,0.3);">
-            <div style="font-size: 40px; margin-bottom:10px;">荘</div>
+            <div style="font-size: 40px; margin-bottom:10px;"><i class="fa-solid fa-crown" style="color:#eebb4d" aria-hidden="true"></i></div>
             <h2 id="paywall-title">Unlock MedPYQ Pro</h2>
             <p id="paywall-text">Explore the app freely. Unlock full question banks, custom quizzes and mock tests with Pro, or create a free account for the daily question and demo tests.</p>
             <button class="btn-gold" id="paywall-btn-pay" onclick="window.openSecureCheckout('premium.html')" style="display:block;">View Pro Plans</button>
@@ -1085,7 +1111,7 @@
             
             if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') {
                 document.getElementById('loader-spinner').style.display = 'none';
-                document.getElementById('loader-title').innerHTML = '孱 Adblocker Detected';
+                document.getElementById('loader-title').textContent = 'Popup blocked';
                 document.getElementById('loader-msg').innerText = 'Your browser or adblocker prevented the secure checkout from opening. Please disable your adblocker or popup blocker for this site and try again.';
                 document.getElementById('loader-actions').style.display = 'flex';
             } else {
@@ -1240,7 +1266,7 @@
                     userSub.innerHTML = `
                         <div style='color: white; font-size: 0.85rem; margin-bottom: 5px;'>${safeEmail}</div>
                         <div style='color: #22c55e; font-weight: bold; margin-bottom: 8px;'>Validity: ${validityDays}</div>
-                        <button onclick="window.openSecureCheckout('premium.html')" style="background: var(--app-gold); color: var(--app-blue); border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.75rem; font-weight: 800; cursor: pointer; text-transform: uppercase; width: 100%; text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">Extend</button>
+                        <button onclick="event.stopPropagation();window.openSecureCheckout('premium.html')" style="background: var(--app-gold); color: var(--app-blue); border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.75rem; font-weight: 800; cursor: pointer; text-transform: uppercase; width: 100%; text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">Extend</button>
                     `; 
                 }
             } else {
@@ -1248,7 +1274,7 @@
                 if(userSub) { 
                     userSub.innerHTML = `
                         <div style="margin-bottom: 5px;">${statusText}</div>
-                        <button onclick="window.openSecureCheckout('premium.html')" style="background: var(--app-gold); color: var(--app-blue); border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.75rem; font-weight: 800; cursor: pointer; text-transform: uppercase; width: 100%; text-align: center; margin-top: 5px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">荘 Upgrade to Pro</button>
+                        <button onclick="event.stopPropagation();window.openSecureCheckout('premium.html')" style="background: var(--app-gold); color: var(--app-blue); border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.75rem; font-weight: 800; cursor: pointer; text-transform: uppercase; width: 100%; text-align: center; margin-top: 5px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);"><i class="fa-solid fa-crown" aria-hidden="true"></i> Upgrade to Pro</button>
                     `; 
                     userSub.className = isExpired ? 'auth-status-expired' : 'auth-status-active'; 
                 }
@@ -1259,6 +1285,7 @@
     
     <script type="module">
         import {fmgeTestId, recordsForExam, mapLimit, shuffle, escapeHTML} from './app-core.mjs';
+        import {COUNTRIES,STUDY_STAGES,EXAMS,accountDetailsPath,normalizeAccountDetails,validProfilePhone,fillOptions} from './account-profile.mjs';
         import {storeHandoff,applyCorrection,correctionFor} from './question-sync.mjs';
         import {plusEmailKey,isAdminUser,studyMembership,loadPlusGrant} from './roles.mjs';
         import {dayKey,validDaily,demoTestId} from './free-access.mjs';
@@ -1297,7 +1324,7 @@
         const tour=createTour({dialog:document.getElementById('medpyq-tour'),currentUser:()=>auth.currentUser,read:async uid=>(await get(ref(db,'users/'+uid+'/preferences/onboardingV2'))).val(),write:(uid,record)=>set(ref(db,'users/'+uid+'/preferences/onboardingV2'),record)});
         window.replayMedpyqTour=()=>tour.replay();
         window.openRecallFromHome=()=>{if(!auth.currentUser){window.authApp.open();return;}if(window.isUserPro!==true){document.getElementById('pro-paywall-overlay').style.display='flex';return;}location.href='recall-engine.html';};
-        gateOverlay.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();document.getElementById('btn-action-primary')?.click();}});
+        gateOverlay.addEventListener('keydown',event=>{const action=document.getElementById('btn-action-primary');if(action&&event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();action.click();}});
         
         import("https://www.gstatic.com/firebasejs/11.0.2/firebase-analytics.js")
             .then((analyticsModule) => {
@@ -1324,10 +1351,77 @@
             const now=Date.now();profileTapTimes=profileTapTimes.filter(t=>now-t<3500);profileTapTimes.push(now);
             if(profileTapTimes.length>=5){profileTapTimes=[];window.openCombinedStudy();}
         };
+        let accountMembership=null,accountProfileRequest=0;
+        const accountFieldIds={fullName:'profile-name',phone:'profile-phone',city:'profile-city',country:'profile-country',institution:'profile-institution',stage:'profile-stage',targetExam:'profile-exam'};
+        async function renderAccountProfile(container,user){
+            const request=++accountProfileRequest;
+            const membership=accountMembership;
+            const label=membership?.admin?'Administrator':membership?.plus?'Plus member':membership?.paid?'Pro member':'Free member';
+            const validUntil=membership?.admin?'Lifetime access':membership?.plus?'Until '+new Date(membership.grant.expiresAt).toLocaleDateString():membership?.paid&&membership.expiry?'Until '+new Date(membership.expiry).toLocaleDateString():'';
+            const since=user.metadata?.creationTime?new Date(user.metadata.creationTime).toLocaleDateString(undefined,{month:'short',year:'numeric'}):'';
+            container.classList.add('account-profile');
+            container.innerHTML=`<div class="account-head">
+                <button type="button" aria-label="Close account" class="account-close" onclick="window.authApp.close()"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                <button type="button" class="account-avatar" aria-label="Profile icon" onclick="window.profileWorldTap()"><i class="fa-solid fa-user" aria-hidden="true"></i></button>
+                <h2 id="profile-heading">${escapeHTML(user.displayName||(user.email||'Member').split('@')[0])}</h2>
+                <p>${escapeHTML(user.email||'')}</p>
+                <div class="account-membership"><span class="account-plan">${label}</span><span>${escapeHTML(validUntil)}</span></div>
+            </div><form id="account-profile-form" class="account-body">
+                <div class="account-meta"><span>${user.emailVerified?'Email verified':'Email not verified'}</span>${user.emailVerified?'<i class="fa-solid fa-circle-check" style="color:#15803d" aria-hidden="true"></i>':'<button type="button" class="account-verify" onclick="window.authApp.verifyEmail()">Verify email</button>'}</div>
+                <h3 class="account-section-title">Personal details</h3>
+                <div class="account-fields">
+                    <div class="account-field wide"><label for="profile-name">Full name</label><input id="profile-name" maxlength="120" autocomplete="name" required></div>
+                    <div class="account-field wide"><label for="profile-email">Account email</label><input id="profile-email" type="email" readonly></div>
+                    <div class="account-field wide"><label for="profile-phone">Phone number</label><input id="profile-phone" type="tel" maxlength="32" autocomplete="tel" placeholder="+91"></div>
+                    <div class="account-field"><label for="profile-country">Country</label><select id="profile-country" autocomplete="country-name"></select></div>
+                    <div class="account-field"><label for="profile-city">City</label><input id="profile-city" maxlength="100" autocomplete="address-level2"></div>
+                </div>
+                <h3 class="account-section-title">Study profile <span style="font-weight:400;color:#64748b">(optional)</span></h3>
+                <div class="account-fields">
+                    <div class="account-field wide"><label for="profile-institution">College / institution</label><input id="profile-institution" maxlength="120" autocomplete="organization"></div>
+                    <div class="account-field"><label for="profile-stage">Study stage</label><select id="profile-stage"></select></div>
+                    <div class="account-field"><label for="profile-exam">Target exam</label><select id="profile-exam"></select></div>
+                </div>
+                <p class="account-note"><i class="fa-solid fa-lock" aria-hidden="true"></i> Your contact details stay in your private profile and prefill checkout. You may edit them before payment. Study details are optional.</p>
+                <div id="profile-status" class="account-status" role="status">Loading your profile…</div>
+                <button type="submit" id="profile-save" class="btn-primary" disabled>Save profile</button>
+                <div class="account-actions"><span class="account-note">${since?'Member since '+escapeHTML(since):''}</span><button type="button" class="account-signout" onclick="window.authApp.logout()">Sign out</button></div>
+            </form>`;
+            const form=document.getElementById('account-profile-form'),status=document.getElementById('profile-status'),save=document.getElementById('profile-save');
+            const current=()=>request===accountProfileRequest&&auth.currentUser?.uid===user.uid&&form.isConnected&&document.getElementById('auth-overlay').style.display==='flex';
+            document.getElementById('profile-email').value=user.email||'';
+            fillOptions(document.getElementById('profile-country'),COUNTRIES,'Select country');
+            fillOptions(document.getElementById('profile-stage'),STUDY_STAGES,'Select stage');
+            fillOptions(document.getElementById('profile-exam'),EXAMS,'Select exam');
+            for(const id of Object.values(accountFieldIds))document.getElementById(id).disabled=true;
+            let profile;
+            try{profile=normalizeAccountDetails((await get(ref(db,accountDetailsPath(user.uid)))).val(),user);}
+            catch{if(current())status.textContent='Could not load your saved details. Close and reopen to retry.';return;}
+            if(!current())return;
+            for(const [key,id] of Object.entries(accountFieldIds)){const input=document.getElementById(id);input.value=profile[key];input.disabled=false;}
+            if(profile.fullName)document.getElementById('profile-heading').textContent=profile.fullName;
+            status.textContent='';save.disabled=false;
+            form.addEventListener('submit',async event=>{
+                event.preventDefault();if(!current()||save.disabled)return;
+                const details=normalizeAccountDetails(Object.fromEntries(Object.entries(accountFieldIds).map(([key,id])=>[key,document.getElementById(id).value])));
+                if(!details.fullName){status.textContent='Please enter your full name.';return;}
+                if(details.phone&&!validProfilePhone(details.phone)){status.textContent='Please enter a valid phone number, including country code if needed.';return;}
+                save.disabled=true;status.textContent='Saving your profile…';
+                try{
+                    await set(ref(db,accountDetailsPath(user.uid)),details);
+                    if(!current())return;
+                    if(user.displayName!==details.fullName)await updateProfile(user,{displayName:details.fullName}).catch(()=>{});
+                    if(!current())return;
+                    document.getElementById('profile-heading').textContent=details.fullName;
+                    status.textContent='Profile saved. Checkout will use these details.';
+                }catch{if(current())status.textContent='Unable to save your profile. Please try again.';}
+                finally{if(current())save.disabled=false;}
+            });
+        }
         window.authApp = {
             mode: 'login',
             open: function() { if(document.body.dataset.authGate==='pending')return; document.getElementById('auth-overlay').style.display = 'flex'; this.renderUI(); },
-            close: function() { if(document.body.hasAttribute('data-auth-gate'))return; document.getElementById('auth-overlay').style.display = 'none'; this.mode = 'login'; },
+            close: function() { if(document.body.hasAttribute('data-auth-gate'))return; accountProfileRequest++;document.getElementById('auth-overlay').style.display = 'none';document.getElementById('auth-box-content').classList.remove('account-profile');this.mode = 'login'; },
             toggleMode: function(newMode) { this.mode = newMode; this.renderUI(); },
             showError: function(msg) { const el = document.getElementById('auth-error-msg'); if(el) { el.innerText = msg; el.style.display = 'block'; } else { alert(msg); } },
             cleanError: function(code) { return code.replace('auth/', '').replace(/-/g, ' '); },
@@ -1382,9 +1476,9 @@
                 const user = auth.currentUser;
                 
                 if (user) {
-                    const displayName = user.displayName || (user.email||'Member').split('@')[0];
-                    container.innerHTML = `<div class="modal-icon" role="button" tabindex="0" aria-label="Profile icon" onclick="window.profileWorldTap()" onkeydown="if(event.key==='Enter'||event.key===' ')window.profileWorldTap()" style="background:#dcfce7; color:#166534;cursor:pointer"><i class="fas fa-user-check"></i></div><h2>${escapeHTML(displayName)}</h2><p>${escapeHTML(user.email)}</p>${!user.emailVerified?'<button class="btn-secondary" onclick="window.authApp.verifyEmail()">Verify email</button>':''}<button class="btn-primary" onclick="window.authApp.logout()">Sign Out</button><button class="btn-secondary" onclick="window.authApp.close()">Close</button>`;
+                    void renderAccountProfile(container,user);
                 } else {
+                    container.classList.remove('account-profile');
                     let html = '<div class="auth-brand">MedPYQ</div><div class="modal-icon"><i class="fas fa-lock"></i></div>';
                     
                     if (this.mode === 'signup') {
@@ -1757,7 +1851,9 @@
         }
         let stopSessionWatch=null,sessionEpoch=0;
         onAuthStateChanged(auth, async (user) => {
-            const epoch=++sessionEpoch;stopSessionWatch?.();stopSessionWatch=null;
+            const epoch=++sessionEpoch;stopSessionWatch?.();stopSessionWatch=null;accountMembership=null;accountProfileRequest++;
+            document.getElementById('auth-box-content').classList.remove('account-profile');
+            if(!user&&document.getElementById('account-profile-form')){window.authApp.mode='login';window.authApp.renderUI();}
             if(user&&!user.email){await signOut(auth);return;}
             tour.invalidate();
             setAuthGate(user?'pending':null);
@@ -1803,7 +1899,7 @@
                                 signOut(auth);
                                 document.body.innerHTML = `
                                     <div style="position:fixed;inset:0;background:#0f172a;z-index:9999999;display:flex;flex-direction:column;align-items:center;justify-content:center;color:white;text-align:center;padding:20px;">
-                                        <div style="font-size:50px;margin-bottom:20px;">白</div>
+                                        <div style="font-size:50px;margin-bottom:20px;"><i class="fa-solid fa-lock" aria-hidden="true"></i></div>
                                         <h2 style="font-size:24px;margin-bottom:10px;font-family:sans-serif;">Session Terminated</h2>
                                         <p style="color:#94a3b8;margin-bottom:30px;max-width:400px;font-family:sans-serif;line-height:1.5;">You logged into your account on a new device. To maintain your 2-device limit, this older session has been automatically signed out.</p>
                                         <button onclick="window.location.reload()" style="background:#eebb4d;color:#0f2b52;border:none;padding:12px 24px;border-radius:8px;font-weight:bold;font-size:16px;cursor:pointer;">Return to Login</button>
@@ -1832,6 +1928,7 @@
                 catch(err){console.error('Membership verification failed',err);}
                 if(auth.currentUser?.uid!==user.uid)return;
                 isPro=membership.pro;
+                accountMembership=membership;
                 window.isUserPro=isPro;window.isPlusUser=membership.plus;
                 document.getElementById('home-pro-banner').hidden=isPro;
                 if(new URLSearchParams(location.search).get('combined')==='1'&&(membership.admin||membership.plus)){location.replace('combined-study.html');return;}
