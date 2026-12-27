@@ -3,6 +3,7 @@ import {mapLimit,shuffle} from './app-core.mjs';
 import {dedupeFmgePool} from './fmge-live-test.mjs';
 export const INDEX_KEY='__study_index';
 const MAX_AGE=7*86400000;
+const canonicalSubjects=['anatomy','physiology','biochemistry','pharmacology','microbiology','pathology','fmt','cfm','ent','ophthalmology','medicine','surgery','obg','paediatrics','orthopaedics','psychiatry','dermatology','anaesthesia','radiology'];
 const safeKey=k=>typeof k==='string'&&k.length>0&&!/[.#$\[\]/\x00-\x1f\x7f]/.test(k);
 const valid=q=>q&&typeof q.q==='string'&&typeof q.stem==='string'&&Array.isArray(q.options);
 export function buildStudyIndex(bank,now=Date.now()){
@@ -10,15 +11,16 @@ export function buildStudyIndex(bank,now=Date.now()){
  for(const [subject,rows] of Object.entries(bank||{})){
   if(subject===INDEX_KEY||!safeKey(subject)||!rows||typeof rows!=='object')continue;
   const entries=Object.entries(rows).filter(([key,q])=>safeKey(key)&&valid(q)).map(([key,q])=>({key,q:q.q,uid:questionRefId(q),...(typeof q.year_paper==='string'?{year_paper:q.year_paper}:{})}));
-  if(entries.length)subjects[subject]={entries,version:1,builtAt:now};
+  subjects[subject]={entries,count:entries.length,version:1,builtAt:now};
  }
+ for(const subject of canonicalSubjects)if(!Object.hasOwn(subjects,subject))subjects[subject]={count:0,version:1,builtAt:now};
  return subjects;
 }
 export function indexedExam(bank,now=Date.now()){return {...(bank||{}),[INDEX_KEY]:buildStudyIndex(bank,now)};}
 export function indexEntries(record,now=Date.now()){
  if(record?.version!==1||!Number.isFinite(record.builtAt)||record.builtAt>now+60000||now-record.builtAt>MAX_AGE)return null;
  const entries=Object.values(record.entries||{});
- if(!entries.length||entries.some(e=>!safeKey(e?.key)||typeof e.q!=='string'||typeof e.uid!=='string'))return null;
+ if(record.count!==entries.length||entries.some(e=>!safeKey(e?.key)||typeof e.q!=='string'||typeof e.uid!=='string'))return null;
  return entries;
 }
 export async function indexedQuiz({exam,subjects,mode,count,solved,read,random=Math.random,now=Date.now()}){
