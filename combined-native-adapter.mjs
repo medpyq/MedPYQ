@@ -35,7 +35,7 @@ function safeImage(q){
  return values?values.map(clean).filter(Boolean):clean(q.img);
 }
 const bankFor=q=>({college:q.source.slice(5),subject:profSubject(q.subject,q.matchedKey),matchedKey:q.matchedKey});
-const nativeKey=q=>({...bankFor(q),id:q.id});
+const nativeKey=q=>({...bankFor(q),id:q.id,...(typeof q.bankRecordKey==='string'?{recordKey:q.bankRecordKey}:{})});
 export function createCombinedAdapter({app,auth,db,user,valid}){
  const uid=user.uid,owner='users/'+uid+'/',session=()=>{if(closed||auth.currentUser?.uid!==uid||!valid())throw Error('Study session ended.');};
  let profAuth=null,profDB=null,secondary=null,lease=0,pending=null,linked=false,consented=false,closed=false;
@@ -72,6 +72,7 @@ export function createCombinedAdapter({app,auth,db,user,valid}){
   session();const entries=Object.entries(overrides||{}).map(([id,edit])=>({id,edit}));
   const results=await mapLimit(selection.sources,3,async src=>{try{const list=src.startsWith('prof:')?await loadProf(src,selection.subject):normalizePG(await read(db,'question_banks/'+src+'/'+selection.subject),src,selection.subject,catalog?.[selection.subject]).map(q=>{try{return {...q,...applyCorrection(q,correctionFor(q,q.source,entries))};}catch{return q;}});return {src,list};}catch(e){return {src,list:[],error:e.message};}});
   session();const questions=dedupeQuestions(results.flatMap(x=>x.list)).filter(q=>/^[A-Za-z0-9_-]{1,120}$/.test(q.id)&&/^[A-Za-z0-9_-]{1,120}$/.test(q.q)),prof=questions.filter(isProf),banks=[...new Map(prof.map(q=>{const b=bankFor(q);return [b.college+'/'+b.subject,b];})).values()];
+   for(const b of banks){const ids=prof.filter(q=>{const x=bankFor(q);return x.college===b.college&&x.subject===b.subject;}).map(q=>q.id);if(ids.length<=4000)b.ids=ids;}
   const records={},bookmarks={},personalNotes={};linked=false;
   await mapLimit(selection.sources.filter(s=>!s.startsWith('prof:')),3,async src=>{
    const solved=await read(db,owner+'solved/'+src+'/'+selection.subject);

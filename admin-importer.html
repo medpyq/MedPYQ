@@ -31,6 +31,7 @@ import {getDatabase,ref,get,onValue,runTransaction,update} from 'https://www.gst
 import {SUBJECTS,allowedSubjects,validateImport,makePlan,stable,uniqueQuestions,replaceDraftQuestion,commitReviewedImport} from './import-core.mjs?v=6';
 import {planFmgeIdMigration} from './fmge-ids.mjs';
 import {indexedExam} from './study-index.mjs';
+import {buildCorrectionLookup} from './question-sync.mjs';
 import {buildFmgePaperCache} from './paper-cache.mjs';
 const app=initializeApp({apiKey:'AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE',authDomain:'medpyq-elearning.firebaseapp.com',databaseURL:'https://medpyq-elearning-default-rtdb.firebaseio.com',projectId:'medpyq-elearning'});
 const auth=getAuth(app),db=getDatabase(app),$=id=>document.getElementById(id);
@@ -170,7 +171,10 @@ $('refreshStudyIndex').onclick=async()=>{
    const tx=await commitReviewedImport({original,approved,subscribe:(value,error)=>onValue(path,s=>value(s.val()),error),transact:updater=>runTransaction(path,updater,{applyLocally:false}),planNext:current=>indexedExam(current)});
    if(exam==='fmge'&&approved())await refreshPaperCaches(tx.snapshot.val(),uid);
   }
-  result('Study indexes and complete FMGE paper caches refreshed successfully.','success');
+  if(!approved())throw Error('Administrator session changed.');
+  const editPath=ref(db,'question_edits'),oldEdits=(await get(editPath)).val();
+  await commitReviewedImport({original:oldEdits,approved,subscribe:(value,error)=>onValue(editPath,s=>value(s.val()),error),transact:updater=>runTransaction(editPath,updater,{applyLocally:false}),planNext:current=>({...current,__exam_lookup:{overrides:buildCorrectionLookup(current)}})});
+  result('Study indexes, correction lookup and complete FMGE paper caches refreshed successfully.','success');
  }catch(e){result('Refresh stopped: '+e.message+' Completed indexes remain valid.','error');}
  finally{busy=false;btn.disabled=false;refreshCommit();}
 };

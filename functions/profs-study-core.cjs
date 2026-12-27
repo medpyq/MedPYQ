@@ -29,4 +29,22 @@ function nativeCollections(bank,b,bookmarks,notes){
  }
  return {bookmarks:outB,notes:outN};
 }
-module.exports={safe,validBank,bookmarkKey,questionFromBank,bookmarkPayload,nativeCollections};
+function validStudyIds(ids){return Array.isArray(ids)&&ids.length<=4000&&ids.every(id=>safe(id));}
+function nativeCollectionsForIds(bankMeta,b,ids,bookmarks,notes){
+ if(!validStudyIds(ids))throw Error('Invalid question IDs');
+ const outB={},outN={};
+ for(const qid of new Set(ids)){
+  const key=bookmarkKey(bankMeta,b,qid),id=b.college+'/'+b.subject+'/'+qid;
+  if(Object.hasOwn(bookmarks||{},key)&&bookmarks[key])outB[id]=bookmarks[key];if(Object.hasOwn(notes||{},key)&&notes[key])outN[id]=notes[key];
+ }
+ return {bookmarks:outB,notes:outN};
+}
+async function readNativeQuestion(read,b,id,recordKey){
+ const path='question_banks/'+b.college+'/'+b.matchedKey;
+ if(safe(recordKey)){
+  const q=await read(path+'/qnaData/'+recordKey);
+  if(q?.q===id)return {q,bank:{collegeName:await read(path+'/collegeName')}};
+ }
+ const bank=await read(path);return {bank,q:questionFromBank(bank,id)};
+}
+module.exports={safe,validBank,bookmarkKey,questionFromBank,bookmarkPayload,nativeCollections,validStudyIds,nativeCollectionsForIds,readNativeQuestion};

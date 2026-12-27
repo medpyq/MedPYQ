@@ -210,7 +210,7 @@ exports.profsPaymentWebhook=profsPayments.profsPaymentWebhook;
 // Writes only original personal study progress; the bridge token remains read-only.
 const studyRuntime=defineString('PROFS_STUDY_RUNTIME',{description:'Dedicated MedPYQ study synchronization service account'});
 let studyApp;
-const {safe:studyKey,validBank,bookmarkKey,questionFromBank,bookmarkPayload,nativeCollections}=require('./profs-study-core.cjs');
+const {safe:studyKey,validBank,bookmarkKey,questionFromBank,bookmarkPayload,nativeCollections,validStudyIds,nativeCollectionsForIds,readNativeQuestion}=require('./profs-study-core.cjs');
 exports.syncProfsStudy=onCall({region:'us-central1',minInstances:0,maxInstances:2,memory:'256MiB',timeoutSeconds:30,serviceAccount:studyRuntime},async request=>{
  const email=request.auth?.token?.email,key=bridgeEmailKey(email);
  if(!key||request.auth.token.email_verified!==true)throw new HttpsError('permission-denied','Verified MedPYQ account required.');
@@ -228,8 +228,7 @@ exports.syncProfsStudy=onCall({region:'us-central1',minInstances:0,maxInstances:
  if(action==='edit'){
   if(!admin)throw new HttpsError('permission-denied','Administrator only.');
   if(!validBank(d)||!studyKey(d.id)||!studyKey(d.matchedKey,40)||typeof d.explanation!=='string'||d.explanation.length>150000)throw new HttpsError('invalid-argument','Invalid correction.');
-  const bank=(await target.ref('question_banks/'+d.college+'/'+d.matchedKey).get()).val();
-  const q=Object.values(bank?.qnaData||bank||{}).find(x=>x?.q===d.id);
+  const {q}=await readNativeQuestion(async path=>(await target.ref(path).get()).val(),d,d.id,d.recordKey);
   if(!q)throw new HttpsError('not-found','Question not found in source bank.');
   const existing=(await target.ref('question_edits/'+d.college+'/'+d.subject+'/overrides/'+d.id.toUpperCase()).get()).val();
   const options=Array.isArray(existing?.options)?existing.options:Array.isArray(q.options)?q.options:[];
@@ -251,13 +250,21 @@ exports.syncProfsStudy=onCall({region:'us-central1',minInstances:0,maxInstances:
  const owner='users/'+native.uid+'/',base=owner+'solved/';
  const getBank=async b=>(await target.ref('question_banks/'+b.college+'/'+b.matchedKey).get()).val();
  if(action==='read'){
-  if(!Array.isArray(d.banks)||d.banks.length>30||!d.banks.every(validBank))throw new HttpsError('invalid-argument','Invalid bank selection.');
+  if(!Array.isArray(d.banks)||d.banks.length>30||!d.banks.every(b=>validBank(b)&&(b.ids===undefined||validStudyIds(b.ids))))throw new HttpsError('invalid-argument','Invalid bank selection.');
   if(!d.banks.length)return {linked:true,records:{},bookmarks:{},notes:{}};
   // A missing ancillary rules deployment must not prevent native solved-state restoration.
   const [bm,nt]=await Promise.all([target.ref(owner+'bookmarks').get().catch(()=>null),target.ref(owner+'notes').get().catch(()=>null)]);
   const entries=await Promise.all(d.banks.map(async b=>{
-   const [records,bank]=await Promise.all([target.ref(base+b.college+'/'+b.subject).get(),getBank(b)]);
-   return {key:b.college+'/'+b.subject,records:records.val()||{},...nativeCollections(bank,b,bm?.val(),nt?.val())};
+   const records=await target.ref(base+b.college+'/'+b.subject).get();
+   const bookmarks=bm?.val()||{},notes=nt?.val()||{};
+   let personal={bookmarks:{},notes:{}};
+   if(Object.keys(bookmarks).length||Object.keys(notes).length){
+    if(b.ids!==undefined){
+     const collegeName=(await target.ref('question_banks/'+b.college+'/'+b.matchedKey+'/collegeName').get()).val();
+     personal=nativeCollectionsForIds({collegeName},b,b.ids,bookmarks,notes);
+    }else personal=nativeCollections(await getBank(b),b,bookmarks,notes);
+   }
+   return {key:b.college+'/'+b.subject,records:records.val()||{},...personal};
   }));
   return {linked:true,records:Object.fromEntries(entries.map(e=>[e.key,e.records])),bookmarks:Object.assign({},...entries.map(e=>e.bookmarks)),notes:Object.assign({},...entries.map(e=>e.notes))};
  }
@@ -272,7 +279,7 @@ exports.syncProfsStudy=onCall({region:'us-central1',minInstances:0,maxInstances:
  }
  if(action==='bookmark'||action==='note'){
   if(!validBank(d)||!studyKey(d.id))throw new HttpsError('invalid-argument','Invalid question.');
-  const bank=await getBank(d),q=questionFromBank(bank,d.id);if(!q)throw new HttpsError('not-found','Question not found.');
+  const {bank,q}=await readNativeQuestion(async path=>(await target.ref(path).get()).val(),d,d.id,d.recordKey);if(!q)throw new HttpsError('not-found','Question not found.');
   const key=bookmarkKey(bank,d,d.id);
   if(action==='bookmark'){
    if(typeof d.saved!=='boolean')throw new HttpsError('invalid-argument','Invalid bookmark.');

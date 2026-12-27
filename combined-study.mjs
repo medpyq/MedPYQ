@@ -22,7 +22,7 @@ function decorate(q,source,subject,matchedKey,units){
  const options=Array.isArray(q.options)?q.options.map(String):[];
  return {...q,img:q.img||q.image||'',id,key:progressKey(source,id),source,subject,matchedKey,chapters:distinct,units:unitNames,options,kind:options.length>=2?'MCQ':'Theory',batch:strings(isProf?q.examBatch:q.year_paper||q.exam).join(' / ')};
 }
-export function normalizeProf(bank,col,subject,key){const raw=Array.isArray(bank)?bank:arr(bank?.qnaData),units=chapterUnits(bank?.curriculumData);return raw.map(q=>decorate(q,'prof:'+col,subject,key,units)).filter(Boolean);}
+export function normalizeProf(bank,col,subject,key){const raw=Array.isArray(bank)?bank:bank?.qnaData,units=chapterUnits(bank?.curriculumData);return Object.entries(raw||{}).map(([bankRecordKey,q])=>{const decorated=decorate(q,'prof:'+col,subject,key,units);return decorated?{...decorated,bankRecordKey}:null;}).filter(Boolean);}
 export function normalizePG(bank,exam,subject,curriculum){const units=chapterUnits(curriculum);return arr(bank).map(q=>decorate(q,exam,subject,subject,units)).filter(Boolean);}
 export function dedupeQuestions(list){const seen=new Set();return list.filter(q=>q&&!seen.has(q.key)&&seen.add(q.key));}
 export function filterQuestions(list,{query='',sources=[],chapters=[],units=[],batches=[],status='all'}={},progress={}){

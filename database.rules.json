@@ -173,7 +173,10 @@
     },
     "teen_patti_registry": {
       ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')",
-      ".write": "(auth != null && auth.uid == 'medpyq_concept_service' && auth.token.teenPattiService == true)"
+      ".write": "(auth != null && auth.uid == 'medpyq_concept_service' && auth.token.teenPattiService == true)",
+      "refreshState": {
+        ".read": "auth != null && auth.uid == 'medpyq_concept_service' && auth.token.teenPattiService == true"
+      }
     },
     "teen_patti_reviews": {
       ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')) || (auth != null && auth.uid == 'medpyq_concept_service' && auth.token.teenPattiService == true)",
