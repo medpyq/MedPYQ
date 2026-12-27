@@ -8,7 +8,14 @@
     <meta content='black-translucent' name='apple-mobile-web-app-status-bar-style'/>
     <meta content='#0f2b52' name='theme-color'/>
 
-    <title>MedPYQ | Medical Exam Prep</title>
+    <title>MedPYQ | NEET PG, INI-CET, FMGE &amp; UPSC CMS PYQs</title>
+    <meta name="description" content="Prepare for medical exams with MedPYQ: subject-wise previous year questions, practice tests and revision tools for NEET PG, INI-CET, FMGE and UPSC CMS.">
+    <link rel="canonical" href="https://medpyq.com/">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="MedPYQ | NEET PG, INI-CET, FMGE &amp; UPSC CMS PYQs">
+    <meta property="og:description" content="Prepare for medical exams with MedPYQ: subject-wise previous year questions, practice tests and revision tools for NEET PG, INI-CET, FMGE and UPSC CMS.">
+    <meta property="og:url" content="https://medpyq.com/">
+    <meta property="og:site_name" content="MedPYQ">
     <link href='https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap' rel='stylesheet'/>
     <link href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css' rel='stylesheet'/>
     
@@ -364,6 +371,8 @@
 <link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
 <style>body[data-auth-gate] > :not(#auth-overlay):not(#reset-success-overlay):not(script){display:none!important}body[data-auth-gate] #auth-overlay{display:flex!important}</style>
 <link rel="stylesheet" href="onboarding.css?v=2">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"MedPYQ","url":"https://medpyq.com/"}</script>
+<style>#auth-box-content{max-height:calc(100dvh - 32px);overflow:auto}</style>
 </head>
 <body data-auth-gate="pending">
     <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
@@ -872,7 +881,7 @@
             <button class="btn-gold" onclick="checkConnection()">Try Again</button>
         </div>
     </div>
-    <div id="auth-overlay" role="dialog" aria-modal="true" aria-label="MedPYQ account"><div class="modal-card" id="auth-box-content"><div class="auth-brand">MedPYQ</div><h2>Checking your session…</h2><p role="status">Please wait while we securely restore your account.</p><button type="button" class="btn-secondary" onclick="location.reload()">Retry connection</button></div></div>
+    <div id="auth-overlay" role="dialog" aria-modal="true" aria-label="MedPYQ account"><div class="modal-card" id="auth-box-content"><div class="auth-brand">MedPYQ</div><h2>Checking your session…</h2><p role="status">Please wait while we securely restore your account.</p><p>Medical exam preparation for NEET PG, INI-CET, FMGE and UPSC CMS. Subject-wise PYQs, practice tests and revision tools.</p><a href="about.html" style="color:#0f2b52;text-decoration:underline;font-size:0.85rem;display:inline-block;margin-top:12px">Explore medical exam preparation guides</a><button type="button" class="btn-secondary" onclick="location.reload()">Retry connection</button></div></div>
     <dialog id="medpyq-tour" aria-labelledby="tour-title" aria-describedby="tour-body">
   <div class="tour-head"><div class="tour-meta"><strong>Explore MedPYQ</strong><span id="tour-count"></span></div><progress id="tour-progress" aria-label="Walkthrough progress"></progress></div>
   <div class="tour-content"><div class="tour-visual-header"><h2 id="tour-title"></h2><span id="tour-access"></span></div><p id="tour-where"></p><p id="tour-body" aria-live="polite"></p></div>
@@ -1382,6 +1391,7 @@
                     else if (this.mode === 'reset') {
                         html += `<h2>Reset Password</h2><p>Receive reset link via email</p><div id="auth-error-msg" class="auth-error"></div><div class="auth-input-group"><label class="auth-label">Email</label><input type="email" id="auth-email" autocomplete="email" class="auth-input" placeholder="Enter email"/></div><button id="btn-action-primary" class="btn-primary" onclick="window.authApp.resetPass()">Send Link</button><div style="margin-top:15px; font-size:0.85rem; color:#64748b;"><span class="auth-toggle-link" onclick="window.authApp.toggleMode('login')">Back to Login</span></div>`;
                     }
+                    if(this.mode==='login'||this.mode==='signup')html += '<p style="margin:12px 0 0;font-size:0.85rem">NEET PG, INI-CET, FMGE and UPSC CMS preparation. <a href="about.html" style="color:#0f2b52;text-decoration:underline;font-size:0.85rem;display:inline-block;margin-top:12px">Explore medical exam preparation guides</a></p>';
                     if(!document.body.hasAttribute('data-auth-gate'))html += '<button class="btn-secondary" onclick="window.authApp.close()">Cancel</button>';
                     container.innerHTML = html;
                 }

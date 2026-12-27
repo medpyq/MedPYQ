@@ -106,3 +106,13 @@ test('onboarding completion is private to the registered account',async()=>{
  await assertSucceeds(set(ref(free,p),record));await assertSucceeds(get(ref(free,p)));
  await assertFails(get(ref(other,p)));await assertFails(set(ref(other,p),record));await assertFails(get(ref(guest,p)));
 });
+
+test('protected static papers: paid, verified Plus and both admin roles read only; other clients denied',async()=>{
+ const path='protected_test_papers/neet-pg/neet-pg-2025-test';
+ const record={file:'neet-pg-2025-test.json',count:1,payload:'[{"q":"fixture","options":["A"]}]'};
+ await env.withSecurityRulesDisabled(async context=>set(ref(context.database(),path),record));
+ const allowed=[db('paid','paid@example.com'),db('friend',plusEmail),db('admin','educateindiainstitute@gmail.com'),db('admin2','pankajkumarmahto1009@gmail.com'),db('profsAdmin','pankajmahto109@gmail.com')];
+ const denied=[env.unauthenticatedContext().database(),db('free','free@example.com'),db('expired','expired@example.com'),db('legacy','legacy@example.com'),db('expiredPlus','expired@example.com'),db('friend',plusEmail,false),db('unverified','educateindiainstitute@gmail.com',false),db('profsAdmin','pankajmahto109@gmail.com',false)];
+ for(const client of allowed){await assertSucceeds(get(ref(client,path)));await assertFails(set(ref(client,path),record));await assertFails(get(ref(client,'protected_test_papers')));}
+ for(const client of denied){await assertFails(get(ref(client,path)));await assertFails(get(ref(client,path+'/payload')));await assertFails(set(ref(client,path),record));}
+});
