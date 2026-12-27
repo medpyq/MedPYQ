@@ -118,6 +118,23 @@
         }
       }
     },
+    "public_fmge_catalog": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')",
+      ".validate": "newData.hasChildren(['updatedAt','papers'])",
+      "updatedAt": {
+        ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 300000"
+      },
+      "papers": {
+        ".validate": "newData.hasChildren(['fmge-january-2026-part-1','fmge-january-2026-part-2','fmge-july-2025-part-1','fmge-july-2025-part-2','fmge-january-2025-part-1','fmge-january-2025-part-2','fmge-july-2024-part-1','fmge-july-2024-part-2','fmge-january-2024-part-1','fmge-january-2024-part-2','fmge-july-2023-part-1','fmge-july-2023-part-2','fmge-january-2023-part-1','fmge-january-2023-part-2','fmge-july-2022-part-1','fmge-july-2022-part-2'])",
+        "$paperId": {
+          ".validate": "$paperId.matches(/^fmge-(january-2026|july-2025|january-2025|july-2024|january-2024|july-2023|january-2023|july-2022)-part-[12]$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 150 && newData.val() % 1 == 0"
+        }
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
     "test_papers": {
       "fmge": {
         "$paperId": {
