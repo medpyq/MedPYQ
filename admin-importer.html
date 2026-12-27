@@ -32,7 +32,7 @@ import {SUBJECTS,allowedSubjects,validateImport,makePlan,stable,uniqueQuestions,
 import {planFmgeIdMigration} from './fmge-ids.mjs';
 import {indexedExam} from './study-index.mjs';
 import {buildCorrectionLookup} from './question-sync.mjs';
-import {buildFmgePaperCache} from './paper-cache.mjs';
+import {buildFmgePaperCache,buildFmgeCatalog} from './paper-cache.mjs';
 const app=initializeApp({apiKey:'AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE',authDomain:'medpyq-elearning.firebaseapp.com',databaseURL:'https://medpyq-elearning-default-rtdb.firebaseio.com',projectId:'medpyq-elearning'});
 const auth=getAuth(app),db=getDatabase(app),$=id=>document.getElementById(id);
 import {isAdminUser} from './roles.mjs';
@@ -154,7 +154,7 @@ $('backup').onclick=()=>{if(!state||!adminsOnly())return;download('medpyq-'+stat
 $('export').onclick=()=>{if(state&&adminsOnly())download('medpyq-'+state.exam+'-validated-import.json',{subjects:state.validated.groups});};
 async function refreshPaperCaches(bank,uid){
  if(!adminsOnly()||auth.currentUser?.uid!==uid)return;
- const patch={};for(const paper of buildFmgePaperCache(bank))if(paper.count===150)patch['test_papers/fmge/'+paper.id]={...paper,builtAt:Date.now()};
+ const records=buildFmgePaperCache(bank),patch={'public_fmge_catalog':buildFmgeCatalog(records)};for(const paper of records)patch['test_papers/fmge/'+paper.id]=paper.count===150?{...paper,builtAt:Date.now()}:null;
  if(Object.keys(patch).length)await update(ref(db),patch);
 }
 $('refreshStudyIndex').onclick=async()=>{
