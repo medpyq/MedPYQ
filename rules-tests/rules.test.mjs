@@ -66,7 +66,7 @@ test('server-only payment requests cannot be created, approved, or edited by any
  await assertFails(set(ref(other,'payment_requests/order_new'),{uid:'free',status:'pending'}));
 });
 
-test('guest can read only a current published QOTD; demo requires login and cannot expose premium bank',async()=>{
+test('only registered users can read current QOTD and demo; guest and free premium reads denied',async()=>{
  const guest=env.unauthenticatedContext().database(), free=db('free','free@example.com'), admin=db('admin','educateindiainstitute@gmail.com');
  const now=Date.now();
  await env.withSecurityRulesDisabled(async context=>update(ref(context.database()),{
@@ -75,7 +75,12 @@ test('guest can read only a current published QOTD; demo requires login and cann
   'demo_catalog/fmge':{title:'Demo'},
   'demo_papers/fmge':{questions:{F1:{q:'Demo'}}}
  }));
- await assertSucceeds(get(ref(guest,'public_qotd/fmge/current')));
+ await assertFails(get(ref(guest,'public_qotd/fmge/current')));
+ const anonymous=env.authenticatedContext('anonymous',{firebase:{sign_in_provider:'anonymous'}}).database();
+ await assertFails(get(ref(anonymous,'public_qotd/fmge/current')));
+ await assertSucceeds(get(ref(free,'public_qotd/fmge/current')));
+ await assertFails(get(ref(free,'public_qotd/fmge/future')));
+ await assertFails(get(ref(free,'public_qotd/fmge')));
  for(const path of ['public_qotd','public_qotd/fmge','public_qotd/fmge/future','demo_catalog/fmge','demo_papers/fmge','question_banks/fmge'])await assertFails(get(ref(guest,path)));
  await assertSucceeds(get(ref(free,'demo_papers/fmge')));
  await assertFails(get(ref(free,'demo_papers')));
@@ -92,4 +97,12 @@ test('shared Profs administrator may study but cannot edit MedPYQ, self-grant or
  await assertFails(get(ref(client,'users/paid')));
  await assertFails(set(ref(client,'users/profsAdmin/accessLevel'),'pro'));
  await assertFails(get(ref(db('profsAdmin','pankajmahto109@gmail.com',false),'question_banks/fmge/medicine')));
+});
+
+
+test('onboarding completion is private to the registered account',async()=>{
+ const free=db('free','free@example.com'),other=db('other','other@example.com'),guest=env.unauthenticatedContext().database();
+ const p='users/free/preferences/onboardingV1',record={version:1,completed:true,completedAt:Date.now()};
+ await assertSucceeds(set(ref(free,p),record));await assertSucceeds(get(ref(free,p)));
+ await assertFails(get(ref(other,p)));await assertFails(set(ref(other,p),record));await assertFails(get(ref(guest,p)));
 });

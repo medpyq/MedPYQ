@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'database.rules.json'
+      - 'index.html'
+      - 'onboarding*'
+      - 'functions/payment-core*'
       - 'rules-tests/**'
       - 'firebase.json'
       - '.github/workflows/firebase-rules-preflight.yml'
@@ -23,5 +26,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - run: node --test onboarding.test.mjs functions/payment-core.test.cjs
       - run: npm install --prefix rules-tests --no-audit --no-fund
       - run: npx --yes --package firebase-tools@14 firebase emulators:exec --project demo-medpyq --only database "npm --prefix rules-tests test"
+
+  onboarding-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix rules-tests --no-save --no-audit --no-fund playwright
+      - run: npx --prefix rules-tests playwright install --with-deps chromium
+      - run: NODE_PATH="$PWD/rules-tests/node_modules" node onboarding-browser-check.cjs

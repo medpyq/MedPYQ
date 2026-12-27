@@ -144,7 +144,7 @@
       ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'educateindiainstitute@gmail.com' || auth.token.email == 'pankajkumarmahto1009@gmail.com')",
       "$exam": {
         "$date": {
-          ".read": "data.child('startsAt').isNumber() && data.child('expiresAt').isNumber() && data.child('startsAt').val() <= now && data.child('expiresAt').val() > now",
+          ".read": "auth != null && auth.token.email != null && data.child('startsAt').isNumber() && data.child('expiresAt').isNumber() && data.child('startsAt').val() <= now && data.child('expiresAt').val() > now",
           ".validate": "newData.hasChildren(['exam','subject','date','startsAt','expiresAt','question']) && newData.child('exam').val() == $exam && newData.child('date').val() == $date && newData.child('startsAt').isNumber() && newData.child('expiresAt').val() == newData.child('startsAt').val() + 86400000 && ($exam == 'neet-pg' || $exam == 'inicet' || $exam == 'fmge' || $exam == 'upsc-cms')"
         }
       }
