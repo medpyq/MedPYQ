@@ -40,3 +40,10 @@ test('missing queue UID can be recovered only from an exact original order match
  const locked=lockReview(p,'admin','op',1000);
  assert.equal(completeReview(locked,'admin','op',9999,1001,original.uid).uid,'u');
 });
+
+
+test('verified payment queue retains registered identity separately from checkout details',()=>{
+ const record={uid:'account-123',email:'member@example.com',accountName:'Registered Name',customer:{fullName:'Checkout Name',city:'Deoghar',country:'India',phone:'1234567890'},orderId:'order_test',planId:'month',name:'Pro',amount:2900,currency:'INR',months:1,createdAt:1};
+ const item=pendingRequest(record,'pay_test',2,{contact:'1234567890'});
+ assert.equal(item.uid,'account-123');assert.equal(item.email,'member@example.com');assert.equal(item.accountName,'Registered Name');assert.equal(item.customer.fullName,'Checkout Name');assert.ok(!('password' in item));
+});

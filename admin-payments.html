@@ -45,7 +45,7 @@ function render(){
   const state={processing:'Processing / retry',pending:'Captured · pending',approved:'Approved',rejected:'Rejected'}[record.status];
   const amount=Number.isFinite(record.amount)?record.currency+' '+(record.amount/100).toFixed(2):'Amount not recorded';
   head.append(el('strong',(customer.fullName||record.email||'Payment')+' · '+amount),el('span',state,'pill'));card.append(head);
-  detail(card,'Full name',customer.fullName);detail(card,'Account email',record.email);
+  detail(card,'Checkout name',customer.fullName);detail(card,'Registered name',record.accountName);detail(card,'Account email',record.email);detail(card,'Account ID',record.uid);
   detail(card,'City',customer.city);detail(card,'Phone',customer.phone||customer.paymentContact);
   if(customer.paymentContact&&customer.phone&&customer.paymentContact!==customer.phone)detail(card,'Razorpay contact',customer.paymentContact);
   detail(card,'Country',customer.country);detail(card,'Plan',record.name);detail(card,'Payment ID',record.paymentId);detail(card,'Order ID',record.orderId);detail(card,'Received',date(record.receivedAt));

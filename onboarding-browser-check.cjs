@@ -1,0 +1,70 @@
+const {chromium}=require('playwright');
+const fs=require('fs'),path=require('path'),assert=require('assert/strict');
+const root=process.cwd();
+(async()=>{
+const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+const ctx=await browser.newContext({viewport:{width:360,height:740}});
+const page=await ctx.newPage();
+const errors=[];page.on('pageerror',e=>errors.push(e.message));
+await page.addInitScript(()=>{Object.defineProperty(Notification,'permission',{value:'denied'});window.__reads=[];window.__writes={};});
+const authStub=`
+const current=()=>{try{return JSON.parse(localStorage.getItem('fakeUser'))}catch{return null}};
+const auth={currentUser:current(),handlers:[]};
+export const getAuth=()=>auth;
+export function onAuthStateChanged(a,cb){a.handlers.push(cb);setTimeout(()=>cb(a.currentUser),5);return ()=>{};}
+function change(u){auth.currentUser=u;localStorage.setItem('fakeUser',JSON.stringify(u));for(const cb of auth.handlers)setTimeout(()=>cb(u),0);}
+export async function signInWithEmailAndPassword(a,e,p){change({uid:e.startsWith('paid')?'paid':'free',email:e,displayName:'Test',emailVerified:true});return {user:a.currentUser};}
+export async function createUserWithEmailAndPassword(a,e,p){return signInWithEmailAndPassword(a,e,p)}
+export async function signOut(){change(null)}
+export async function sendPasswordResetEmail(){}
+export async function sendEmailVerification(){}
+export async function updateProfile(){}
+`;
+const dbStub=`
+export const getDatabase=()=>({});
+export const ref=(db,path='')=>({path});
+const read=p=>{window.__reads.push(p);if(Object.hasOwn(window.__writes,p))return window.__writes[p];if(p==='users/paid/accessLevel')return 'pro';if(p==='users/paid/planExpiry')return Date.now()+86400000;return null};
+const snap=v=>({val:()=>v,exists:()=>v!=null,forEach:()=>{}});
+export const get=async r=>snap(read(r.path));
+export const set=async(r,v)=>{window.__writes[r.path]=v;};
+export const onValue=(r,cb)=>{if(r.path.includes('active_sessions'))setTimeout(()=>cb(snap(window.__writes[r.path])),5);return ()=>{};};
+export const query=r=>r;
+export const orderByKey=()=>null,orderByChild=()=>null,equalTo=()=>null,startAt=()=>null,limitToFirst=()=>null;
+`;
+await page.route('**/*',async route=>{
+ const u=new URL(route.request().url());
+ if(u.hostname==='medpyq.test'){let p=path.join(root,u.pathname==='/'?'index.html':u.pathname.slice(1));if(fs.existsSync(p)&&fs.statSync(p).isFile())return route.fulfill({body:fs.readFileSync(p),contentType:p.endsWith('.mjs')||p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':'text/html'});return route.fulfill({status:404,body:''})}
+ let body='';
+ if(u.pathname.endsWith('firebase-app.js'))body='export const initializeApp=()=>({});export const getApps=()=>[];';
+ else if(u.pathname.endsWith('firebase-auth.js'))body=authStub;
+ else if(u.pathname.endsWith('firebase-database.js'))body=dbStub;
+ else if(u.pathname.endsWith('firebase-analytics.js'))body='export const isSupported=async()=>false;';
+ else return route.fulfill({status:200,body:'',contentType:'text/plain'});
+ return route.fulfill({body,contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}});
+});
+await page.goto('https://medpyq.test/');
+await page.getByRole('heading',{name:'Sign in to continue'}).waitFor();
+assert.equal(await page.locator('#view-home').isVisible(),false);
+assert.equal(await page.locator('#auth-box-content').getByText('Cancel',{exact:true}).count(),0);
+assert.equal(await page.evaluate(()=>window.__reads.some(s=>s.startsWith('public_qotd/'))),false);
+await page.locator('#auth-email').fill('free@example.com');await page.locator('#auth-pass').fill('not-a-real-password');await page.getByRole('button',{name:'Sign In',exact:true}).click();
+await page.locator('#medpyq-tour[open]').waitFor();
+assert.equal(await page.locator('body').getAttribute('data-auth-gate'),null);
+assert.equal(await page.evaluate(()=>window.isUserPro),false);
+await page.getByRole('button',{name:'Next',exact:true}).click();
+assert.equal(await page.locator('#tour-title').innerText(),'Question of the Day');
+await page.getByRole('button',{name:'Skip walkthrough'}).click();
+await page.waitForFunction(()=>window.__writes['users/free/preferences/onboardingV1']?.completed);
+assert.equal(await page.locator('#medpyq-tour').isVisible(),false);
+await page.reload();await page.waitForFunction(()=>!document.body.hasAttribute('data-auth-gate'));
+assert.equal(await page.locator('#medpyq-tour').isVisible(),false);
+await page.evaluate(()=>window.replayMedpyqTour());await page.locator('#medpyq-tour[open]').waitFor();await page.keyboard.press('Escape');
+await page.evaluate(()=>window.authApp.logout());await page.getByRole('heading',{name:'Sign in to continue'}).waitFor();
+assert.equal(await page.locator('#view-home').isVisible(),false);
+await page.locator('#auth-email').fill('paid@example.com');await page.locator('#auth-pass').fill('not-a-real-password');await page.getByRole('button',{name:'Sign In',exact:true}).click();
+await page.locator('#medpyq-tour[open]').waitFor();assert.equal(await page.evaluate(()=>window.isUserPro),true);
+assert.equal(await page.locator('#medpyq-tour').evaluate(el=>el.getBoundingClientRect().width<=innerWidth),true);
+assert.deepEqual(errors,[]);
+console.log('PASS: mobile guest gate, no guest QOTD request, free login, account-specific walkthrough, completion, reload, replay, logout, paid login; no script errors');
+await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)});

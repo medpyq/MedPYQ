@@ -1,0 +1,28 @@
+/* Fail closed until Firebase Auth restores the registered session. */
+body[data-auth-gate]{overflow:hidden}
+body[data-auth-gate] > :not(#auth-overlay):not(#reset-success-overlay):not(script){visibility:hidden!important;pointer-events:none!important}
+body[data-auth-gate] #auth-overlay{display:flex!important;visibility:visible!important;z-index:10000020;background:radial-gradient(ellipse at 20% 0%,#244e80,#0f2b52 52%,#0b192e);backdrop-filter:none;}
+body[data-auth-gate] #reset-success-overlay{z-index:10000021}
+#auth-overlay{box-sizing:border-box;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));overflow:auto;align-items:center}
+#auth-box-content{max-height:100%;overflow:auto;overscroll-behavior:contain;box-sizing:border-box}
+.auth-brand{color:#0f2b52;font-size:1.12rem;font-weight:900;letter-spacing:.02em;margin:0 0 10px}
+#auth-box-content .auth-toggle-link{display:inline-block;min-height:28px;padding:4px;font-weight:700}
+#auth-box-content .auth-links{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+#medpyq-tour{width:min(440px,calc(100% - 28px));max-height:calc(100dvh - max(32px,env(safe-area-inset-top)) - max(20px,env(safe-area-inset-bottom)));border:0;border-radius:22px;padding:0;color:#0f172a;box-shadow:0 16px 65px #071b3855;overflow:auto;box-sizing:border-box}
+#medpyq-tour::backdrop{background:#0f172ac9;backdrop-filter:blur(4px)}
+.tour-head{padding:20px 24px 16px;background:#0f2b52;color:white}
+.tour-meta{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;gap:10px}
+#tour-progress{display:block;width:100%;height:7px;margin-top:12px;accent-color:#eebb4d}
+.tour-content{padding:24px 24px 18px}
+.tour-icon{display:grid;place-items:center;background:#eef4ff;color:#0f2b52;border-radius:16px;width:54px;height:54px;font-size:24px;margin-bottom:14px}
+#tour-access{display:inline-block;border-radius:20px;background:#fff0cb;color:#714a00;padding:4px 10px;font-size:.76rem;font-weight:800;margin-bottom:10px}
+#tour-title{margin:0 0 6px;font-size:1.45rem;color:#0f2b52;line-height:1.2}
+#tour-where{color:#64748b;font-size:.82rem;font-weight:700;margin:0 0 14px}
+#tour-body{font-size:1rem;line-height:1.5;margin:0;color:#334155}
+.tour-actions{display:flex;gap:10px;padding:0 24px 16px}
+.tour-actions button{min-height:44px;flex:1;border:0;border-radius:10px;font:inherit;font-weight:800;cursor:pointer}
+#tour-back{background:#e9eff5;color:#0f2b52}
+#tour-back:disabled{opacity:.45;cursor:default}
+#tour-next{background:#0f2b52;color:white}
+#tour-skip{display:block;min-height:44px;margin:0 auto 12px;padding:6px 18px;border:0;background:transparent;color:#475569;font:inherit;cursor:pointer}
+@media(max-height:540px){#auth-overlay{align-items:flex-start}#medpyq-tour .tour-head{padding:12px 18px 8px}.tour-content{padding:14px 18px}.tour-icon{width:38px;height:38px;font-size:19px}.tour-actions{padding:0 18px 8px}}

@@ -49,7 +49,7 @@ function pendingRequest(record,paymentId,now,payment){
  const customer={...(record.customer||{})};
  if(!customer.fullName&&record.accountName)customer.fullName=cleanText(record.accountName,120);
  if(payment?.contact)customer.paymentContact=cleanText(payment.contact,32);
- return {uid:record.uid,email:record.email||'',orderId:record.orderId,planId:record.planId,name:record.name,amount:record.amount,currency:record.currency,months:record.months,paymentId,createdAt:record.createdAt,receivedAt:now,status:'pending',...(Object.keys(customer).length?{customer}:{})};
+ return {uid:record.uid,email:record.email||'',accountName:cleanText(record.accountName,120),orderId:record.orderId,planId:record.planId,name:record.name,amount:record.amount,currency:record.currency,months:record.months,paymentId,createdAt:record.createdAt,receivedAt:now,status:'pending',...(Object.keys(customer).length?{customer}:{})};
 }
 // A Firebase transaction can see null before the remote value is loaded.
 // Returning the current value (including null) requests a server comparison;

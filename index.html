@@ -362,8 +362,10 @@
     </script>
     <link rel="stylesheet" href="explanation-format.css">
 <link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
+<style>body[data-auth-gate] > :not(#auth-overlay):not(#reset-success-overlay):not(script){display:none!important}body[data-auth-gate] #auth-overlay{display:flex!important}</style>
+<link rel="stylesheet" href="onboarding.css?v=1">
 </head>
-<body>
+<body data-auth-gate="pending">
     <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
 
     <aside class="sidebar" id="app-sidebar">
@@ -388,6 +390,7 @@
                 <h2>Menu</h2>
                 <ul>
                     <li><a href="recall-engine.html" onclick="closeSidebar();"><i class="fas fa-bookmark" style="margin-right: 10px; color: var(--app-gold);"></i>Active Recall</a></li>
+                    <li><a href="#" onclick="event.preventDefault();closeSidebar();window.replayMedpyqTour?.();"><i class="fas fa-compass" style="margin-right:10px;color:var(--app-gold)"></i>App walkthrough</a></li>
                     <li><a href="about.html">About Us</a></li>
                     <li><a href="contact.html">Contact</a></li>
                     <li><a href="privacy.html">Privacy Policy</a></li>
@@ -869,7 +872,12 @@
             <button class="btn-gold" onclick="checkConnection()">Try Again</button>
         </div>
     </div>
-    <div id="auth-overlay"><div class="modal-card" id="auth-box-content"></div></div>
+    <div id="auth-overlay" role="dialog" aria-modal="true" aria-label="MedPYQ account"><div class="modal-card" id="auth-box-content"><div class="auth-brand">MedPYQ</div><h2>Checking your session…</h2><p role="status">Please wait while we securely restore your account.</p><button type="button" class="btn-secondary" onclick="location.reload()">Retry connection</button></div></div>
+    <dialog id="medpyq-tour" aria-labelledby="tour-title" aria-describedby="tour-body">
+  <div class="tour-head"><div class="tour-meta"><strong>Explore MedPYQ</strong><span id="tour-count"></span></div><progress id="tour-progress" aria-label="Walkthrough progress"></progress></div>
+  <div class="tour-content"><div class="tour-icon" aria-hidden="true"><i id="tour-icon"></i></div><span id="tour-access"></span><h2 id="tour-title"></h2><p id="tour-where"></p><p id="tour-body"></p></div>
+  <div class="tour-actions"><button type="button" id="tour-back">Back</button><button type="button" id="tour-next">Next</button></div><button type="button" id="tour-skip">Skip walkthrough</button>
+</dialog>
     <div id="session-conflict-overlay">
         <div class="modal-card">
             <div class="modal-icon" style="color:#ef4444; background:#fee2e2;"><i class="fa-solid fa-mobile-screen-button"></i></div>
@@ -1222,6 +1230,7 @@
         import {storeHandoff,applyCorrection,correctionFor} from './question-sync.mjs';
         import {plusEmailKey,isAdminUser,studyMembership,loadPlusGrant} from './roles.mjs';
         import {dayKey,validDaily,demoTestId} from './free-access.mjs';
+        import {createTour} from './onboarding.mjs?v=1';
         import {buildFmgePaperCache,validateFmgeCache} from './paper-cache.mjs';
         import {questionRefId} from './fmge-ids.mjs';
         import {FMGE_SESSIONS, fmgePaperQuestions, dedupeFmgePool} from './fmge-live-test.mjs?v=13';
@@ -1239,6 +1248,22 @@
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getDatabase(app);
+        const gateOverlay=document.getElementById('auth-overlay');
+        const gatedElements=new Set();
+        function setAuthGate(state){
+            if(state){
+                document.body.dataset.authGate=state;
+                for(const el of document.body.children)if(!['auth-overlay','reset-success-overlay'].includes(el.id)&&el.tagName!=='SCRIPT'&&!el.inert){el.inert=true;gatedElements.add(el);}
+                gateOverlay.style.display='flex';
+            }else{
+                delete document.body.dataset.authGate;
+                for(const el of gatedElements)el.inert=false;
+                gatedElements.clear();gateOverlay.style.display='none';
+            }
+        }
+        const tour=createTour({dialog:document.getElementById('medpyq-tour'),currentUser:()=>auth.currentUser,read:async uid=>(await get(ref(db,'users/'+uid+'/preferences/onboardingV1'))).val(),write:(uid,record)=>set(ref(db,'users/'+uid+'/preferences/onboardingV1'),record)});
+        window.replayMedpyqTour=()=>tour.replay();
+        gateOverlay.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();document.getElementById('btn-action-primary')?.click();}});
         
         import("https://www.gstatic.com/firebasejs/11.0.2/firebase-analytics.js")
             .then((analyticsModule) => {
@@ -1266,9 +1291,9 @@
             if(profileTapTimes.length>=5){profileTapTimes=[];window.openCombinedStudy();}
         };
         window.authApp = {
-            mode: 'signup',
-            open: function() { document.getElementById('auth-overlay').style.display = 'flex'; this.renderUI(); },
-            close: function() { document.getElementById('auth-overlay').style.display = 'none'; this.mode = 'signup'; },
+            mode: 'login',
+            open: function() { if(document.body.dataset.authGate==='pending')return; document.getElementById('auth-overlay').style.display = 'flex'; this.renderUI(); },
+            close: function() { if(document.body.hasAttribute('data-auth-gate')||!auth.currentUser)return; document.getElementById('auth-overlay').style.display = 'none'; this.mode = 'login'; },
             toggleMode: function(newMode) { this.mode = newMode; this.renderUI(); },
             showError: function(msg) { const el = document.getElementById('auth-error-msg'); if(el) { el.innerText = msg; el.style.display = 'block'; } else { alert(msg); } },
             cleanError: function(code) { return code.replace('auth/', '').replace(/-/g, ' '); },
@@ -1276,7 +1301,7 @@
                 const e = document.getElementById('auth-email').value, p = document.getElementById('auth-pass').value;
                 if(!e || !p) { this.showError("Please fill all fields"); return; }
                 document.getElementById('btn-action-primary').innerText = "Signing in...";
-                signInWithEmailAndPassword(auth, e, p).then(() => { this.close(); }).catch((error) => { this.showError(this.cleanError(error.code)); document.getElementById('btn-action-primary').innerText = "Sign In"; });
+                signInWithEmailAndPassword(auth, e, p).then(() => { this.close(); }).catch((error) => { this.showError(this.cleanError(error.code)); const button=document.getElementById('btn-action-primary');if(button)button.innerText = "Sign In"; });
             },
             signup: function() {
                 const n = document.getElementById('auth-name').value;
@@ -1287,13 +1312,9 @@
                 if(p.length < 6) { this.showError("Password min 6 chars"); return; }
                 
                 document.getElementById('btn-action-primary').innerText = "Creating...";
-                createUserWithEmailAndPassword(auth, e, p).then((userCredential) => { 
-                    updateProfile(userCredential.user, { displayName: n }).then(() => {
-                        this.close(); 
-                        alert("Account Created! Welcome to MedPYQ.");
-                        location.reload(); 
-                    });
-                }).catch((error) => { this.showError(this.cleanError(error.code)); document.getElementById('btn-action-primary').innerText = "Sign Up"; });
+                createUserWithEmailAndPassword(auth, e, p).then(async userCredential => {
+                    try{await updateProfile(userCredential.user,{displayName:n});}finally{location.reload();}
+                }).catch(error=>{this.showError(this.cleanError(error.code||'auth/registration-failed'));const button=document.getElementById('btn-action-primary');if(button)button.innerText='Sign Up';});
             },
             resetPass: function() {
                 const e = document.getElementById('auth-email').value;
@@ -1327,38 +1348,38 @@
                 const user = auth.currentUser;
                 
                 if (user) {
-                    const displayName = user.displayName || user.email.split('@')[0];
+                    const displayName = user.displayName || (user.email||'Member').split('@')[0];
                     container.innerHTML = `<div class="modal-icon" role="button" tabindex="0" aria-label="Profile icon" onclick="window.profileWorldTap()" onkeydown="if(event.key==='Enter'||event.key===' ')window.profileWorldTap()" style="background:#dcfce7; color:#166534;cursor:pointer"><i class="fas fa-user-check"></i></div><h2>${escapeHTML(displayName)}</h2><p>${escapeHTML(user.email)}</p>${!user.emailVerified?'<button class="btn-secondary" onclick="window.authApp.verifyEmail()">Verify email</button>':''}<button class="btn-primary" onclick="window.authApp.logout()">Sign Out</button><button class="btn-secondary" onclick="window.authApp.close()">Close</button>`;
                 } else {
-                    let html = '<div class="modal-icon"><i class="fas fa-lock"></i></div>';
+                    let html = '<div class="auth-brand">MedPYQ</div><div class="modal-icon"><i class="fas fa-lock"></i></div>';
                     
                     if (this.mode === 'signup') {
-                        html += `<h2>Create Account</h2><p>Join MedPYQ today</p><div id="auth-error-msg" class="auth-error"></div>
-                        <div class="auth-input-group"><label class="auth-label">Full Name</label><input type="text" id="auth-name" class="auth-input" placeholder="Enter full name"/></div>
-                        <div class="auth-input-group"><label class="auth-label">Email</label><input type="email" id="auth-email" class="auth-input" placeholder="Enter email"/></div>
+                        html += `<h2>Create a free account</h2><p>Registration is free. Upgrade whenever you need the full Pro features.</p><div id="auth-error-msg" class="auth-error"></div>
+                        <div class="auth-input-group"><label class="auth-label">Full Name</label><input type="text" id="auth-name" autocomplete="name" class="auth-input" placeholder="Enter full name"/></div>
+                        <div class="auth-input-group"><label class="auth-label">Email</label><input type="email" id="auth-email" autocomplete="email" class="auth-input" placeholder="Enter email"/></div>
                         <div class="auth-input-group" style="position:relative;">
                             <label class="auth-label">Password</label>
-                            <input type="password" id="auth-pass" class="auth-input" placeholder="Create password" style="padding-right: 40px;"/>
+                            <input type="password" id="auth-pass" autocomplete="new-password" class="auth-input" placeholder="Create password" style="padding-right: 40px;"/>
                             <i class="fas fa-eye" style="position:absolute; right:15px; top:36px; cursor:pointer; color:#64748b;" onclick="const p = this.previousElementSibling; if(p.type === 'password') { p.type = 'text'; this.classList.replace('fa-eye', 'fa-eye-slash'); } else { p.type = 'password'; this.classList.replace('fa-eye-slash', 'fa-eye'); }"></i>
                         </div>
                         <button id="btn-action-primary" class="btn-primary" onclick="window.authApp.signup()">Sign Up</button>
                         <div style="margin-top:15px; font-size:0.85rem; color:#64748b;">Already have an account? <span class="auth-toggle-link" onclick="window.authApp.toggleMode('login')">Sign In</span></div>`;
                     } 
                     else if (this.mode === 'login') {
-                        html += `<h2>Welcome Back</h2><p>Sign in to your account</p><div id="auth-error-msg" class="auth-error"></div>
-                        <div class="auth-input-group"><label class="auth-label">Email</label><input type="email" id="auth-email" class="auth-input" placeholder="Enter email"/></div>
+                        html += `<h2>Sign in to continue</h2><p>Please log in with your registered credentials. New here? Create a free account to get started.</p><div id="auth-error-msg" class="auth-error"></div>
+                        <div class="auth-input-group"><label class="auth-label">Email</label><input type="email" id="auth-email" autocomplete="email" class="auth-input" placeholder="Enter email"/></div>
                         <div class="auth-input-group" style="position:relative;">
                             <label class="auth-label">Password</label>
-                            <input type="password" id="auth-pass" class="auth-input" placeholder="Enter password" style="padding-right: 40px;"/>
+                            <input type="password" id="auth-pass" autocomplete="current-password" class="auth-input" placeholder="Enter password" style="padding-right: 40px;"/>
                             <i class="fas fa-eye" style="position:absolute; right:15px; top:36px; cursor:pointer; color:#64748b;" onclick="const p = this.previousElementSibling; if(p.type === 'password') { p.type = 'text'; this.classList.replace('fa-eye', 'fa-eye-slash'); } else { p.type = 'password'; this.classList.replace('fa-eye-slash', 'fa-eye'); }"></i>
                         </div>
                         <button id="btn-action-primary" class="btn-primary" onclick="window.authApp.login()">Sign In</button>
                         <div style="margin-top:15px; font-size:0.85rem; color:#64748b;">New user? <span class="auth-toggle-link" onclick="window.authApp.toggleMode('signup')">Create Account</span><br/><span style="font-size:0.8rem; cursor:pointer; margin-top:5px; display:inline-block;" onclick="window.authApp.toggleMode('reset')">Forgot Password?</span></div>`;
                     } 
                     else if (this.mode === 'reset') {
-                        html += `<h2>Reset Password</h2><p>Receive reset link via email</p><div id="auth-error-msg" class="auth-error"></div><div class="auth-input-group"><label class="auth-label">Email</label><input type="email" id="auth-email" class="auth-input" placeholder="Enter email"/></div><button id="btn-action-primary" class="btn-primary" onclick="window.authApp.resetPass()">Send Link</button><div style="margin-top:15px; font-size:0.85rem; color:#64748b;"><span class="auth-toggle-link" onclick="window.authApp.toggleMode('login')">Back to Login</span></div>`;
+                        html += `<h2>Reset Password</h2><p>Receive reset link via email</p><div id="auth-error-msg" class="auth-error"></div><div class="auth-input-group"><label class="auth-label">Email</label><input type="email" id="auth-email" autocomplete="email" class="auth-input" placeholder="Enter email"/></div><button id="btn-action-primary" class="btn-primary" onclick="window.authApp.resetPass()">Send Link</button><div style="margin-top:15px; font-size:0.85rem; color:#64748b;"><span class="auth-toggle-link" onclick="window.authApp.toggleMode('login')">Back to Login</span></div>`;
                     }
-                    html += '<button class="btn-secondary" onclick="window.authApp.close()">Cancel</button>';
+                    if(!document.body.hasAttribute('data-auth-gate'))html += '<button class="btn-secondary" onclick="window.authApp.close()">Cancel</button>';
                     container.innerHTML = html;
                 }
             }
@@ -1700,9 +1721,14 @@
             },()=>{badge.hidden=true;link.textContent='Payment approvals (queue unavailable)';});
         }
         onAuthStateChanged(auth, async (user) => {
+            if(user&&!user.email){await signOut(auth);return;}
+            tour.invalidate();
+            setAuthGate(user?'pending':'login');
+            if(!user){window.authApp.mode='login';window.authApp.renderUI();document.getElementById('auth-email')?.focus();}
+            else document.getElementById('auth-box-content').innerHTML='<div class="auth-brand">MedPYQ</div><h2>Opening your account…</h2><p role="status">Checking your membership.</p><button class="btn-secondary" onclick="location.reload()">Retry connection</button>';
             watchAdminPayments(user);
             reads.clear(); performanceRequest++;
-            qotdLoadedKey=null;
+            qotdLoadedKey=null;qotdRequest++;window.qotdData=null;window.qotdAnswered=false;
             window.isUserPro = null;
             window.isPlusUser = false;
             const loginBtn = document.getElementById('paywall-btn-login');
@@ -1783,6 +1809,7 @@
                     updateSidebarDisplay(displayName, 'Expired/Free Plan', true, null); updateExamUI();
                     if(loginBtn) loginBtn.style.display = 'none'; if(payBtn) payBtn.style.display = 'block'; 
                 }
+                setAuthGate(null);tour.maybeOpen(user.uid);
             } else {
                 window.isUserPro = false;
                 window.currentUserUid = null;
@@ -1792,8 +1819,6 @@
                 window.renderTestsTab([]);
                 document.getElementById('performance-list').innerHTML = '<div style="text-align:center; padding:40px; color:#94a3b8; background:white; border-radius:12px; box-shadow: 0 2px 10px rgba(0,0,0,0.02);"><i class="fas fa-lock" style="font-size:3rem; margin-bottom:15px; opacity:0.5;"></i><br>Please log in to view your performance analytics.</div>';
                 
-                if(window.loadInlineQOTD) window.loadInlineQOTD();
-
                 if(loginBtn) loginBtn.style.display = 'block'; if(payBtn) payBtn.style.display = 'none';
             }
         });
@@ -2059,8 +2084,8 @@
 
         let qotdRequest = 0, qotdLoadedKey=null;
         window.loadInlineQOTD = async function() {
-            if(!document.getElementById('view-home').classList.contains('active'))return;
-            const exam=selectedExam,uid=auth.currentUser?.uid;
+            if(!auth.currentUser||!document.getElementById('view-home').classList.contains('active'))return;
+            const exam=selectedExam,uid=auth.currentUser.uid;
             const key=exam+':'+dayKey();
             if(qotdLoadedKey===key&&window.qotdData)return;
             const request=++qotdRequest;
@@ -2141,7 +2166,7 @@
         };
 
         window.selectQOTD = function(selectedLetter) {
-            if (window.qotdAnswered || !window.qotdData) return;
+            if (!auth.currentUser || window.qotdAnswered || !window.qotdData) return;
             window.qotdAnswered = true;
             
             const correctLetter = window.qotdData.ans_key;
