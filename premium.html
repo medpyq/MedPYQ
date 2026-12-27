@@ -109,11 +109,11 @@
             </button>
             
             <div style="margin-top:20px; font-size:0.85rem; color:#64748b;">
-                Don't have an account? <a href="index.html" style="color:var(--app-blue); font-weight:700;">Go back to create one</a>
+                Don't have an account? <a href="index.html?signup=1" style="color:var(--app-blue); font-weight:700;">Create a free account</a>
             </div>
         </div>
 
-        <div id="view-country" class="hidden fade-in">
+        <div id="view-country" class="fade-in">
             <h1>Where are you based?</h1>
             <p class="subtext">We'll customize your pricing plan and currency automatically.</p>
             
@@ -140,6 +140,7 @@
 
             <div id="plans-container" class="plans-container"></div>
             <div class="divider"></div>
+            <div id="checkout-details" class="hidden">
 
             <div class="input-group">
                 <label class="floating-label">Account Email (Auto-filled)</label>
@@ -158,6 +159,8 @@
                 <input type="tel" id="inp-phone" class="premium-input" placeholder="Mobile number" autocomplete="tel" maxlength="32">
             </div>
             <p style="font-size:.85rem;color:#475569;line-height:1.5">Pay securely via Razorpay. Your confirmed payment is sent automatically to the administrator for approval. Your details are included in the administrator's payment review. No separate payment form or payment ID is required.</p>
+            </div>
+            <p id="guest-price-note" class="subtext">Explore all plans freely. Create an account or sign in before payment.</p>
             <button onclick="initiatePayment()" class="pay-btn" id="btn-pay-text">
                 Proceed to Pay <i class="fa-solid fa-arrow-right"></i>
             </button>
@@ -279,13 +282,23 @@
                 document.getElementById('inp-phone').value = user.phoneNumber || '';
                 document.getElementById('inp-city').value = '';
                 
-                document.getElementById('view-auth-warning').classList.add('hidden'); 
-                document.getElementById('view-country').classList.remove('hidden'); 
-                populateCountries();
+                document.getElementById('view-auth-warning').classList.add('hidden');
+                document.getElementById('checkout-details').classList.remove('hidden');
+                document.getElementById('guest-price-note').classList.add('hidden');
+                document.getElementById('view-country').classList.toggle('hidden',!!selectedCountry);
+                document.getElementById('view-pricing').classList.toggle('hidden',!selectedCountry);
+                if(!selectedCountry)populateCountries();
+                if(selectedPlan)updatePayButton();
             } else {
-                document.getElementById('view-auth-warning').classList.remove('hidden'); 
-                document.getElementById('view-country').classList.add('hidden');
-                document.getElementById('view-pricing').classList.add('hidden');
+                currentUserEmail='';currentUserUid='';
+                for(const id of ['inp-email','inp-name','inp-city','inp-phone'])document.getElementById(id).value='';
+                document.getElementById('view-auth-warning').classList.add('hidden');
+                document.getElementById('checkout-details').classList.add('hidden');
+                document.getElementById('guest-price-note').classList.remove('hidden');
+                document.getElementById('view-country').classList.toggle('hidden',!!selectedCountry);
+                document.getElementById('view-pricing').classList.toggle('hidden',!selectedCountry);
+                if(!selectedCountry)populateCountries();
+                if(selectedPlan)updatePayButton();
             }
         });
 
@@ -314,6 +327,8 @@
         }
 
         window.resetFlow = function() {
+            selectedCountry='';selectedPlan=null;
+            document.getElementById('view-auth-warning').classList.add('hidden');
             document.getElementById('view-pricing').classList.add('hidden');
             document.getElementById('view-pricing').classList.remove('fade-in');
             document.getElementById('view-country').classList.remove('hidden');
@@ -356,13 +371,14 @@
         }
 
         function updatePayButton() {
-            document.getElementById('btn-pay-text').innerHTML = `Pay ${selectedPlan.display} <i class="fa-solid fa-arrow-right"></i>`;
+            document.getElementById('btn-pay-text').innerHTML = auth.currentUser ? `Pay ${selectedPlan.display} <i class="fa-solid fa-arrow-right"></i>` : 'Sign in to subscribe <i class="fa-solid fa-arrow-right"></i>';
         }
 
         // --- 5. RAZORPAY PAYMENT ---
         window.initiatePayment = async function() {
             const user=auth.currentUser, plan=selectedPlan;
-            if(!user || !plan) { alert("Please sign in and select a plan."); return; }
+            if(!plan)return;
+            if(!user){const panel=document.getElementById('view-auth-warning');panel.classList.remove('hidden');panel.scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('auth-login-email').focus({preventScroll:true});return;}
             const customer={fullName:document.getElementById('inp-name').value.trim(),city:document.getElementById('inp-city').value.trim(),phone:document.getElementById('inp-phone').value.trim(),country:selectedCountry};
             const digits=customer.phone.replace(/\D/g,'');
             if(!customer.fullName||!customer.city||!customer.country||!/^[+0-9 ()-]{7,32}$/.test(customer.phone)||digits.length<7||digits.length>15){alert("Please enter your full name, city and valid phone number.");return;}

@@ -88,7 +88,7 @@ export function createTour({dialog,read,write,currentUser,storage=localStorage,l
   if(tourSeen(record)){try{storage.setItem(tourStorageKey(uid),'1');}catch{}return;}
   open(uid);
  }
- function replay(){const uid=currentUser()?.uid;if(!uid)return;serial++;open(uid);}
+ function replay(){const uid=currentUser()?.uid;serial++;open(uid);}
  function advance(){
   if(!visual)return;
   const scenes=visual.SCENES[index];if(stage>=scenes.length-1)return;
