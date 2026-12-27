@@ -14,7 +14,22 @@ const checkList=(id,values,label,defaults=[])=>{const host=$(id);host.replaceChi
 const valid=()=>authorized&&auth.currentUser?.uid===user?.uid;
 function lock(message){authorized=false;version++;clearTimeout(expiryTimer);stopGrant?.();stopGrant=null;adapter?.close();adapter=null;questions=[];progress={};bookmarks={};resume=null;linkedConsent=false;linkedAccount=false;connectionMessage='';loadedSources=[];$('app').hidden=true;$('status').textContent=message;}
 function expiry(at){clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>{if(at<=Date.now())lock('Plus access expired.');else expiry(at);},Math.min(2147483647,Math.max(0,at-Date.now()+10)));}
-function showHome(){$('workspace').hidden=true;$('home').hidden=false;$('resume-study').hidden=!validSelection(resume?.selection);$('subjects').replaceChildren();for(const [key,name] of Object.entries(SUBJECT_LABELS)){const b=el('button',name,'subject');b.onclick=()=>openSubject(key);$('subjects').append(b);}}
+const subjectGroups=[['Preclinical subjects',['anatomy','physiology','biochemistry']],['Paraclinical subjects',['pathology','pharmacology','microbiology','fmt','cfm']],['Clinical subjects',['medicine','surgery','ent','ophthalmology','obg','paediatrics','orthopaedics','psychiatry','dermatology','anaesthesia','radiology']]];
+const subjectIcons={anatomy:'bone',physiology:'heart-pulse',biochemistry:'flask',pathology:'microscope',pharmacology:'pills',microbiology:'bacteria',fmt:'scale-balanced',cfm:'people-group',medicine:'stethoscope',surgery:'scissors',ent:'ear-listen',ophthalmology:'eye',obg:'person-pregnant',paediatrics:'baby',orthopaedics:'bone',psychiatry:'brain',dermatology:'hand',anaesthesia:'syringe',radiology:'x-ray'};
+function renderSubjects(){
+ const host=$('subjects'),query=$('subject-search').value.trim().toLowerCase();host.replaceChildren();let matched=0;
+ for(const [label,keys] of subjectGroups){const group=el('section',null,'subject-group'),grid=el('div',null,'grid');group.append(el('h2',label),grid);
+ for(const key of keys){const name=SUBJECT_LABELS[key];if(!name||query&&!([name,key].join(' ').toLowerCase().includes(query)))continue;
+ const b=el('button',null,'subject');b.type='button';const icon=el('i',null,'fa-solid fa-'+subjectIcons[key]);icon.setAttribute('aria-hidden','true');b.append(icon,el('span',name));b.onclick=()=>openSubject(key);grid.append(b);matched++;}
+ if(grid.childElementCount)host.append(group);}
+ $('subject-empty').hidden=matched>0;
+}
+function showHome(){
+ $('workspace').hidden=true;$('home').hidden=false;const saved=validSelection(resume?.selection);$('resume-card').hidden=!saved;
+ if(saved){$('resume-title').textContent=SUBJECT_LABELS[saved.subject];$('resume-detail').textContent=saved.chapters.length?saved.chapters.slice(0,2).join(' · '):saved.sources.map(sourceLabel).join(' · ');}
+ $('subject-search').value='';renderSubjects();
+}
+$('subject-search').oninput=renderSubjects;
 onAuthStateChanged(auth,async u=>{
  lock('Checking Admin / Plus access…');user=u;if(!u){$('status').textContent='Sign in to MedPYQ first. ';const a=el('a','Sign in');a.href='index.html?combined=1';$('status').append(a);return;}
  const admin=isAdminUser(u),grant=admin?null:await loadPlusGrant(u,key=>read('plus_members/'+key));
