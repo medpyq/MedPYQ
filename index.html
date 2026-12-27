@@ -178,7 +178,39 @@
 
     /* --- TEST LIST STYLES --- */
     .test-list { padding: 10px 15px; }
-    .test-card { background: white; border-radius: 12px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.04); border: 1px solid #e2e8f0; display:flex; flex-direction: column; }
+    .test-card { background:white;border-radius:12px;padding:13px 14px;margin-bottom:10px;border:1px solid #e2e8f0;display:flex;flex-direction:column;gap:8px; }
+    .test-catalog{max-width:800px;margin:0 auto;padding:14px 14px 22px;display:flex;flex-direction:column;gap:12px}
+    .test-catalog-hero{background:linear-gradient(135deg,#102b50,#1a428a);color:white;padding:18px 16px;border-radius:15px}
+    .test-catalog-hero h2{font-size:1.25rem;margin:0 0 6px}
+    .test-catalog-hero p{font-size:.82rem;color:#dbeafe;margin:0 0 14px;line-height:1.4}
+    .test-stats{display:flex;flex-wrap:wrap;gap:12px;border-top:1px solid #ffffff32;padding-top:13px}
+    .test-stat{flex:1;min-width:72px;display:flex;flex-direction:column;gap:4px}
+    .test-stat strong{font-size:1.25rem;color:#eebb4d}
+    .test-stat span{font-size:.73rem;color:#dbeafe}
+    .test-demo{padding:15px;border:1px solid #bde5ca;border-radius:13px;background:#effaf2;color:#14532d}
+    .test-demo h3{font-size:1rem;margin:7px 0}
+    .test-demo p{font-size:.84rem;line-height:1.4;margin:0 0 10px;color:#366547}
+    .test-demo-label{font-size:.72rem;font-weight:800;letter-spacing:.02em;color:#166534}
+    .test-demo .test-action-primary{background:#166534}
+    .test-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .test-filters input,.test-filters select{font:inherit;font-size:16px;background:white;min-width:0;width:100%;padding:10px 12px;border:1px solid #dce3ed;border-radius:10px;color:#102b50}
+    .test-filters input{grid-column:1/-1}
+    .test-year{font-size:.9rem;color:#475569;font-weight:800;margin:14px 0 8px}
+    .test-card-info{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+    .test-card-name{font-size:.98rem;font-weight:750;color:#102b50;line-height:1.3;margin:0;overflow-wrap:anywhere}
+    .test-card-info .test-meta{margin:5px 0 0;font-size:.76rem;line-height:1.35;font-weight:500}
+    .test-state{flex:none;font-size:.66rem;font-weight:750;border-radius:6px;padding:5px 7px;background:#f1f5f9;color:#475569;white-space:nowrap}
+    .test-state.done{background:#dcfce7;color:#166534}
+    .test-state.resume{background:#e0f2fe;color:#075985}
+    .test-state.locked{background:#fff4d0;color:#8a6412}
+    .test-actions{display:flex;gap:8px}
+    .test-action-primary,.test-action-secondary{flex:1;min-height:42px;border-radius:9px;padding:9px 10px;font-size:.86rem;font-weight:700;cursor:pointer;text-align:center}
+    .test-action-primary{background:#102b50;color:white;border:1px solid #102b50}
+    .test-action-secondary{background:white;color:#102b50;border:1px solid #cbd5e1}
+    .test-action-primary:disabled,.test-action-secondary:disabled{opacity:.6;cursor:wait}
+    .test-empty{padding:22px 8px;text-align:center;color:#64748b;font-size:.86rem}
+    .test-fmge-note{margin:0;color:#64748b;font-size:.8rem;line-height:1.4}
+
     .test-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .test-title { font-weight: 800; color: var(--app-blue); font-size: 1.1rem; }
     .tag-pro { padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; }
@@ -920,10 +952,16 @@ body.account-open{overflow:hidden}
         </div>
     </div>
     <div class="screen" id="view-tests">
-        <div style="padding:15px; background:white; margin-bottom:10px;">
-            <div class="test-list" id="dynamic-test-list">
-                <div style="text-align:center; padding:40px; color:#94a3b8;">Loading Tests...</div>
+        <div class="test-catalog">
+            <section class="test-catalog-hero"><h2 id="test-catalog-title">Test series</h2><p>Practice previous-year papers and track your progress.</p><div class="test-stats" id="test-catalog-stats"></div></section>
+            <div id="test-demo-slot"></div>
+            <div class="test-filters">
+                <input type="search" id="test-search" placeholder="Search papers" aria-label="Search test papers">
+                <select id="test-year-filter" aria-label="Filter test papers by year"><option value="">All years</option></select>
+                <select id="test-status-filter" aria-label="Filter test papers by progress"><option value="">All statuses</option><option value="new">Not attempted</option><option value="resume">In progress</option><option value="done">Completed</option></select>
             </div>
+            <p id="test-fmge-note" class="test-fmge-note" hidden>FMGE paper availability varies. The actual number of questions is checked when you open a paper; partial papers are labelled before starting.</p>
+            <div class="test-list" id="dynamic-test-list"><div class="test-empty">Loading tests…</div></div>
         </div>
     </div>
     <div class="screen" id="view-performance">
@@ -1321,7 +1359,7 @@ body.account-open{overflow:hidden}
     </script>
     
     <script type="module">
-        import {fmgeTestId, recordsForExam, mapLimit, shuffle, escapeHTML} from './app-core.mjs';
+        import {fmgeTestId, storageKey, recordsForExam, mapLimit, shuffle, escapeHTML} from './app-core.mjs';
         import {COUNTRIES,STUDY_STAGES,EXAMS,accountDetailsPath,normalizeAccountDetails,validProfilePhone} from './account-profile.mjs';
         import {storeHandoff,applyCorrection,correctionFor} from './question-sync.mjs';
         import {plusEmailKey,isAdminUser,studyMembership,loadPlusGrant} from './roles.mjs';
@@ -1592,82 +1630,82 @@ body.account-open{overflow:hidden}
             }
         };
         
-        let demoRenderVersion=0;
-        async function renderDemoCard(historyArr,container,version,examLabel){
+        let demoRenderVersion=0,testCatalogHistory=[],testCatalogExam=null;
+        const testAction=(label,action,secondary=false)=>{const button=document.createElement('button');button.type='button';button.className=secondary?'test-action-secondary':'test-action-primary';button.textContent=label;button.onclick=()=>action(button);return button;};
+        function savedTestOnDevice(id){
+            const uid=auth.currentUser?.uid;if(!uid)return false;
+            try{const saved=JSON.parse(localStorage.getItem(storageKey(uid,id))||'null');return !!saved&&Number.isFinite(saved.endTime)&&saved.state&&typeof saved.state==='object';}catch{return false;}
+        }
+        function catalogEntries(exam){
+            if(exam==='FMGE')return FMGE_SESSIONS.flatMap(session=>[1,2].map(part=>({id:fmgeTestId(session.key,part),title:session.title+' Part '+part,year:session.year.slice(0,4),session:session.key,part,fmge:true})));
+            return AVAILABLE_TESTS.filter(t=>t.exam===exam).map(t=>({id:t.file,title:t.title,year:t.title.match(/20\d{2}/)?.[0]||'Other',count:t.qs,time:t.time,file:t.file}));
+        }
+        function testAttempt(history,id){return history.find(h=>h.testFile===id&&/^[A-Za-z0-9_-]+$/.test(h.id));}
+        function testStatus(entry,history){return savedTestOnDevice(entry.id)?'resume':testAttempt(history,entry.id)?'done':'new';}
+        function openLockedTest(){document.getElementById('pro-paywall-overlay').style.display='flex';}
+        async function renderDemoCard(historyArr,version,examLabel){
+            const slot=document.getElementById('test-demo-slot');slot.replaceChildren();
+            slot.hidden=true;
             if(window.isUserPro===true||!document.getElementById('view-tests').classList.contains('active'))return;
-            const user=auth.currentUser,exam=examLabel.toLowerCase(),card=document.createElement('div');
-            card.className='test-card';card.style.border='1px solid #eebb4d';
+            const user=auth.currentUser,exam=examLabel.toLowerCase(),card=document.createElement('section');card.className='test-demo';
+            const demoHeader=(title,description)=>{card.innerHTML='<span class="test-demo-label"><i class="fa-solid fa-gift" aria-hidden="true"></i> FREE DEMO</span><h3>'+escapeHTML(title)+'</h3><p>'+escapeHTML(description)+'</p>';};
             if(!user){
-                card.innerHTML='<div class="test-title">Free demo test</div><p class="test-meta">Create a free account to try one full paper for this exam.</p><button class="btn-primary" onclick="window.authApp.open()">Sign in / register</button>';
-                if(version===demoRenderVersion)container.prepend(card);return;
+                demoHeader('Experience MedPYQ for free','Create a free account to access the demo paper when available for this exam.');
+                card.append(testAction('Create free account',()=>{window.authApp.open();window.authApp.toggleMode('signup');}));
+                if(version===demoRenderVersion){slot.hidden=false;slot.append(card);}return;
             }
+            if(window.isUserPro===null)return;
             try{
-                const meta=(await get(ref(db,'demo_catalog/'+exam))).val();
-                if(version!==demoRenderVersion||auth.currentUser?.uid!==user.uid||window.isUserPro===true||selectedExam!==examLabel)return;
-                if(!meta||meta.exam!==exam)return;
-                card.innerHTML='<div class="test-header"><div class="test-title">Free demo · '+escapeHTML(meta.title)+'</div><div class="tag-pro" style="background:#dcfce7;color:#166534">FREE</div></div><div class="test-meta">'+Number(meta.count)+' questions · '+Number(meta.time)+' min</div>';
-                const start=document.createElement('button');start.className='btn-primary';start.textContent='Start / resume demo';start.onclick=()=>location.href='test-engine.html?demoExam='+encodeURIComponent(exam);card.appendChild(start);
-                const h=historyArr.find(r=>r.testFile===demoTestId(meta)&&/^[A-Za-z0-9_-]+$/.test(r.id));
-                if(h){const review=document.createElement('button');review.className='btn-secondary';review.textContent='Review demo';review.onclick=()=>location.href='test-engine.html?demoExam='+encodeURIComponent(exam)+'&reviewId='+encodeURIComponent(h.id);card.appendChild(review);}
-                container.prepend(card);
+                const meta=(await cachedRead(user.uid,'demo_catalog/'+exam)).val();
+                if(version!==demoRenderVersion||auth.currentUser?.uid!==user.uid||window.isUserPro===true||selectedExam!==examLabel||!document.getElementById('view-tests').classList.contains('active'))return;
+                if(!meta||meta.exam!==exam||!Number.isFinite(Number(meta.count))||Number(meta.count)<=0||!Number.isFinite(Number(meta.time))||Number(meta.time)<=0){
+                    demoHeader('Free demo','No demo paper is currently published for this exam.');slot.hidden=false;slot.append(card);return;
+                }
+                demoHeader(meta.title,Number(meta.count)+' questions · '+Number(meta.time)+' min');
+                const id=demoTestId(meta),attempt=testAttempt(historyArr,id),resume=savedTestOnDevice(id);
+                const actions=document.createElement('div');actions.className='test-actions';
+                if(attempt)actions.append(testAction('Review demo',()=>location.href='test-engine.html?demoExam='+encodeURIComponent(exam)+'&reviewId='+encodeURIComponent(attempt.id),true));
+                actions.append(testAction(resume?'Resume demo':attempt?'Reattempt demo':'Start free demo',()=>location.href='test-engine.html?demoExam='+encodeURIComponent(exam)));card.append(actions);slot.hidden=false;slot.append(card);
             }catch(err){console.debug('Demo metadata unavailable',err);}
         }
-        window.renderTestsTab = function(historyArr) {
-            const demoVersion=++demoRenderVersion;
-            const container = document.getElementById('dynamic-test-list');
-            let html = '';
-            
-            const filteredTests = AVAILABLE_TESTS.filter(t => t.exam === selectedExam);
-            
-            if (selectedExam === 'FMGE') {
-                for (const session of FMGE_SESSIONS) for (const part of [1, 2]) {
-                    const range = part === 1 ? 'Q1–150' : 'Q151–300';
-                    const attempt = historyArr.find(h => h.testFile === fmgeTestId(session.key,part) && /^[a-zA-Z0-9_-]+$/.test(h.id));
-                    html += `<div class="test-card">
-                        <div class="test-header"><div class="test-title">${session.title} Part ${part}</div><div class="tag-pro">${attempt?'Attempted':'PRO'}</div></div>
-                        <div class="test-meta" style="margin-bottom:15px;">${range} &bull; Imported questions &bull; +1 / 0</div>
-                        ${attempt ? `<button onclick="window.startLiveFmgePaper(this, '${session.key}', ${part}, '${attempt.id}')" style="width:100%;padding:10px;border:0;border-radius:8px;background:var(--app-blue);color:white;font-weight:bold;margin-bottom:8px;">Review Test</button>` : ''}
-                        <button onclick="window.startLiveFmgePaper(this, '${session.key}', ${part})" style="width:100%;padding:10px;border-radius:8px;border:none;background:var(--app-blue);color:white;font-weight:bold;cursor:pointer;">${attempt?'Reattempt / Resume':'Start Test'}</button>
-                    </div>`;
+        function renderCatalogList(){
+            const container=document.getElementById('dynamic-test-list'),entries=catalogEntries(selectedExam),year=document.getElementById('test-year-filter').value,status=document.getElementById('test-status-filter').value,query=document.getElementById('test-search').value.trim().toLowerCase();
+            container.replaceChildren();let currentYear=null,shown=0;
+            const pro=window.isUserPro===true,uid=auth.currentUser?.uid;
+            for(const entry of entries){
+                const state=testStatus(entry,testCatalogHistory);
+                if(year&&entry.year!==year||status&&state!==status||query&&!entry.title.toLowerCase().includes(query))continue;
+                shown++;
+                if(currentYear!==entry.year){currentYear=entry.year;const heading=document.createElement('h3');heading.className='test-year';heading.textContent=entry.year;container.append(heading);}
+                const attempt=testAttempt(testCatalogHistory,entry.id),card=document.createElement('article');card.className='test-card';
+                const info=document.createElement('div');info.className='test-card-info';
+                const copy=document.createElement('div'),title=document.createElement('h4'),meta=document.createElement('p');title.className='test-card-name';title.textContent=entry.title;meta.className='test-meta';meta.textContent=entry.fmge?'Question count checked when opened · +1 / 0':entry.count+' MCQs · '+entry.time+' min';copy.append(title,meta);info.append(copy);
+                if(!pro||state!=='new'){const badge=document.createElement('span');badge.className='test-state '+(!pro?'locked':state);badge.textContent=!pro?'PRO · Locked':state==='resume'?'In progress':'Completed';info.append(badge);}
+                card.append(info);const actions=document.createElement('div');actions.className='test-actions';
+                const start=(button,reviewId)=>entry.fmge?window.startLiveFmgePaper(button,entry.session,entry.part,reviewId):window.navigateToTest(entry.file,reviewId);
+                if(!pro)actions.append(testAction(uid?'Unlock test':'Unlock with Pro',openLockedTest));
+                else{
+                    if(attempt)actions.append(testAction('Review',button=>start(button,attempt.id),true));
+                    actions.append(testAction(state==='resume'?'Resume':attempt?'Reattempt':entry.fmge?'Check & start':'Start test',button=>start(button)));
                 }
+                card.append(actions);container.append(card);
             }
-            if (filteredTests.length === 0 && selectedExam !== 'FMGE') {
-                container.innerHTML = `<div style="text-align:center; padding:40px; color:#94a3b8; font-weight:bold;">No tests available for ${selectedExam} yet.</div>`;
-                return;
-            }
-            filteredTests.forEach(test => {
-                const attempts = historyArr.filter(h => h.testFile === test.file && /^[a-zA-Z0-9_-]+$/.test(h.id));
-                const hasAttempted = attempts.length > 0;
-                
-                if(hasAttempted) {
-                    const latestAttemptId = attempts[0].id;
-                    html += `
-                    <div class="test-card">
-                        <div class="test-header">
-                            <div class="test-title">${test.title}</div>
-                            <div class="tag-pro" style="background:#dcfce7; color:#166534;"><i class="fas fa-check-circle"></i> Attempted</div>
-                        </div>
-                        <div class="test-meta" style="margin-bottom: 15px;">${test.time} mins &bull; ${test.qs} MCQs</div>
-                        <div style="display:flex; gap:10px;">
-                            <button onclick="navigateToTest('${test.file}', '${latestAttemptId}')" style="flex:1; padding:10px; border-radius:8px; border:none; background:var(--app-blue); color:white; font-weight:bold; cursor:pointer;">Review Test</button>
-                            <button onclick="navigateToTest('${test.file}')" style="flex:1; padding:10px; border-radius:8px; border:2px solid var(--app-blue); background:white; color:var(--app-blue); font-weight:bold; cursor:pointer;">Reattempt</button>
-                        </div>
-                    </div>`;
-                } else {
-                    html += `
-                    <div class="test-card">
-                        <div class="test-header">
-                            <div class="test-title">${test.title}</div>
-                            <div class="tag-pro" style="color:var(--app-gold); background:rgba(238, 187, 77, 0.1);">PRO</div>
-                        </div>
-                        <div class="test-meta" style="margin-bottom: 15px;">Live Now &bull; ${test.time} mins &bull; ${test.qs} MCQs</div>
-                        <button onclick="navigateToTest('${test.file}')" style="width:100%; padding:10px; border-radius:8px; border:none; background:var(--app-blue); color:white; font-weight:bold; cursor:pointer;">Start Test</button>
-                    </div>`;
-                }
-            });
-            container.innerHTML = html;
-            renderDemoCard(historyArr,container,demoVersion,selectedExam);
+            if(!shown){const empty=document.createElement('div');empty.className='test-empty';empty.textContent=entries.length?'No papers match your filters.':'No papers are currently listed for this exam.';container.append(empty);}
+        }
+        window.renderTestsTab=function(historyArr){
+            const version=++demoRenderVersion,entries=catalogEntries(selectedExam);testCatalogHistory=Array.isArray(historyArr)?historyArr:[];
+            const yearSelect=document.getElementById('test-year-filter');
+            if(testCatalogExam!==selectedExam){testCatalogExam=selectedExam;yearSelect.replaceChildren(new Option('All years',''));for(const year of [...new Set(entries.map(x=>x.year))])yearSelect.append(new Option(year,year));document.getElementById('test-search').value='';document.getElementById('test-status-filter').value='';}
+            document.getElementById('test-catalog-title').textContent=({'NEET-PG':'NEET PG','INICET':'INI-CET','FMGE':'FMGE','UPSC-CMS':'UPSC CMS'}[selectedExam]||selectedExam)+' Test Series';
+            document.getElementById('test-fmge-note').hidden=selectedExam!=='FMGE';
+            const stats=document.getElementById('test-catalog-stats');stats.replaceChildren();
+            const values=[[entries.length,selectedExam==='FMGE'?'Listed papers':'Papers']];
+            if(selectedExam!=='FMGE')values.push([entries.reduce((sum,x)=>sum+x.count,0).toLocaleString(),'MCQs']);
+            if(auth.currentUser)values.push([entries.filter(x=>testAttempt(testCatalogHistory,x.id)).length,'Completed']);
+            for(const [value,label] of values){const stat=document.createElement('div');stat.className='test-stat';const strong=document.createElement('strong'),span=document.createElement('span');strong.textContent=value;span.textContent=label;stat.append(strong,span);stats.append(stat);}
+            renderCatalogList();void renderDemoCard(testCatalogHistory,version,selectedExam);
         };
+        for(const id of ['test-search','test-year-filter','test-status-filter'])document.getElementById(id).addEventListener(id==='test-search'?'input':'change',renderCatalogList);
 
         window.startLiveFmgePaper = async function(btn, session, part = 1, reviewId = null) {
             if (part !== 1 && part !== 2) return;
@@ -1688,7 +1726,7 @@ body.account-open{overflow:hidden}
                     const snap=await cachedRead(uid,'question_banks/fmge');
                     questions=fmgePaperQuestions(snap.val(),session,part);
                 }
-                if (!questions.length) { alert(`No ${paper.title} Part ${part} questions have been imported yet.`); return; }
+                if (!questions.length) { alert(`No ${paper.title} Part ${part} questions are available yet.`); return; }
                 if (auth.currentUser?.uid !== uid || window.isUserPro !== true) return;
                 if (!reviewId && questions.length !== 150 && !confirm(`This paper currently contains ${questions.length}/150 questions. Start the available questions?`)) return;
                 storeHandoff(sessionStorage,localStorage,{uid,questions,config:{
