@@ -385,30 +385,67 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"MedPYQ","url":"https://medpyq.com/"}</script>
 <style>
 #auth-box-content{max-height:calc(100dvh - 32px);overflow:auto}
-#auth-box-content.account-profile{width:calc(100% - 28px);max-width:480px;padding:0;text-align:left;border-radius:20px;overflow-y:auto}
-.account-head{position:relative;background:linear-gradient(145deg,#102b50,#1a428a);padding:22px 20px;color:#fff}
-.account-head h2{color:white;margin:8px 0 4px;font-size:1.35rem;overflow-wrap:anywhere}
-.account-head p{color:#dbeafe;margin:0;font-size:.82rem;overflow-wrap:anywhere}
-.account-avatar{display:grid;place-items:center;width:48px;height:48px;background:#ffffff15;color:#eebb4d;border:1px solid #eebb4d;border-radius:50%;font-size:1.25rem;cursor:pointer}
-.account-close{position:absolute;right:12px;top:12px;background:#ffffff15;color:white;border:0;border-radius:50%;width:38px;height:38px;cursor:pointer;font-size:1.05rem}
-.account-membership{margin-top:12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:.8rem}
-.account-plan{background:#eebb4d;color:#102b50;padding:5px 10px;border-radius:20px;font-weight:800}
-.account-body{padding:18px 20px 22px;display:flex;flex-direction:column;gap:14px}
- .account-body .account-section-title{font-size:.94rem;font-weight:800;color:#102b50;margin:0}
-.account-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.account-field{display:flex;flex-direction:column;gap:5px;min-width:0}
-.account-field.wide{grid-column:1/-1}
-.account-field label{font-size:.75rem;font-weight:700;color:#475569}
-.account-field input,.account-field select{width:100%;min-width:0;box-sizing:border-box;border:1px solid #dce3ed;border-radius:9px;background:white;padding:11px 10px;font:inherit;font-size:16px;color:#0f172a}
-.account-field input[readonly]{background:#f1f5f9}
-.account-meta{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:.8rem;color:#64748b}
+#auth-overlay.account-page{background:#f1f5f9;backdrop-filter:none;align-items:stretch;padding:0}
+body.account-open{overflow:hidden}
+#auth-box-content.account-profile{width:100%;max-width:760px;height:100dvh;max-height:100dvh;padding:0;text-align:left;border-radius:0;overflow:auto;background:#f1f5f9;box-shadow:none;overscroll-behavior:contain}
+.account-nav{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;background:#102b50;color:white;padding:calc(12px + env(safe-area-inset-top,0px)) 18px 12px}
+.account-nav button{border:0;background:transparent;color:white;cursor:pointer;width:40px;height:40px;font-size:1.1rem}
+.account-nav strong{font-size:1.08rem}
+.account-head{background:linear-gradient(145deg,#102b50,#1a428a);padding:18px 20px 26px;color:white}
+.account-identity{display:flex;align-items:center;gap:14px}
+.account-avatar{flex:none;display:grid;place-items:center;width:60px;height:60px;background:#ffffff12;color:#eebb4d;border:1px solid #eebb4d;border-radius:50%;font-size:1.35rem;cursor:pointer}
+.account-head h2{color:white;margin:0 0 5px;font-size:1.3rem;overflow-wrap:anywhere}
+.account-head p{color:#dbeafe;margin:0;font-size:.84rem;line-height:1.4}
+.account-verified{color:#a7f3d0;font-size:.78rem;display:flex;align-items:center;gap:6px;margin-top:8px}
+.account-body{padding:14px 14px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
+.account-card{padding:15px 16px;background:white;border:1px solid #e1e8f0;border-radius:14px}
+.account-card.membership{background:#fff8e8;border-color:#ead3a0}
+.account-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.account-card-heading h3{font-size:1rem;margin:0;color:#102b50;font-weight:800}
+.account-edit{background:none;border:0;display:flex;gap:6px;align-items:center;color:#102b50;font-weight:700;cursor:pointer;padding:8px;font-size:.85rem}
+.account-edit:disabled{opacity:.5}
+.account-plan{font-size:1.05rem;color:#102b50;font-weight:800;display:flex;gap:9px;align-items:center}
+.account-plan i{color:#a67b18}
+.account-plan-expiry{margin:7px 0 10px!important;font-size:.84rem!important;color:#475569!important}
+.account-link{display:flex;align-items:center;justify-content:space-between;gap:8px;text-decoration:none;color:#102b50;font-size:.88rem;font-weight:700;min-height:38px}
+.account-dl{margin:0;display:flex;flex-direction:column;gap:10px}
+.account-detail{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start}
+.account-detail>i{color:#64748b;margin-top:4px;text-align:center}
+.account-detail dt{font-size:.74rem;color:#64748b;margin:0 0 3px}
+.account-detail dd{font-size:.92rem;font-weight:600;color:#102b50;margin:0;overflow-wrap:anywhere}
+.account-detail dd.unset{color:#94a3b8;font-weight:400}
+.account-menu{padding:2px 12px}
+.account-menu a,.account-menu button{display:flex;align-items:center;gap:10px;text-align:left;width:100%;box-sizing:border-box;min-height:48px;padding:12px 4px;color:#102b50;text-decoration:none;font:inherit;font-size:.88rem;background:none;border:0;cursor:pointer}
+.account-menu a+a,.account-menu a+button,.account-menu button+button{border-top:1px solid #e2e8f0}
+.account-menu .account-arrow{margin-left:auto;color:#94a3b8}
+.account-menu .account-signout{color:#b91c1c;font-weight:700}
 .account-body p.account-note{margin:0;color:#64748b;font-size:.78rem;line-height:1.4}
-.account-status{font-size:.8rem;color:#475569;min-height:1.2em}
-.account-actions{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.account-signout{border:0;background:none;color:#b91c1c;cursor:pointer;font-weight:700;padding:9px 0}
-.account-verify{border:0;background:none;color:#0f2b52;text-decoration:underline;font-weight:700;cursor:pointer;padding:0}
-.account-body .btn-primary{margin:0}
-@media(max-width:360px){.account-fields{grid-template-columns:1fr}.account-field.wide{grid-column:auto}.account-body{padding:15px}.account-head{padding:18px 15px}}
+.account-status{font-size:.8rem;color:#475569;min-height:1.1em;margin:0}
+.account-sheet[hidden]{display:none}
+.account-sheet{position:fixed;inset:0;z-index:10002;background:#0f172a80;display:flex;justify-content:center;align-items:flex-end}
+.account-sheet-inner{width:100%;max-width:640px;max-height:calc(91dvh - env(safe-area-inset-top,0px));display:flex;flex-direction:column;border-radius:22px 22px 0 0;background:white;text-align:left;box-shadow:0 -6px 24px #0f172a22}
+.account-sheet-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 10px;border-bottom:1px solid #e2e8f0}
+.account-sheet-head h3{margin:0;color:#102b50;font-size:1.05rem}
+.account-sheet-head button{background:#f1f5f9;border:0;color:#102b50;border-radius:50%;height:38px;width:38px;cursor:pointer}
+.account-sheet-content{padding:16px 18px;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;min-height:0}
+.account-sheet-footer{padding:10px 18px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid #e2e8f0;background:white}
+.account-sheet-footer .btn-primary{margin:0}
+.account-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.account-field label,.account-field legend{font-size:.8rem;font-weight:700;color:#475569}
+.account-field input,.account-country-toggle{width:100%;min-width:0;box-sizing:border-box;border:1px solid #dce3ed;border-radius:10px;background:white;padding:11px 12px;font:inherit;font-size:16px;color:#0f172a;text-align:left}
+.account-field input[readonly]{background:#f1f5f9}
+.account-country-toggle{display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.account-country-toggle:after{content:'';border-right:2px solid #64748b;border-bottom:2px solid #64748b;transform:rotate(45deg);width:7px;height:7px;margin:0 5px 4px 8px;flex:none}
+.account-country-list[hidden]{display:none}
+.account-country-list{padding:8px;border:1px solid #dce3ed;border-radius:12px;background:white}
+.account-country-options{max-height:180px;overflow:auto;margin-top:6px}
+.account-country-options button{display:block;width:100%;text-align:left;padding:10px;background:white;border:0;border-bottom:1px solid #edf2f7;cursor:pointer;color:#102b50;font-size:.88rem}
+.account-country-options button[aria-selected=true]{background:#fff5d6;font-weight:700}
+.account-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border:0;margin:0;padding:0}
+.account-option{border:1px solid #dce3ed;background:#f8fafc;color:#102b50;border-radius:10px;padding:10px 8px;font-size:.83rem;font-weight:600;cursor:pointer;min-height:43px}
+.account-option[aria-pressed=true]{background:#fff4d0;border-color:#eebb4d;color:#102b50}
+.account-security-action{background:#f1f5f9;border:0;border-radius:9px;min-height:44px;padding:9px;font-weight:700;color:#102b50;cursor:pointer}
+@media(min-width:800px){#auth-box-content.account-profile{border-inline:1px solid #e2e8f0}.account-body{padding:20px}.account-card{padding:19px 20px}}
 </style>
 </head>
 <body>
@@ -1285,7 +1322,7 @@
     
     <script type="module">
         import {fmgeTestId, recordsForExam, mapLimit, shuffle, escapeHTML} from './app-core.mjs';
-        import {COUNTRIES,STUDY_STAGES,EXAMS,accountDetailsPath,normalizeAccountDetails,validProfilePhone,fillOptions} from './account-profile.mjs';
+        import {COUNTRIES,STUDY_STAGES,EXAMS,accountDetailsPath,normalizeAccountDetails,validProfilePhone} from './account-profile.mjs';
         import {storeHandoff,applyCorrection,correctionFor} from './question-sync.mjs';
         import {plusEmailKey,isAdminUser,studyMembership,loadPlusGrant} from './roles.mjs';
         import {dayKey,validDaily,demoTestId} from './free-access.mjs';
@@ -1296,7 +1333,7 @@
         import {FMGE_SESSIONS, fmgePaperQuestions, dedupeFmgePool} from './fmge-live-test.mjs?v=13';
         import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-        import { getDatabase, ref, get, set, onValue, query, orderByKey, orderByChild, equalTo, startAt, limitToFirst } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+        import { getDatabase, ref, get, set, update, onValue, query, orderByKey, orderByChild, equalTo, startAt, limitToFirst } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
         
         const firebaseConfig = { 
             apiKey: "AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE", 
@@ -1352,76 +1389,117 @@
             if(profileTapTimes.length>=5){profileTapTimes=[];window.openCombinedStudy();}
         };
         let accountMembership=null,accountProfileRequest=0;
-        const accountFieldIds={fullName:'profile-name',phone:'profile-phone',city:'profile-city',country:'profile-country',institution:'profile-institution',stage:'profile-stage',targetExam:'profile-exam'};
+        const accountInertElements=new Set();
+        function clearAccountPage(){
+            for(const el of accountInertElements)el.inert=false;
+            accountInertElements.clear();
+            accountProfileRequest++;
+            gateOverlay.classList.remove('account-page');
+            document.body.classList.remove('account-open');
+            document.getElementById('auth-box-content').classList.remove('account-profile');
+        }
         async function renderAccountProfile(container,user){
             const request=++accountProfileRequest;
             const membership=accountMembership;
-            const label=membership?.admin?'Administrator':membership?.plus?'Plus member':membership?.paid?'Pro member':'Free member';
-            const validUntil=membership?.admin?'Lifetime access':membership?.plus?'Until '+new Date(membership.grant.expiresAt).toLocaleDateString():membership?.paid&&membership.expiry?'Until '+new Date(membership.expiry).toLocaleDateString():'';
-            const since=user.metadata?.creationTime?new Date(user.metadata.creationTime).toLocaleDateString(undefined,{month:'short',year:'numeric'}):'';
-            container.classList.add('account-profile');
-            container.innerHTML=`<div class="account-head">
-                <button type="button" aria-label="Close account" class="account-close" onclick="window.authApp.close()"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-                <button type="button" class="account-avatar" aria-label="Profile icon" onclick="window.profileWorldTap()"><i class="fa-solid fa-user" aria-hidden="true"></i></button>
-                <h2 id="profile-heading">${escapeHTML(user.displayName||(user.email||'Member').split('@')[0])}</h2>
-                <p>${escapeHTML(user.email||'')}</p>
-                <div class="account-membership"><span class="account-plan">${label}</span><span>${escapeHTML(validUntil)}</span></div>
-            </div><form id="account-profile-form" class="account-body">
-                <div class="account-meta"><span>${user.emailVerified?'Email verified':'Email not verified'}</span>${user.emailVerified?'<i class="fa-solid fa-circle-check" style="color:#15803d" aria-hidden="true"></i>':'<button type="button" class="account-verify" onclick="window.authApp.verifyEmail()">Verify email</button>'}</div>
-                <h3 class="account-section-title">Personal details</h3>
-                <div class="account-fields">
-                    <div class="account-field wide"><label for="profile-name">Full name</label><input id="profile-name" maxlength="120" autocomplete="name" required></div>
-                    <div class="account-field wide"><label for="profile-email">Account email</label><input id="profile-email" type="email" readonly></div>
-                    <div class="account-field wide"><label for="profile-phone">Phone number</label><input id="profile-phone" type="tel" maxlength="32" autocomplete="tel" placeholder="+91"></div>
-                    <div class="account-field"><label for="profile-country">Country</label><select id="profile-country" autocomplete="country-name"></select></div>
-                    <div class="account-field"><label for="profile-city">City</label><input id="profile-city" maxlength="100" autocomplete="address-level2"></div>
-                </div>
-                <h3 class="account-section-title">Study profile <span style="font-weight:400;color:#64748b">(optional)</span></h3>
-                <div class="account-fields">
-                    <div class="account-field wide"><label for="profile-institution">College / institution</label><input id="profile-institution" maxlength="120" autocomplete="organization"></div>
-                    <div class="account-field"><label for="profile-stage">Study stage</label><select id="profile-stage"></select></div>
-                    <div class="account-field"><label for="profile-exam">Target exam</label><select id="profile-exam"></select></div>
-                </div>
-                <p class="account-note"><i class="fa-solid fa-lock" aria-hidden="true"></i> Your contact details stay in your private profile and prefill checkout. You may edit them before payment. Study details are optional.</p>
-                <div id="profile-status" class="account-status" role="status">Loading your profile…</div>
-                <button type="submit" id="profile-save" class="btn-primary" disabled>Save profile</button>
-                <div class="account-actions"><span class="account-note">${since?'Member since '+escapeHTML(since):''}</span><button type="button" class="account-signout" onclick="window.authApp.logout()">Sign out</button></div>
-            </form>`;
-            const form=document.getElementById('account-profile-form'),status=document.getElementById('profile-status'),save=document.getElementById('profile-save');
-            const current=()=>request===accountProfileRequest&&auth.currentUser?.uid===user.uid&&form.isConnected&&document.getElementById('auth-overlay').style.display==='flex';
-            document.getElementById('profile-email').value=user.email||'';
-            fillOptions(document.getElementById('profile-country'),COUNTRIES,'Select country');
-            fillOptions(document.getElementById('profile-stage'),STUDY_STAGES,'Select stage');
-            fillOptions(document.getElementById('profile-exam'),EXAMS,'Select exam');
-            for(const id of Object.values(accountFieldIds))document.getElementById(id).disabled=true;
-            let profile;
+            const label=membership?.admin?'Administrator':membership?.plus?'Plus membership':membership?.paid?'Pro membership':'Free membership';
+            const validUntil=membership?.admin?'Lifetime access':membership?.plus?'Valid until '+new Date(membership.grant.expiresAt).toLocaleDateString():membership?.paid&&membership.expiry?'Valid until '+new Date(membership.expiry).toLocaleDateString():'Upgrade whenever you need full Pro features.';
+            const since=user.metadata?.creationTime?new Date(user.metadata.creationTime).toLocaleDateString(undefined,{month:'long',year:'numeric'}):'';
+            gateOverlay.classList.add('account-page');document.body.classList.add('account-open');container.classList.add('account-profile');
+            for(const el of document.body.children)if(el!==gateOverlay&&!['SCRIPT','STYLE'].includes(el.tagName)&&!el.inert){el.inert=true;accountInertElements.add(el);}
+            const detail=(icon,label,id)=>`<div class="account-detail"><i class="fa-solid fa-${icon}" aria-hidden="true"></i><div><dt>${label}</dt><dd id="${id}" class="unset">Not provided</dd></div></div>`;
+            container.innerHTML=`<header class="account-nav"><button type="button" aria-label="Close account" onclick="window.authApp.close()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button><strong>My Account</strong></header>
+                <div class="account-head"><div class="account-identity">
+                    <button type="button" class="account-avatar" aria-label="Profile icon" onclick="window.profileWorldTap()"><i class="fa-solid fa-user" aria-hidden="true"></i></button>
+                    <div style="min-width:0"><h2 id="profile-heading">${escapeHTML(user.displayName||(user.email||'Member').split('@')[0])}</h2><p>${since?'Member since '+escapeHTML(since):'MedPYQ member'}</p>
+                    <span class="account-verified"><i class="fa-solid fa-${user.emailVerified?'circle-check':'circle-info'}" aria-hidden="true"></i>${user.emailVerified?'Verified account':'Email verification pending'}</span></div>
+                </div></div>
+                <div class="account-body" id="account-dashboard">
+                    <section class="account-card membership"><div class="account-plan"><i class="fa-solid fa-crown" aria-hidden="true"></i>${label}</div><p class="account-plan-expiry">${escapeHTML(validUntil)}</p><a class="account-link" href="premium.html">${membership?.paid?'Manage subscription':'View Pro plans'}<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></section>
+                    <section class="account-card"><div class="account-card-heading"><h3>Personal information</h3><button class="account-edit" id="edit-personal" disabled><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit</button></div><dl class="account-dl">
+                    ${detail('user','Full name','profile-summary-name')}${detail('envelope','Email','profile-summary-email')}${detail('phone','Mobile number','profile-summary-phone')}${detail('location-dot','Location','profile-summary-location')}
+                    </dl></section>
+                    <section class="account-card"><div class="account-card-heading"><h3>Education &amp; preparation</h3><button class="account-edit" id="edit-study" disabled><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit</button></div><dl class="account-dl">
+                    ${detail('graduation-cap','College / institution','profile-summary-institution')}${detail('book-open','Study stage','profile-summary-stage')}${detail('bullseye','Target exam','profile-summary-exam')}
+                    </dl></section>
+                    <div class="account-card account-menu">
+                        <a href="premium.html?history=1"><i class="fa-solid fa-receipt" aria-hidden="true"></i> Payment history <i class="fa-solid fa-chevron-right account-arrow" aria-hidden="true"></i></a>
+                        <button type="button" id="account-security"><i class="fa-solid fa-lock" aria-hidden="true"></i> Account security <i class="fa-solid fa-chevron-right account-arrow" aria-hidden="true"></i></button>
+                        <button type="button" class="account-signout" id="account-signout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sign out</button>
+                    </div><p class="account-note">Contact details are private and prefill checkout. Study details are optional.</p><p id="account-dashboard-status" class="account-status" role="status">Loading your profile…</p>
+                </div><div class="account-sheet" id="account-sheet" hidden><div class="account-sheet-inner" role="dialog" aria-modal="true" aria-labelledby="account-sheet-title" id="account-sheet-inner"></div></div>`;
+            container.scrollTop=0;
+            const current=()=>request===accountProfileRequest&&auth.currentUser?.uid===user.uid&&container.classList.contains('account-profile')&&gateOverlay.style.display==='flex';
+            const dashboard=document.getElementById('account-dashboard'),sheet=document.getElementById('account-sheet'),inner=document.getElementById('account-sheet-inner'),dashboardStatus=document.getElementById('account-dashboard-status');
+            let profile=normalizeAccountDetails({},user),sheetSerial=0,returnFocus=null;
+            function summary(id,value){const el=document.getElementById(id);el.textContent=value||'Not provided';el.classList.toggle('unset',!value);}
+            function refreshSummary(){
+                document.getElementById('profile-heading').textContent=profile.fullName||user.displayName||(user.email||'Member').split('@')[0];
+                summary('profile-summary-name',profile.fullName);summary('profile-summary-email',user.email);summary('profile-summary-phone',profile.phone);
+                summary('profile-summary-location',[profile.city,profile.country].filter(Boolean).join(', '));summary('profile-summary-institution',profile.institution);summary('profile-summary-stage',profile.stage);summary('profile-summary-exam',profile.targetExam);
+            }
+            function closeSheet(){sheetSerial++;sheet.hidden=true;inner.replaceChildren();dashboard.inert=false;container.querySelector('.account-nav').inert=false;container.querySelector('.account-head').inert=false;returnFocus?.focus();returnFocus=null;}
+            function openSheet(title,content,footer=''){
+                sheetSerial++;returnFocus=document.activeElement;dashboard.inert=true;container.querySelector('.account-nav').inert=true;container.querySelector('.account-head').inert=true;
+                inner.innerHTML=`<div class="account-sheet-head"><h3 id="account-sheet-title">${title}</h3><button type="button" id="close-account-sheet" aria-label="Close editor"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>${content}${footer}`;
+                sheet.hidden=false;document.getElementById('close-account-sheet').onclick=closeSheet;document.getElementById('close-account-sheet').focus();
+            }
+            sheet.onclick=e=>{if(e.target===sheet)closeSheet();};
+            sheet.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();closeSheet();}};
+            function openEditor(section){
+                if(!current())return;
+                const personal=section==='personal';
+                const fields=personal?`<div class="account-field"><label for="profile-name">Full name</label><input id="profile-name" maxlength="120" autocomplete="name" required></div>
+                <div class="account-field"><label for="profile-email">Account email</label><input id="profile-email" type="email" readonly></div>
+                <div class="account-field"><label for="profile-phone">Phone number</label><input id="profile-phone" type="tel" maxlength="32" autocomplete="tel" placeholder="+91"></div>
+                <div class="account-field"><label for="profile-country-toggle">Country</label><input type="hidden" id="profile-country"><button type="button" class="account-country-toggle" id="profile-country-toggle" aria-expanded="false">Select country</button><div class="account-country-list" id="profile-country-list" hidden><input type="search" id="profile-country-search" aria-label="Search countries" placeholder="Search countries"><div class="account-country-options" id="profile-country-options" role="listbox" aria-label="Countries"></div></div></div>
+                <div class="account-field"><label for="profile-city">City</label><input id="profile-city" maxlength="100" autocomplete="address-level2"></div>`:`<div class="account-field"><label for="profile-institution">College / institution</label><input id="profile-institution" maxlength="120" autocomplete="organization"></div>
+                <div class="account-field"><label id="stage-label">Study stage</label><input type="hidden" id="profile-stage"><div class="account-options" role="group" aria-labelledby="stage-label" id="stage-options"></div></div>
+                <div class="account-field"><label id="exam-label">Target exam</label><input type="hidden" id="profile-exam"><div class="account-options" role="group" aria-labelledby="exam-label" id="exam-options"></div></div>`;
+                openSheet(personal?'Edit personal information':'Edit education & preparation',`<form id="account-profile-form" class="account-sheet-content">${fields}<p id="profile-status" class="account-status" role="status"></p></form>`,`<div class="account-sheet-footer"><button type="submit" form="account-profile-form" id="profile-save" class="btn-primary">Save changes</button></div>`);
+                const token=sheetSerial,form=document.getElementById('account-profile-form'),status=document.getElementById('profile-status'),save=document.getElementById('profile-save'),active=()=>current()&&token===sheetSerial&&form.isConnected;
+                const fieldIds=personal?{fullName:'profile-name',phone:'profile-phone',country:'profile-country',city:'profile-city'}:{institution:'profile-institution',stage:'profile-stage',targetExam:'profile-exam'};
+                for(const [key,id] of Object.entries(fieldIds))document.getElementById(id).value=profile[key]||'';
+                if(personal){
+                    document.getElementById('profile-email').value=user.email||'';
+                    const value=document.getElementById('profile-country'),toggle=document.getElementById('profile-country-toggle'),list=document.getElementById('profile-country-list'),search=document.getElementById('profile-country-search'),options=document.getElementById('profile-country-options');
+                    function label(){toggle.textContent=value.value||'Select country';}
+                    function countries(){options.replaceChildren();for(const country of ['',...COUNTRIES]){if(country&&!country.toLowerCase().includes(search.value.toLowerCase()))continue;const button=document.createElement('button');button.type='button';button.textContent=country||'Not selected';button.setAttribute('role','option');button.setAttribute('aria-selected',String(country===value.value));button.onclick=()=>{value.value=country;label();list.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();};options.append(button);}}
+                    label();search.oninput=countries;toggle.onclick=()=>{list.hidden=!list.hidden;toggle.setAttribute('aria-expanded',String(!list.hidden));if(!list.hidden){search.value='';countries();search.focus();}};
+                }else{
+                    function choices(id,inputId,values){const target=document.getElementById(id),input=document.getElementById(inputId);for(const value of ['',...values]){const button=document.createElement('button');button.type='button';button.className='account-option';button.textContent=value||'Not selected';button.setAttribute('aria-pressed',String(input.value===value));button.onclick=()=>{input.value=value;for(const item of target.children)item.setAttribute('aria-pressed',String(item===button));};target.append(button);}}
+                    choices('stage-options','profile-stage',STUDY_STAGES);choices('exam-options','profile-exam',EXAMS);
+                }
+                form.onsubmit=async event=>{
+                    event.preventDefault();if(!active()||save.disabled)return;
+                    const details=normalizeAccountDetails({...profile,...Object.fromEntries(Object.entries(fieldIds).map(([key,id])=>[key,document.getElementById(id).value]))});
+                    if(personal&&!details.fullName){status.textContent='Please enter your full name.';return;}
+                    if(personal&&details.phone&&!validProfilePhone(details.phone)){status.textContent='Please enter a valid phone number.';return;}
+                    const patch=Object.fromEntries(Object.keys(fieldIds).map(key=>[key,details[key]]));
+                    save.disabled=true;status.textContent='Saving…';
+                    try{
+                        await update(ref(db,accountDetailsPath(user.uid)),patch);
+                        if(!current())return;
+                        if(personal&&user.displayName!==details.fullName)await updateProfile(user,{displayName:details.fullName}).catch(()=>{});
+                        if(!current())return;
+                        profile={...profile,...patch};refreshSummary();dashboardStatus.textContent=personal?'Profile saved. Checkout will use these details.':'Study profile saved.';
+                        if(active())closeSheet();
+                    }catch{if(active())status.textContent='Unable to save. Please try again.';}
+                    finally{if(active())save.disabled=false;}
+                };
+            }
+            document.getElementById('account-security').onclick=()=>{openSheet('Account security',`<div class="account-sheet-content"><p class="account-note">${escapeHTML(user.email||'')}</p>${user.emailVerified?'<p class="account-note">Your email is verified.</p>':'<button type="button" class="account-security-action" id="account-verify">Verify email</button>'}<button type="button" class="account-security-action" id="account-reset">Send password reset email</button><p class="account-status" id="account-security-status" role="status"></p></div>`);document.getElementById('account-verify')?.addEventListener('click',()=>window.authApp.verifyEmail());document.getElementById('account-reset').onclick=async()=>{const status=document.getElementById('account-security-status'),token=sheetSerial;try{await sendPasswordResetEmail(auth,user.email);if(current()&&token===sheetSerial)status.textContent='Password reset email sent.';}catch{if(current()&&token===sheetSerial)status.textContent='Could not send reset email. Please try again.';}};};
+            document.getElementById('account-signout').onclick=()=>{openSheet('Sign out?',`<div class="account-sheet-content"><p class="account-note">You can sign in again at any time. Your progress and profile will be saved.</p></div>`,`<div class="account-sheet-footer"><button type="button" class="btn-primary" id="confirm-signout">Sign out</button></div>`);document.getElementById('confirm-signout').onclick=()=>window.authApp.logout();};
+            refreshSummary();
             try{profile=normalizeAccountDetails((await get(ref(db,accountDetailsPath(user.uid)))).val(),user);}
-            catch{if(current())status.textContent='Could not load your saved details. Close and reopen to retry.';return;}
-            if(!current())return;
-            for(const [key,id] of Object.entries(accountFieldIds)){const input=document.getElementById(id);input.value=profile[key];input.disabled=false;}
-            if(profile.fullName)document.getElementById('profile-heading').textContent=profile.fullName;
-            status.textContent='';save.disabled=false;
-            form.addEventListener('submit',async event=>{
-                event.preventDefault();if(!current()||save.disabled)return;
-                const details=normalizeAccountDetails(Object.fromEntries(Object.entries(accountFieldIds).map(([key,id])=>[key,document.getElementById(id).value])));
-                if(!details.fullName){status.textContent='Please enter your full name.';return;}
-                if(details.phone&&!validProfilePhone(details.phone)){status.textContent='Please enter a valid phone number, including country code if needed.';return;}
-                save.disabled=true;status.textContent='Saving your profile…';
-                try{
-                    await set(ref(db,accountDetailsPath(user.uid)),details);
-                    if(!current())return;
-                    if(user.displayName!==details.fullName)await updateProfile(user,{displayName:details.fullName}).catch(()=>{});
-                    if(!current())return;
-                    document.getElementById('profile-heading').textContent=details.fullName;
-                    status.textContent='Profile saved. Checkout will use these details.';
-                }catch{if(current())status.textContent='Unable to save your profile. Please try again.';}
-                finally{if(current())save.disabled=false;}
-            });
+            catch{if(current())dashboardStatus.textContent='Could not load your saved details. Close and reopen to retry.';return;}
+            if(!current())return;refreshSummary();dashboardStatus.textContent='';
+            const personalButton=document.getElementById('edit-personal'),studyButton=document.getElementById('edit-study');
+            personalButton.disabled=false;studyButton.disabled=false;personalButton.onclick=()=>openEditor('personal');studyButton.onclick=()=>openEditor('study');
         }
         window.authApp = {
             mode: 'login',
             open: function() { if(document.body.dataset.authGate==='pending')return; document.getElementById('auth-overlay').style.display = 'flex'; this.renderUI(); },
-            close: function() { if(document.body.hasAttribute('data-auth-gate'))return; accountProfileRequest++;document.getElementById('auth-overlay').style.display = 'none';document.getElementById('auth-box-content').classList.remove('account-profile');this.mode = 'login'; },
+            close: function() { if(document.body.hasAttribute('data-auth-gate'))return; clearAccountPage();document.getElementById('auth-overlay').style.display = 'none';this.mode = 'login'; },
             toggleMode: function(newMode) { this.mode = newMode; this.renderUI(); },
             showError: function(msg) { const el = document.getElementById('auth-error-msg'); if(el) { el.innerText = msg; el.style.display = 'block'; } else { alert(msg); } },
             cleanError: function(code) { return code.replace('auth/', '').replace(/-/g, ' '); },
@@ -1478,7 +1556,7 @@
                 if (user) {
                     void renderAccountProfile(container,user);
                 } else {
-                    container.classList.remove('account-profile');
+                    clearAccountPage();
                     let html = '<div class="auth-brand">MedPYQ</div><div class="modal-icon"><i class="fas fa-lock"></i></div>';
                     
                     if (this.mode === 'signup') {
@@ -1851,9 +1929,8 @@
         }
         let stopSessionWatch=null,sessionEpoch=0;
         onAuthStateChanged(auth, async (user) => {
-            const epoch=++sessionEpoch;stopSessionWatch?.();stopSessionWatch=null;accountMembership=null;accountProfileRequest++;
-            document.getElementById('auth-box-content').classList.remove('account-profile');
-            if(!user&&document.getElementById('account-profile-form')){window.authApp.mode='login';window.authApp.renderUI();}
+            const epoch=++sessionEpoch;stopSessionWatch?.();stopSessionWatch=null;accountMembership=null;clearAccountPage();
+            if(!user&&document.getElementById('account-dashboard')){window.authApp.mode='login';window.authApp.renderUI();}
             if(user&&!user.email){await signOut(auth);return;}
             tour.invalidate();
             setAuthGate(user?'pending':null);
@@ -1948,7 +2025,7 @@
                     updateSidebarDisplay(displayName, 'Expired/Free Plan', true, null); updateExamUI();
                     if(loginBtn) loginBtn.style.display = 'none'; if(payBtn) payBtn.style.display = 'block'; 
                 }
-                setAuthGate(null);tour.maybeOpen(user.uid);
+                setAuthGate(null);if(new URLSearchParams(location.search).get('account')==='1'){window.authApp.open();}else tour.maybeOpen(user.uid);
             } else {
                 window.isUserPro = false;
                 window.currentUserUid = null;
