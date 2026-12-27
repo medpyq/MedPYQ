@@ -363,7 +363,7 @@
     <link rel="stylesheet" href="explanation-format.css">
 <link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
 <style>body[data-auth-gate] > :not(#auth-overlay):not(#reset-success-overlay):not(script){display:none!important}body[data-auth-gate] #auth-overlay{display:flex!important}</style>
-<link rel="stylesheet" href="onboarding.css?v=1">
+<link rel="stylesheet" href="onboarding.css?v=2">
 </head>
 <body data-auth-gate="pending">
     <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
@@ -875,8 +875,10 @@
     <div id="auth-overlay" role="dialog" aria-modal="true" aria-label="MedPYQ account"><div class="modal-card" id="auth-box-content"><div class="auth-brand">MedPYQ</div><h2>Checking your session…</h2><p role="status">Please wait while we securely restore your account.</p><button type="button" class="btn-secondary" onclick="location.reload()">Retry connection</button></div></div>
     <dialog id="medpyq-tour" aria-labelledby="tour-title" aria-describedby="tour-body">
   <div class="tour-head"><div class="tour-meta"><strong>Explore MedPYQ</strong><span id="tour-count"></span></div><progress id="tour-progress" aria-label="Walkthrough progress"></progress></div>
-  <div class="tour-content"><div class="tour-icon" aria-hidden="true"><i id="tour-icon"></i></div><span id="tour-access"></span><h2 id="tour-title"></h2><p id="tour-where"></p><p id="tour-body"></p></div>
-  <div class="tour-actions"><button type="button" id="tour-back">Back</button><button type="button" id="tour-next">Next</button></div><button type="button" id="tour-skip">Skip walkthrough</button>
+  <div class="tour-content"><div class="tour-visual-header"><h2 id="tour-title"></h2><span id="tour-access"></span></div><p id="tour-where"></p><p id="tour-body" aria-live="polite"></p></div>
+  <div id="tour-demo-status"><span>Interactive preview · sample data</span><span id="tour-stage"></span></div>
+  <div id="tour-preview" aria-label="Interactive MedPYQ practice preview"></div>
+  <div class="tour-actions"><button type="button" id="tour-back">Back</button><button type="button" id="tour-next">Next feature</button></div><button type="button" id="tour-skip">Skip walkthrough</button>
 </dialog>
     <div id="session-conflict-overlay">
         <div class="modal-card">
@@ -1230,7 +1232,7 @@
         import {storeHandoff,applyCorrection,correctionFor} from './question-sync.mjs';
         import {plusEmailKey,isAdminUser,studyMembership,loadPlusGrant} from './roles.mjs';
         import {dayKey,validDaily,demoTestId} from './free-access.mjs';
-        import {createTour} from './onboarding.mjs?v=1';
+        import {createTour} from './onboarding.mjs?v=2';
         import {buildFmgePaperCache,validateFmgeCache} from './paper-cache.mjs';
         import {questionRefId} from './fmge-ids.mjs';
         import {FMGE_SESSIONS, fmgePaperQuestions, dedupeFmgePool} from './fmge-live-test.mjs?v=13';
@@ -1261,7 +1263,7 @@
                 gatedElements.clear();gateOverlay.style.display='none';
             }
         }
-        const tour=createTour({dialog:document.getElementById('medpyq-tour'),currentUser:()=>auth.currentUser,read:async uid=>(await get(ref(db,'users/'+uid+'/preferences/onboardingV1'))).val(),write:(uid,record)=>set(ref(db,'users/'+uid+'/preferences/onboardingV1'),record)});
+        const tour=createTour({dialog:document.getElementById('medpyq-tour'),currentUser:()=>auth.currentUser,read:async uid=>(await get(ref(db,'users/'+uid+'/preferences/onboardingV2'))).val(),write:(uid,record)=>set(ref(db,'users/'+uid+'/preferences/onboardingV2'),record)});
         window.replayMedpyqTour=()=>tour.replay();
         gateOverlay.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();document.getElementById('btn-action-primary')?.click();}});
         

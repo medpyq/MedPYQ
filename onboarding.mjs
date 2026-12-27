@@ -1,5 +1,5 @@
 // Standard MedPYQ membership only. No privileged or experimental features.
-export const TOUR_VERSION=1;
+export const TOUR_VERSION=2;
 export const TOUR_STEPS=Object.freeze([
  {icon:'fa-compass',title:'Choose your exam',where:'Home · Exam selector',access:'Free',body:'Switch between NEET-PG, INI-CET, FMGE and UPSC CMS using the top dropdown. Read the exam pattern and syllabus on Home, then tap Practice.'},
  {icon:'fa-calendar-day',title:'Question of the Day',where:'Home · Daily question',access:'Free',body:'Answer the daily MCQ, see the correct option and tap View Explanation. Come back daily to build your study streak.'},
@@ -16,38 +16,69 @@ export const TOUR_STEPS=Object.freeze([
 ]);
 export const tourStorageKey=uid=>'medpyq_onboarding_v'+TOUR_VERSION+'_'+uid;
 export const tourSeen=value=>value?.version===TOUR_VERSION&&value?.completed===true;
-export function createTour({dialog,read,write,currentUser,storage=localStorage}){
- let index=0,owner=null,serial=0,returnFocus=null;
+let assets;
+function loadVisualAssets(){
+ if(!assets)assets=Promise.all([
+  import('./onboarding-visual.mjs?v=2'),
+  new Promise((resolve,reject)=>{
+   const link=document.createElement('link');link.rel='stylesheet';link.href='onboarding-visual.css?v=2';
+   link.onload=resolve;link.onerror=()=>{link.remove();reject(Error('Unable to load visual styles'));};
+   document.head.append(link);
+  })
+ ]).then(([visual])=>visual).catch(err=>{assets=null;throw err;});
+ return assets;
+}
+export function createTour({dialog,read,write,currentUser,storage=localStorage,loadVisual=loadVisualAssets}){
+ let index=0,stage=0,owner=null,serial=0,opening=0,returnFocus=null,visual=null,busy=false;
  const $=id=>dialog.querySelector('#'+id);
- function render(){
-  const step=TOUR_STEPS[index];
-  $('tour-icon').className='fas '+step.icon;
+ function render(focus=false){
+  const step=TOUR_STEPS[index],scene=visual?.getScene(index,stage);
   $('tour-count').textContent=(index+1)+' / '+TOUR_STEPS.length;
   $('tour-progress').value=index+1;
   $('tour-progress').max=TOUR_STEPS.length;
   $('tour-access').textContent=step.access;
   $('tour-title').textContent=step.title;
   $('tour-where').textContent=step.where;
-  $('tour-body').textContent=step.body;
-  $('tour-back').disabled=index===0;
-  $('tour-next').textContent=index===TOUR_STEPS.length-1?'Finish':'Next';
+  $('tour-body').textContent=scene?.instruction||(busy?'Loading visual preview…':'Could not load the visual guide. Retry or skip.');
+  $('tour-stage').textContent=scene?(scene.result?'Result':('Tap '+(stage+1)+' of '+(visual.SCENES[index].length-1))):'';
+  $('tour-preview').innerHTML=scene?.html||'<div class="vt-loading">Visual preview is not available yet.</div>';
+  $('tour-preview').scrollTop=0;
+  $('tour-back').disabled=!visual||(index===0&&stage===0);
+  $('tour-next').disabled=busy;
+  $('tour-next').textContent=!visual?'Retry':index===TOUR_STEPS.length-1?'Finish':'Next feature';
+  if(scene&&focus){const target=$('tour-preview').querySelector?.('[data-tour-tap]');
+    if(target){target.focus({preventScroll:true});target.scrollIntoView?.({block:'nearest',inline:'nearest'});}
+    else $('tour-next').focus?.({preventScroll:true});}
  }
  function close(){
+  opening++;busy=false;
   if(dialog.open)dialog.close();
+  $('tour-preview').innerHTML='';
   returnFocus?.focus?.(); returnFocus=null;
  }
  function invalidate(){serial++;owner=null;close();}
  function save(){
-  const uid=owner; if(!uid||currentUser()?.uid!==uid){invalidate();return;}
+  const uid=owner;if(!uid||currentUser()?.uid!==uid){invalidate();return;}
   const record={version:TOUR_VERSION,completed:true,completedAt:Date.now()};
   try{storage.setItem(tourStorageKey(uid),'1');}catch{}
-  close();
-  Promise.resolve().then(()=>write(uid,record)).catch(()=>{});
+  close();Promise.resolve().then(()=>write(uid,record)).catch(()=>{});
+ }
+ async function prepare(){
+  const request=++opening;busy=true;render();
+  try{
+   const module=await loadVisual();
+   if(request!==opening||!dialog.open||currentUser()?.uid!==owner)return;
+   visual=module;busy=false;render(true);
+  }catch{
+   if(request!==opening||!dialog.open)return;
+   busy=false;visual=null;render();
+  }
  }
  function open(uid){
   if(currentUser()?.uid!==uid)return;
-  owner=uid;index=0;render();returnFocus=document.activeElement;
+  owner=uid;index=0;stage=0;returnFocus=document.activeElement;
   if(!dialog.open)dialog.showModal();
+  if(visual)render(true);else prepare();
  }
  async function maybeOpen(uid){
   const request=++serial;
@@ -58,8 +89,14 @@ export function createTour({dialog,read,write,currentUser,storage=localStorage})
   open(uid);
  }
  function replay(){const uid=currentUser()?.uid;if(!uid)return;serial++;open(uid);}
- $('tour-back').onclick=()=>{if(index>0){index--;render();}};
- $('tour-next').onclick=()=>{if(index===TOUR_STEPS.length-1)save();else{index++;render();}};
+ function advance(){
+  if(!visual)return;
+  const scenes=visual.SCENES[index];if(stage>=scenes.length-1)return;
+  stage++;render(true);
+ }
+ $('tour-preview').onclick=event=>{if(event.target.closest?.('[data-tour-tap]'))advance();};
+ $('tour-back').onclick=()=>{if(!visual)return;if(stage>0)stage--;else if(index>0){index--;stage=0;}render(true);};
+ $('tour-next').onclick=()=>{if(!visual){if(!busy)prepare();return;}if(index===TOUR_STEPS.length-1)save();else{index++;stage=0;render(true);}};
  $('tour-skip').onclick=save;
  dialog.addEventListener('cancel',event=>{event.preventDefault();save();});
  return {maybeOpen,replay,invalidate};

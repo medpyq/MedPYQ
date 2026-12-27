@@ -5,7 +5,7 @@ const root=process.cwd();
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const ctx=await browser.newContext({viewport:{width:360,height:740}});
 const page=await ctx.newPage();
-const errors=[];page.on('pageerror',e=>errors.push(e.message));
+const errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
 await page.addInitScript(()=>{Object.defineProperty(Notification,'permission',{value:'denied'});window.__reads=[];window.__writes={};});
 const authStub=`
 const current=()=>{try{return JSON.parse(localStorage.getItem('fakeUser'))}catch{return null}};
@@ -47,14 +47,36 @@ await page.getByRole('heading',{name:'Sign in to continue'}).waitFor();
 assert.equal(await page.locator('#view-home').isVisible(),false);
 assert.equal(await page.locator('#auth-box-content').getByText('Cancel',{exact:true}).count(),0);
 assert.equal(await page.evaluate(()=>window.__reads.some(s=>s.startsWith('public_qotd/'))),false);
+assert.equal(requests.some(u=>u.includes('onboarding-visual')),false);
 await page.locator('#auth-email').fill('free@example.com');await page.locator('#auth-pass').fill('not-a-real-password');await page.getByRole('button',{name:'Sign In',exact:true}).click();
 await page.locator('#medpyq-tour[open]').waitFor();
 assert.equal(await page.locator('body').getAttribute('data-auth-gate'),null);
 assert.equal(await page.evaluate(()=>window.isUserPro),false);
-await page.getByRole('button',{name:'Next',exact:true}).click();
+await page.locator('#tour-preview [data-tour-tap]').waitFor();
+assert.equal(requests.filter(u=>u.includes('onboarding-visual.mjs')).length,1);
+await page.locator('#tour-preview [data-tour-tap]').click();
+assert.match(await page.locator('#tour-body').innerText(),/Try FMGE/);
+await page.locator('#tour-preview [data-tour-tap]').click();
+assert.match(await page.locator('#tour-preview').innerText(),/Exam switched to FMGE/);
+await page.getByRole('button',{name:'Next feature',exact:true}).click();
 assert.equal(await page.locator('#tour-title').innerText(),'Question of the Day');
-await page.getByRole('button',{name:'Skip walkthrough'}).click();
-await page.waitForFunction(()=>window.__writes['users/free/preferences/onboardingV1']?.completed);
+await page.locator('#tour-preview [data-tour-tap]').click();
+await page.locator('#tour-preview [data-tour-tap]').click();
+assert.match(await page.locator('#tour-preview').innerText(),/four chambers/);
+let clicked=4;
+for(let feature=1;feature<12;feature++){
+ const next=page.locator('#tour-next');
+ while(await page.locator('#tour-preview [data-tour-tap]').count()){
+  assert.equal(await page.locator('#tour-preview [data-tour-tap]').count(),1);
+  await page.locator('#tour-preview [data-tour-tap]').click();
+  assert.ok(++clicked<80);
+ }
+ if(feature<11)await next.click();
+}
+assert.ok(clicked>35);
+assert.equal(await page.evaluate(()=>Object.keys(window.__writes).some(s=>/(solved|testHistory|bookmarks|payment_orders)/.test(s))),false);
+await page.getByRole('button',{name:'Finish',exact:true}).click();
+await page.waitForFunction(()=>window.__writes['users/free/preferences/onboardingV2']?.completed);
 assert.equal(await page.locator('#medpyq-tour').isVisible(),false);
 await page.reload();await page.waitForFunction(()=>!document.body.hasAttribute('data-auth-gate'));
 assert.equal(await page.locator('#medpyq-tour').isVisible(),false);
