@@ -102,7 +102,7 @@ test('shared Profs administrator may study but cannot edit MedPYQ, self-grant or
 
 test('onboarding completion is private to the registered account',async()=>{
  const free=db('free','free@example.com'),other=db('other','other@example.com'),guest=env.unauthenticatedContext().database();
- const p='users/free/preferences/onboardingV1',record={version:1,completed:true,completedAt:Date.now()};
+ const p='users/free/preferences/onboardingV2',record={version:1,completed:true,completedAt:Date.now()};
  await assertSucceeds(set(ref(free,p),record));await assertSucceeds(get(ref(free,p)));
  await assertFails(get(ref(other,p)));await assertFails(set(ref(other,p),record));await assertFails(get(ref(guest,p)));
 });
