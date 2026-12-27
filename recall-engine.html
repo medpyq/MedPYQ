@@ -177,6 +177,7 @@
     </div>
 
     <script type="module">
+        import {indexedRecall} from './study-index.mjs';
         import {canonicalSubject,readCorrections,refreshCorrections,examFromId,SUBJECT_KEYS} from './question-sync.mjs';
         import {mapLimit} from "./app-core.mjs";
         import {studyMembership} from "./roles.mjs";
@@ -298,26 +299,28 @@
             // Use authenticated SDK reads and index each fetched subject once.
             const normalized=filteredItems.map(([id,d])=>[id,{...d,exam:examFromId(id)||d.exam,subject:canonicalSubject(d.subject)}]);
             const groups = [...new Set(normalized.filter(([,d])=>d.subject).map(([,d])=>`${d.exam}_${d.subject}`))];
-            const fetchSubject = async combo=>{
+            const fetchSubject = async (combo,forceFull=false)=>{
                 const [exam,subject] = combo.split('_');
                 try {
-                    const snap = await get(ref(db,`question_banks/${exam}/${subject}`));
+                    const ids=normalized.filter(([,d])=>d.exam===exam&&d.subject===subject).map(([id])=>id);
+                    const selected=!forceFull&&ids.length?await indexedRecall({exam,subject,ids,read:async path=>(await get(ref(db,path))).val()}).catch(()=>null):null;
+                    const raw=selected??(await get(ref(db,`question_banks/${exam}/${subject}`))).val();
                     const lookup = new Map();
-                    for (const q of Object.values(snap.val() || {})) {
+                    for (const q of Object.values(raw || {})) {
                         if (!q || !Array.isArray(q.options) || !/^[A-F]$/.test(q.ans_key||'') || q.ans_key.charCodeAt(0)-65 >= q.options.length) continue;
                         for(const id of [q.q,q.legacy_qid]) if(id) lookup.set(id,{...q,bankSubject:subject});
                     }
                     return [combo,lookup];
                 } catch(err) { console.warn('Recall bank unavailable',combo,err); return [combo,new Map()]; }
             };
-            const banks=await mapLimit(groups,4,fetchSubject);
+            const banks=await mapLimit(groups,4,combo=>fetchSubject(combo));
             if (request !== queueRequest || auth.currentUser?.uid !== uid) return;
             const lookup = new Map(banks);
             const missing=normalized.filter(([id,d])=>!lookup.get(`${d.exam}_${d.subject}`)?.has(id));
             // Older test bookmarks sometimes contain a chapter title in place of a subject.
             // Read the remaining subject banks only for affected exams.
-            const extra=[...new Set(missing.flatMap(([,d])=>SUBJECT_KEYS.filter(s=>!lookup.has(`${d.exam}_${s}`)).map(s=>`${d.exam}_${s}`)))];
-            for(const [key,bank] of await mapLimit(extra,4,fetchSubject)) lookup.set(key,bank);
+            const extra=[...new Set(missing.flatMap(([,d])=>SUBJECT_KEYS.map(s=>`${d.exam}_${s}`)))];
+            for(const [key,bank] of await mapLimit(extra,4,combo=>fetchSubject(combo,true))) lookup.set(key,bank);
             if (request !== queueRequest || auth.currentUser?.uid !== uid) return;
             const corrections=await readCorrections(async subject=>(await get(ref(db,`question_edits/${subject}/overrides`))).val());
             if (request !== queueRequest || auth.currentUser?.uid !== uid) return;
