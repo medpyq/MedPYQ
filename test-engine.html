@@ -436,7 +436,9 @@
         };
 
         // --- AUTH & DEVICE CONFLICT CONTROL (2-DEVICE POOL) ---
+        let stopSessionWatch=null,sessionEpoch=0;
         onAuthStateChanged(auth, async (user) => {
+            const epoch=++sessionEpoch;stopSessionWatch?.();stopSessionWatch=null;
             if (user) {
                 window.currentUserUid = user.uid; 
                 
@@ -465,9 +467,11 @@
                         while (keys.length > 2) { delete sessions[keys.shift()]; }
                     }
 
+                    if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
                     await set(sessionsRef, sessions);
-
-                    onValue(sessionsRef, (liveSnapshot) => {
+                    if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
+                    stopSessionWatch=onValue(sessionsRef, (liveSnapshot) => {
+                        if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
                         const activeSessions = liveSnapshot.val() || {};
                         const conflictEl = document.getElementById('session-conflict-overlay');
                         if (!activeSessions[localSessionId]) {

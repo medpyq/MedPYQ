@@ -1234,6 +1234,7 @@
         import {dayKey,validDaily,demoTestId} from './free-access.mjs';
         import {createTour} from './onboarding.mjs?v=2';
         import {buildFmgePaperCache,validateFmgeCache} from './paper-cache.mjs';
+        import {indexedQuiz} from './study-index.mjs';
         import {questionRefId} from './fmge-ids.mjs';
         import {FMGE_SESSIONS, fmgePaperQuestions, dedupeFmgePool} from './fmge-live-test.mjs?v=13';
         import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
@@ -1722,7 +1723,9 @@
                 link.textContent=count?'Payment approvals ('+(count===50?'50+':count)+')':'Payment approvals';
             },()=>{badge.hidden=true;link.textContent='Payment approvals (queue unavailable)';});
         }
+        let stopSessionWatch=null,sessionEpoch=0;
         onAuthStateChanged(auth, async (user) => {
+            const epoch=++sessionEpoch;stopSessionWatch?.();stopSessionWatch=null;
             if(user&&!user.email){await signOut(auth);return;}
             tour.invalidate();
             setAuthGate(user?'pending':'login');
@@ -1746,6 +1749,7 @@
                 }
                 const sessionsRef = ref(db, `users/${user.uid}/active_sessions`);
                 get(sessionsRef).then((snapshot) => {
+                    if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
                     let sessions = snapshot.val() || {};
                     sessions[localSessionId] = Date.now(); 
                     
@@ -1758,7 +1762,9 @@
                     }
                     
                     set(sessionsRef, sessions).then(() => {
-                        onValue(sessionsRef, (liveSnapshot) => {
+                        if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
+                        stopSessionWatch=onValue(sessionsRef, (liveSnapshot) => {
+                            if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
                             const activeSessions = liveSnapshot.val() || {};
                             if (!activeSessions[localSessionId]) {
                                 signOut(auth);
@@ -2000,10 +2006,13 @@
                 const user = auth.currentUser;
                 let userSolved = {};
                 
-                if(user) {
-                    const solvedSnap = await get(ref(db, `users/${user.uid}/solved/${exam.toLowerCase()}`));
+                if(user && mode!=='all' && mode!=='random') {
+                    const solvedSnap = await cachedRead(user.uid,`users/${user.uid}/solved/${exam.toLowerCase()}`);
                     userSolved = solvedSnap.val() || {};
                 }
+                const subjects=selectedSubs.map(s=>({pediatrics:'paediatrics',anesthesiology:'anaesthesia',anesthesia:'anaesthesia',orthopedics:'orthopaedics'})[s]||s);
+                const indexed=await indexedQuiz({exam:exam.toLowerCase(),subjects,mode,count,solved:userSolved,read:async path=>{if(auth.currentUser?.uid!==user.uid)throw Error('Session changed');return (await cachedRead(user.uid,path)).val();}}).catch(()=>null);
+                if(indexed)pool=indexed;else {
                 const groups = await mapLimit(selectedSubs,4,async selectedSub => {
                     const sub = ({pediatrics:'paediatrics',anesthesiology:'anaesthesia',anesthesia:'anaesthesia',orthopedics:'orthopaedics'})[selectedSub] || selectedSub;
                     const snap = await cachedRead(user.uid,`question_banks/${exam.toLowerCase()}/${sub}`);
@@ -2025,14 +2034,12 @@
                     return [];
                 });
                 pool = groups.flat();
+                }
                 if(pool.length === 0) {
                     alert(`We couldn't find any questions matching your criteria (${mode}) in the selected subjects. Try selecting more subjects or changing the mode.`);
                     btn.innerHTML = 'Generate & Start Test'; btn.disabled = false; return;
                 }
-                if (exam === 'FMGE') {
-                    pool = dedupeFmgePool(pool);
-                }
-                shuffle(pool);
+                if (!indexed) {if (exam === 'FMGE') pool = dedupeFmgePool(pool);shuffle(pool);}
                 const finalQuiz = pool.slice(0, count);
                 if (!finalQuiz.length || auth.currentUser?.uid !== user.uid || window.isUserPro !== true || exam !== selectedExam) return;
                 storeHandoff(sessionStorage,localStorage,{uid:user.uid,questions:finalQuiz,config:{

@@ -20,18 +20,18 @@
         .combined-viewer .ud-option-content > :first-child{margin-top:0}
         .combined-viewer .ud-option-content > :last-child{margin-bottom:0}
         .combined-viewer .ud-option-content img{max-width:100%;height:auto}
-        .combined-viewer #deck-dynamic-filters{min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
-        .combined-viewer #deck-dynamic-filters .combined-filter-section{display:block;width:100%;min-width:0;border-bottom:1px solid #e2e8f0;margin:0;background:#fff}
-        .combined-viewer #deck-dynamic-filters .combined-filter-section > summary,.combined-viewer #deck-dynamic-filters .combined-filter-subsection > summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;cursor:pointer;min-width:0;padding:15px 20px;color:#0f2b52;font-weight:800;font-size:14px}
-        .combined-viewer #deck-dynamic-filters summary::-webkit-details-marker{display:none}
-        .combined-viewer #deck-dynamic-filters summary::after{content:'';width:7px;height:7px;flex:none;border:solid #64748b;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}
-        .combined-viewer #deck-dynamic-filters details[open]>summary::after{transform:rotate(45deg)}
-        .combined-viewer #deck-dynamic-filters .combined-filter-subsection{display:block;width:100%;border-top:1px solid #e2e8f0;background:#f8fafc}
-        .combined-viewer #deck-dynamic-filters .combined-filter-subsection > summary{font-size:12px;padding:12px 20px;font-weight:700}
-        .combined-viewer #deck-dynamic-filters .ms-label{display:grid!important;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:12px;width:100%!important;min-width:0;max-width:100%;height:auto;min-height:48px;padding:12px 20px;white-space:normal;overflow-wrap:anywhere;border-bottom:1px solid #f1f5f9;font-size:14px;line-height:1.4}
-        .combined-viewer #deck-dynamic-filters .ms-label input{width:16px;height:16px;margin:0;flex:none}
-        .combined-viewer #deck-dynamic-filters .ms-label span{min-width:0;white-space:normal;overflow-wrap:anywhere}
-        .combined-viewer #deck-dynamic-filters .combined-filter-list{display:block!important;width:100%;min-width:0;max-width:100%}
+        #deck-dynamic-filters{min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+        #deck-dynamic-filters .combined-filter-section{display:block;width:100%;min-width:0;border-bottom:1px solid #e2e8f0;margin:0;background:#fff}
+        #deck-dynamic-filters .combined-filter-section > summary,#deck-dynamic-filters .combined-filter-subsection > summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;cursor:pointer;min-width:0;padding:15px 20px;color:#0f2b52;font-weight:800;font-size:14px}
+        #deck-dynamic-filters summary::-webkit-details-marker{display:none}
+        #deck-dynamic-filters summary::after{content:'';width:7px;height:7px;flex:none;border:solid #64748b;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}
+        #deck-dynamic-filters details[open]>summary::after{transform:rotate(45deg)}
+        #deck-dynamic-filters .combined-filter-subsection{display:block;width:100%;border-top:1px solid #e2e8f0;background:#f8fafc}
+        #deck-dynamic-filters .combined-filter-subsection > summary{font-size:12px;padding:12px 20px;font-weight:700}
+        #deck-dynamic-filters .ms-label{display:grid!important;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:12px;width:100%!important;min-width:0;max-width:100%;height:auto;min-height:48px;padding:12px 20px;white-space:normal;overflow-wrap:anywhere;border-bottom:1px solid #f1f5f9;font-size:14px;line-height:1.4}
+        #deck-dynamic-filters .ms-label input{width:16px;height:16px;margin:0;flex:none}
+        #deck-dynamic-filters .ms-label span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+        #deck-dynamic-filters .combined-filter-list{display:block!important;width:100%;min-width:0;max-width:100%}
         .combined-viewer #ud-filter-drawer.open{z-index:1000000}
         #combined-dialog{width:min(380px,calc(100% - 32px));max-height:85vh;max-height:85dvh;overflow:auto;border:0;border-radius:20px;padding:24px;color:#334155;background:#fff;box-shadow:0 20px 60px #0f172a40;font-family:Inter,Roboto,sans-serif;box-sizing:border-box}
         #combined-dialog::backdrop{background:#0f172a99;backdrop-filter:blur(2px)}
@@ -1565,7 +1565,9 @@
         };
 
         // --- SECURITY CHECK & AUTHENTICATION (2-DEVICE POOL) ---
+        let stopSessionWatch=null,sessionEpoch=0;
         onAuthStateChanged(auth, async (user) => {
+            const epoch=++sessionEpoch;stopSessionWatch?.();stopSessionWatch=null;
             if(plusUnsubscribe){plusUnsubscribe();plusUnsubscribe=null;}
             window.viewerPro=false;window.isAdminUser=false;clearExtendedAccess();if(combinedMode)clearCombined();
             if (user) {
@@ -1592,9 +1594,11 @@
                         }
                     }
 
+                    if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
                     await set(sessionsRef, sessions);
-
-                    onValue(sessionsRef, (liveSnapshot) => {
+                    if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
+                    stopSessionWatch=onValue(sessionsRef, (liveSnapshot) => {
+                        if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
                         const activeSessions = liveSnapshot.val() || {};
                         const conflictEl = document.getElementById('session-conflict-overlay');
                         if (!activeSessions[localSessionId]) {
@@ -1615,7 +1619,7 @@
 
                 try{
                     const membership=await studyMembership(user,async path=>(await get(ref(db,path))).val());
-                    if(auth.currentUser?.uid!==user.uid)return;
+                    if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
                     window.isAdminUser=membership.admin;
                     window.isPlusUser=membership.plus;
                     window.plusExpiresAt=membership.grant?.expiresAt||0;
@@ -2005,16 +2009,16 @@
                     const unitHeader = `<div style="padding: 8px 15px; font-size:11px; font-weight:800; color:#0f2b52; background:#f1f5f9; text-transform:uppercase; margin-top:5px;">${escapeText(unitObj.unit)}</div>`;
                     tableChapHtml += unitHeader;
                     deckHtml += unitHeader;
-                    if(combinedMode)combinedChapterHtml+=`<details class="combined-filter-subsection"><summary>${escapeText(unitObj.unit)}</summary><div class="combined-filter-list">`;
+                    combinedChapterHtml+=`<details class="combined-filter-subsection"><summary>${escapeText(unitObj.unit)}</summary><div class="combined-filter-list">`;
 
                     unitObj.chapters.forEach(c => {
                         const cleanVal = escapeText(c);
                         const row = `<label class="ms-label sync-chk-row" style="padding-left: 25px;"><input type="checkbox" data-filter-type="chapter" value="${cleanVal}" onchange="window.SYNC_updateState('chapter', this.value, this.checked)"> <span>${escapeText(c)}</span></label>`;
                         tableChapHtml += row;
                         deckHtml += row;
-                        if(combinedMode)combinedChapterHtml+=row;
+                        combinedChapterHtml+=row;
                     });
-                    if(combinedMode)combinedChapterHtml+='</div></details>';
+                    combinedChapterHtml+='</div></details>';
                 });
             } else {
                 chapters.forEach(c => {
@@ -2037,14 +2041,14 @@
                 deckHtml += row;
             });
             tableYearDiv.innerHTML = tableYearHtml;
-            if(combinedMode){
+            {
                 const section=(title,html,open=false)=>`<details class="combined-filter-section"${open?' open':''}><summary>${title}</summary><div class="combined-filter-list">${html}</div></details>`;
                 // Reuse the exact existing filter inputs, values and handlers; only the deck layout changes.
                 const quick=quickHtml.replace(/<div[^>]*>Quick Filters<\/div>/,'');
                 deckFilterDiv.innerHTML=section('Quick Filters',quick,true)+
                     (tableUnitHtml?section('Units',tableUnitHtml):'')+
                     section('Chapters',combinedChapterHtml||tableChapHtml)+section('Exams',tableYearHtml);
-            }else deckFilterDiv.innerHTML = deckHtml;
+            }
         }
 
         window.toggleDropdown = function(id) {
@@ -2053,7 +2057,7 @@
         };
 
         window.onclick = function(event) {
-            if (!event.target.matches('.ms-btn') && !event.target.closest('.ms-content')) {
+            if (!event.target.closest('.ms-btn') && !event.target.closest('.ms-content')) {
                 document.querySelectorAll('.ms-content').forEach(el => el.classList.remove('show'));
             }
         };
@@ -2143,6 +2147,9 @@
             window.SYNC_applyFilters();
         };
 
+        let resumeTimer, pendingResume;
+        function flushResume(){clearTimeout(resumeTimer);const write=pendingResume;pendingResume=null;if(write&&auth.currentUser?.uid===write.uid&&window.viewerPro===true)set(ref(db,write.path),write.value).catch(console.warn);}
+        window.addEventListener('pagehide',flushResume);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushResume();});
         window.saveCurrentIndex = function() {
             if(combinedMode){saveCombinedIndex();return;}
             const user = auth.currentUser;
@@ -2150,7 +2157,8 @@
                 const indexKey = `medpyq_index_${user.uid}_${activeExam}_${activeSubject}`;
                 localStorage.setItem(indexKey, window.deckState.currentIndex);
                 const q=window.deckState.activeDb[window.deckState.currentIndex];
-                set(ref(db,`users/${user.uid}/preferences/qbankResume/${activeExam}/${activeSubject}`),{index:window.deckState.currentIndex,qid:q?.uid||"",updatedAt:Date.now()}).catch(console.warn);
+                pendingResume={uid:user.uid,path:`users/${user.uid}/preferences/qbankResume/${activeExam}/${activeSubject}`,value:{index:window.deckState.currentIndex,qid:q?.uid||'',updatedAt:Date.now()}};
+                clearTimeout(resumeTimer);resumeTimer=setTimeout(flushResume,600);
             }
         };
 
@@ -3543,8 +3551,7 @@
             }
         };
 
-        // Ensure current session subscribes using the upgraded multi-dimensional listener
-        window.subscribeCrossLinks();
+        // The authenticated grantAccess flow owns the cross-link subscriptions.
 
         // ==========================================
         // DECK LOGIC (PARENT CARD BACKGROUND + MULTI-TOPIC TEEN PATTI OVERLAY)
