@@ -901,7 +901,7 @@
             const p=combinedSelection,years=[...new Set(result.questions.map(q=>q.year))];
             window.filterState={units:p.units,chapters:p.chapters,years:p.years.length?p.years:years.filter(y=>p.batches.length&&p.batches.includes(y.includes(' · ')?y.slice(y.indexOf(' · ')+3):y)),search:p.query.toLowerCase(),savedOnly:p.status==='saved',attemptStatus:p.status==='wrong'?'incorrect':p.status};
             if(!p.batches.length&&!p.years.length)window.filterState.years=[];
-            processData(result.questions);
+            processData(result.questions.filter(q=>p.kind==='all'||q.kind===p.kind));
             const saved=result.resume;const target=saved&&(sameSelection(saved.selection,p)||sameSelection(saved.selection,currentCombinedSelection()))?window.deckState.activeDb.findIndex(q=>q.key===saved.qid):-1;
             if(target>=0)window.deckState.currentIndex=target;
             const notice=document.getElementById('combined-deck-notice'),messages=[...result.errors];
@@ -3898,7 +3898,7 @@
 
                 ${adminEditorHtml}
                 ${combinedMode?`<div style="margin-top:12px"><button class="ud-ai-btn" onclick="window.UD_editCombinedNote()">Personal note${combinedNotes[q.uid]?' · Saved':''}</button></div>`:''}
-                <div id="ud-expl-box"  style="display:${window.deckState.userStatus[q.uid] ? 'block' : 'none'}; margin-top:15px; background:#fffbeb; padding:15px; border-radius:12px; border:1px solid #fcd34d; font-size:14px; line-height:1.5;"><b>Explanation:</b><br>${q.explanation}</div>
+                <div id="ud-expl-box"  style="display:${window.deckState.userStatus[q.uid] ? 'block' : 'none'}; margin-top:15px; background:#f8fafc; padding:15px; border-radius:10px; border:1px solid #dce3ed; color:#334155; font-size:14px; line-height:1.6;"><b>Explanation:</b><br>${q.explanation}</div>
                 
                 <div style="margin-top: 15px; display:${window.deckState.userStatus[q.uid]&&!(combinedMode&&isProf(q)) ? 'block' : 'none'};">
                     <button onclick="window.UD_toggleComments('${q.uid}')" style="background:#f8fafc; color:#0f2b52; border:1px solid #e2e8f0; padding:12px 15px; border-radius:8px; font-weight:bold; font-size:0.9rem; cursor:pointer; width:100%; display:flex; justify-content:space-between; align-items:center; transition:0.2s;">
