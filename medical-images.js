@@ -98,6 +98,21 @@
             enlarged.style.height = 'auto';
             zoomButton.textContent = 'Fit image';
         });
+        // Pinch in the existing viewer without modifying source URLs or resolution.
+        let pinch=null;
+        const distance=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+        stage.addEventListener('touchstart',event=>{
+            if(event.touches.length!==2)return;
+            pinch={distance:distance(event.touches),width:enlarged.getBoundingClientRect().width,fit:Math.min(enlarged.naturalWidth||stage.clientWidth,stage.clientWidth)};
+        },{passive:true});
+        stage.addEventListener('touchmove',event=>{
+            if(!pinch||event.touches.length!==2)return;
+            event.preventDefault();
+            const width=Math.max(pinch.fit,Math.min(pinch.fit*5,pinch.width*distance(event.touches)/Math.max(1,pinch.distance)));
+            stage.classList.add('is-zoomed');enlarged.style.width=width+'px';enlarged.style.height='auto';zoomButton.textContent='Fit image';
+        },{passive:false});
+        stage.addEventListener('touchend',()=>{pinch=null;});
+        stage.addEventListener('touchcancel',()=>{pinch=null;});
         dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
         dialog.addEventListener('close', () => { fit(); enlarged.removeAttribute('src'); source?.focus({preventScroll:true}); });
     }
