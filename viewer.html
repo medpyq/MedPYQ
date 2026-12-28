@@ -535,6 +535,8 @@
         .ud-compact-toolbar .ud-bookmark-icon.is-saved { color:#16a34a; border-color:#bbf7d0; background:#f0fdf4; }
         .ud-compact-toolbar .ud-ask-ai { color:#087caa; min-width:58px; }
         .ud-compact-toolbar .ud-toolbar-report { width:var(--ud-tool-size); padding:0; color:#dc4545; border-color:#fee2e2; background:#fef2f2; }
+        /* Keep intrinsic button sizing and browser font adjustments from changing the row height. */
+        #universal-deck-layer .ud-compact-toolbar :is(.ud-question-number,.ud-cluster-pill,.ud-toolbar-action) { box-sizing:border-box; height:var(--ud-tool-size); min-height:var(--ud-tool-size); max-height:var(--ud-tool-size); flex-shrink:0; }
         .ud-compact-toolbar .ud-toolbar-action:disabled { cursor:wait; opacity:.65; }
         .ud-compact-toolbar :is(button,[role=button]):focus-visible { outline:2px solid #eebb4d; outline-offset:2px; }
         @media(max-width:480px){
