@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {liveEvent,todayIST,dayIndex,makePost,destinations,bufferInput,queueBuffer,sendTelegram} from './run.mjs';
+import {campaignDate,liveEvent,todayIST,dayIndex,makePost,destinations,bufferInput,queueBuffer,sendTelegram} from './run.mjs';
 test('IST date and strict campaign bounds',()=>{
  assert.equal(todayIST(new Date('2026-12-28T19:00:00Z')),'2026-12-29');
  assert.equal(dayIndex('2026-12-29','2027-01-01'),3);
@@ -50,4 +50,12 @@ test('manual immediate posting is only first-day explicit main dispatch and firs
  assert.equal(liveEvent({...env,GITHUB_REF:'refs/heads/other'},0),false);
  assert.equal(liveEvent({...env,GITHUB_EVENT_NAME:'pull_request'},0),false);
  assert.equal(bufferInput('instagram','ch',makePost(0,'instagram'),'asset','shareNow').mode,'shareNow');
+});
+
+test('early manual post reserves original first campaign date',()=>{
+ const env={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',GITHUB_RUN_ATTEMPT:'1',MARKETING_PUBLISH_FIRST_NOW:'true',MARKETING_START_DATE:'2026-12-29'};
+ assert.equal(campaignDate(env,'2026-12-28'),'2026-12-29');
+ assert.equal(campaignDate({...env,MARKETING_PUBLISH_FIRST_NOW:'false'},'2026-12-28'),'2026-12-28');
+ assert.equal(campaignDate({...env,GITHUB_EVENT_NAME:'schedule'},'2026-12-28'),'2026-12-28');
+ assert.equal(campaignDate(env,'2026-12-27'),'2026-12-27');
 });
