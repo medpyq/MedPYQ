@@ -1,6 +1,7 @@
 const {chromium}=require('playwright');
 const fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const root=process.cwd();
+require('node:child_process').execFileSync(process.execPath,['--test','growth-share.test.mjs'],{cwd:root,stdio:'inherit'});
 (async()=>{
 const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.MEDPYQ_CHROMIUM?{executablePath:process.env.MEDPYQ_CHROMIUM}:{})});
 const ctx=await browser.newContext({viewport:{width:360,height:740}});
