@@ -9,6 +9,11 @@ export const todayIST = (now = new Date()) => new Intl.DateTimeFormat('en-CA', {
 function validDate(date) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date || '') && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0,10) === date;
 }
+export function liveEvent(env, index) {
+  return env.GITHUB_RUN_ATTEMPT==='1' && (env.GITHUB_EVENT_NAME==='schedule' ||
+    (env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.GITHUB_REF==='refs/heads/main' &&
+     env.MARKETING_PUBLISH_FIRST_NOW==='true' && index===0));
+}
 export function dayIndex(start, today) {
   if (!validDate(start) || !validDate(today)) throw Error('Invalid campaign start or current date (YYYY-MM-DD).');
   return (Date.parse(today) - Date.parse(start)) / 86400000;
@@ -80,12 +85,12 @@ async function upload(env) {
   if(!asset.id || asset.status!=='ready' || asset.type!=='video') throw Error('Buffer video not ready; inspect dashboard.');
   return asset.id;
 }
-export function bufferInput(service,id,post,assetId) {
+export function bufferInput(service,id,post,assetId,mode='addToQueue') {
  const metadata=service==='instagram'?{instagram:{type:'reel',shouldShareToFeed:true}}:service==='facebook'?{facebook:{type:'reel'}}:{youtube:{title:post.title+' | MedPYQ #Shorts',categoryId:'27',madeForKids:false,isAiGenerated:true}};
- return {channelId:id,text:post.text,schedulingType:'automatic',mode:'addToQueue',assets:[{video:{id:assetId}}],metadata};
+ return {channelId:id,text:post.text,schedulingType:'automatic',mode,assets:[{video:{id:assetId}}],metadata};
 }
 export async function queueBuffer(destination,post,asset,env,fetcher=fetch) {
-  const data=await graph('mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }',{input:bufferInput(destination.service,destination.id,post,asset)},env,fetcher);
+  const data=await graph('mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }',{input:bufferInput(destination.service,destination.id,post,asset,env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.MARKETING_PUBLISH_FIRST_NOW==='true'?'shareNow':'addToQueue')},env,fetcher);
   if (!data.createPost?.post?.id) throw Error('Buffer declined '+destination.service+' post; inspect dashboard.');
 }
 export async function sendTelegram(id,post,env,fetcher=fetch) {
@@ -98,7 +103,7 @@ async function prepare(env) {
   const start=env.MARKETING_START_DATE || date;
   const index=dayIndex(start,date);
   const active=Boolean(makePost(index,'telegram'));
-  const live=env.MARKETING_ENABLED==='true' && env.GITHUB_EVENT_NAME==='schedule' && env.GITHUB_RUN_ATTEMPT==='1' && Boolean(env.MARKETING_START_DATE) && active;
+  const live=env.MARKETING_ENABLED==='true' && liveEvent(env,index) && Boolean(env.MARKETING_START_DATE) && active;
   if(active) {
     const posts=Object.fromEntries(['instagram','facebook','youtube','telegram','whatsapp'].map(s=>[s,makePost(index,s)]));
     await fs.writeFile(path.join(out,'posts.json'),JSON.stringify({date,index,posts},null,2));
@@ -111,7 +116,7 @@ async function prepare(env) {
 }
 async function reserveCheck(env) {
   const state=JSON.parse(await fs.readFile(path.join(out,'state.json'),'utf8'));
-  if(!state.live || state.date!==todayIST() || env.MARKETING_ENABLED!=='true' || env.GITHUB_EVENT_NAME!=='schedule' || env.GITHUB_RUN_ATTEMPT!=='1') throw Error('Live publication is not authorized.');
+  if(!state.live || state.date!==todayIST() || env.MARKETING_ENABLED!=='true' || !liveEvent(env,state.index)) throw Error('Live publication is not authorized.');
   if(!/^[\w.-]+\/[\w.-]+$/.test(env.GITHUB_REPOSITORY||'') || !env.GITHUB_TOKEN) throw Error('GitHub reservation check missing credentials.');
   const configured=destinations(env);
   if(configured.buffer.length) {
@@ -135,14 +140,14 @@ async function reserveCheck(env) {
 async function publish(env) {
  const state=JSON.parse(await fs.readFile(path.join(out,'state.json'),'utf8'));
  const reservation=JSON.parse(await fs.readFile(path.join(out,'reservation.json'),'utf8'));
- if(!state.live || state.date!==todayIST() || reservation.date!==state.date || reservation.run!==env.GITHUB_RUN_ID || env.RESERVATION_CONFIRMED!=='true' || env.MARKETING_ENABLED!=='true' || env.GITHUB_EVENT_NAME!=='schedule' || env.GITHUB_RUN_ATTEMPT!=='1') throw Error('No authorized reservation.');
+ if(!state.live || state.date!==todayIST() || reservation.date!==state.date || reservation.run!==env.GITHUB_RUN_ID || env.RESERVATION_CONFIRMED!=='true' || env.MARKETING_ENABLED!=='true' || !liveEvent(env,state.index)) throw Error('No authorized reservation.');
  const {buffer,telegram}=destinations(env);
  let failed=false;
  if(buffer.length) {
    try {
      const asset=await upload(env);
      for(const dest of buffer) {
-       try { await queueBuffer(dest,makePost(state.index,dest.service),asset,env); console.log(dest.service+' queued.'); }
+       try { await queueBuffer(dest,makePost(state.index,dest.service),asset,env); console.log(dest.service+(env.GITHUB_EVENT_NAME==='workflow_dispatch'?' immediate publishing requested.':' queued.')); }
        catch(e) {failed=true; console.error(e.message);}
      }
    } catch(e) {failed=true;console.error(e.message);}
