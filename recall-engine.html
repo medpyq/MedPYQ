@@ -2,7 +2,7 @@
 <html lang="en">
 <head><meta name="robots" content="noindex, follow">
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>MedPYQ | Neuro-Adaptive Recall</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
@@ -85,7 +85,49 @@
             .q-stem { font-size: 1.05rem; }
             .neuro-btn { font-size: 0.9rem; padding: 14px 5px; }
         }
-    </style>
+    /* One continuous page with the MedPYQ visual language, no flip animation. */
+:root{--app-bg:#f4f6f8;--primary:#102b52}
+body{height:auto;min-height:100vh;min-height:100dvh;overflow:visible;color:#334155;font-family:Roboto,Inter,sans-serif}
+.recall-header{position:sticky;top:0;z-index:15;background:#102b52;padding:max(12px,env(safe-area-inset-top,0px)) 16px 12px;gap:8px}
+.btn-exit{font-size:.82rem;min-height:44px;padding:6px 10px;white-space:nowrap}
+.mode-toggles{width:100%;max-width:800px;margin:auto;padding:12px 14px;z-index:1}
+.mode-btn{min-height:44px;font-weight:650;border-radius:8px;font-size:.85rem}
+.mode-active{background:#102b52;color:white}
+.mode-inactive{background:#e5eaf0;color:#475569}
+.progress-wrapper{width:100%;max-width:800px;margin:auto;padding:0 16px 8px;gap:10px}
+.brain-icon{font-size:1rem;color:#a87819}
+.progress-bar-bg{background:#dee5ee;height:7px}
+.progress-bar-fill{background:#eebb4d;box-shadow:none;transition:none}
+.stats-text{width:100%;max-width:800px;margin:0 auto 9px;color:#64748b;text-align:left;padding:0 16px;font-size:.82rem}
+.state-container{overflow:visible;min-height:0}
+.center-msg{color:#102b52;min-height:55vh}
+.card-container{padding:0 14px 12px;display:block;perspective:none}
+.flipper{margin:auto;transform:none!important;transition:none;transform-style:flat}
+.card-face{position:static;inset:auto;display:block;overflow:visible;border:1px solid #dce3ed;border-radius:12px;padding:16px;box-shadow:none;backface-visibility:visible}
+.card-back{display:none!important}
+.q-meta{font-weight:600;color:#64748b;font-size:.76rem;margin-bottom:12px;align-items:center;gap:8px;letter-spacing:0}
+.synapse-level{background:#fff4d0;color:#805b16;font-weight:600}
+.q-stem{font-size:1rem;font-weight:500;line-height:1.6;margin-bottom:12px}
+.q-img{display:block;width:auto;height:auto;max-width:100%;margin:8px auto 14px}
+.opt-row{font:inherit;width:100%;text-align:left;background:white;border:1px solid #dce3ed;padding:12px;gap:10px;align-items:flex-start;margin-bottom:8px;border-radius:9px;min-height:48px}
+.opt-letter{flex:none;margin:0;width:25px;height:25px}
+.opt-content{min-width:0;overflow-wrap:anywhere}
+.opt-row[disabled]{cursor:default;opacity:1}
+.opt-row.is-correct{background:#dcfce7;border-color:#86efac;color:#166534}
+.opt-row.is-wrong{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
+.opt-status{display:block;font-size:.75rem;font-weight:600;margin-top:5px}
+.result-banner{padding:12px;font-size:.9rem;border-radius:9px;margin:14px 0 0;font-weight:650}
+.expl-box{background:#f8fafc;border:1px solid #dce3ed;border-radius:10px;padding:14px;font-size:.95rem;line-height:1.6;margin-top:12px}
+.action-footer{position:sticky;bottom:0;z-index:10;width:100%;background:#f4f6f8;border-top:1px solid #dce3ed;padding:10px 14px max(10px,env(safe-area-inset-bottom,0px))}
+.btn-state{max-width:800px}
+#state-front.active{display:block}
+.neuro-btn{min-height:48px;padding:10px 6px;border-radius:9px;box-shadow:none;font-size:.85rem;font-weight:600;transition:none}
+.btn-wrong,.btn-mastered{background:#102b52}
+.btn-guess{background:#eebb4d;color:#102b52}
+.btn-subtext{text-transform:none;letter-spacing:0;font-size:.72rem}
+.neuro-btn:hover:where(:not(.medpyq-touch-input *)){transform:none}
+#done-state a{background:#102b52!important;color:white!important;border-radius:9px!important;box-shadow:none!important}
+</style>
     <script>
         document.addEventListener('error', function(e) {
             if (e.target && e.target.tagName && e.target.tagName.toLowerCase() === 'img') {
@@ -100,28 +142,28 @@
 <body>
 
     <header class="recall-header">
-        <div style="font-weight: 800; font-size: 1.2rem; display: flex; align-items: center; gap: 10px;">
-            <i class="fas fa-network-wired" style="color: #0ea5e9;"></i> Neuro-Recall
+        <div style="font-weight: 700; font-size: 1.05rem; display: flex; align-items: center; gap: 8px;">
+            <i class="fas fa-brain" style="color: #eebb4d;" aria-hidden="true"></i> Active Recall
         </div>
         <a href="index.html" class="btn-exit">Save & Exit</a>
     </header>
 
     <div class="mode-toggles">
-        <button id="mode-due" class="mode-btn mode-active" onclick="window.setMode('due')" ontouchend="window.setMode('due')">
-            Due Today (<span id="due-count">0</span>)
+        <button id="mode-due" class="mode-btn mode-active" onclick="window.setMode('due')">
+            Due today (<span id="due-count">0</span>)
         </button>
-        <button id="mode-all" class="mode-btn mode-inactive" onclick="window.setMode('all')" ontouchend="window.setMode('all')">
-            Full Vault (<span id="all-count">0</span>)
+        <button id="mode-all" class="mode-btn mode-inactive" onclick="window.setMode('all')">
+            Saved questions (<span id="all-count">0</span>)
         </button>
     </div>
 
     <!-- STATE 1: LOADING -->
     <div id="loading-state" class="state-container center-msg">
         <div style="position:relative; width: 80px; height: 80px; margin-bottom: 20px;">
-            <i class="fas fa-brain fa-beat" style="font-size: 4rem; color: #0ea5e9; position: absolute; inset:0; display:flex; align-items:center; justify-content:center;"></i>
+            <i class="fas fa-brain" style="font-size: 4rem; color: #a87819; position: absolute; inset:0; display:flex; align-items:center; justify-content:center;"></i>
         </div>
-        <h2 style="margin:0;" id="loading-text">Building Neural Pathways...</h2>
-        <p style="color: #94a3b8;">Fetching your targeted recall deck.</p>
+        <h2 style="margin:0;" id="loading-text">Loading review questions…</h2>
+        <p style="color: #94a3b8;">Preparing your saved questions.</p>
     </div>
 
     <!-- STATE 2: DONE / EMPTY QUEUE -->
@@ -129,8 +171,8 @@
         <div style="background: rgba(16, 185, 129, 0.2); width: 100px; height: 100px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; border: 2px solid #10b981;">
             <i class="fas fa-bolt" style="font-size: 45px; color: #10b981;"></i>
         </div>
-        <h2 style="margin: 0 0 10px 0;">Synapses Strengthened!</h2>
-        <p id="done-text" style="color: #94a3b8; max-width: 320px; margin-bottom: 30px; line-height: 1.5;">You have completed all active recall sessions for today. Your neuroplasticity is optimized.</p>
+        <h2 style="margin: 0 0 10px 0;">Review session</h2>
+        <p id="done-text" style="color: #94a3b8; max-width: 320px; margin-bottom: 30px; line-height: 1.5;">All due questions have been reviewed.</p>
         <a href="index.html" style="display: inline-block; background: white; color: #0f172a; text-decoration: none; padding: 15px 35px; border-radius: 30px; font-weight: 800; font-size: 1rem; box-shadow: 0 10px 20px rgba(0,0,0,0.2);">Return to Dashboard</a>
     </div>
 
@@ -141,35 +183,35 @@
             <i class="fas fa-brain brain-icon" id="brain-glow"></i>
             <div class="progress-bar-bg"><div class="progress-bar-fill" id="prog-fill"></div></div>
         </div>
-        <div class="stats-text" id="prog-text">0 / 0 Synapses Fired</div>
+        <div class="stats-text" id="prog-text">0 / 0 reviewed</div>
 
         <div class="card-container">
             <div class="flipper" id="fc-flipper">
                 <div class="card-face" id="card-front"><div id="front-content"></div></div>
-                <div class="card-face card-back" id="card-back"><div id="back-content"></div></div>
+                
             </div>
         </div>
 
         <div class="action-footer">
-            <div class="btn-state active" id="state-front" style="color: #64748b; font-weight: 600; font-size: 0.9rem; text-align: center; display: block;">
+            <div class="btn-state active" id="state-front" style="color: #64748b; font-weight: 600; font-size: 0.9rem; text-align: center;">
                 Select an option above to test your recall.
             </div>
             <div class="btn-state" id="state-wrong">
                 <button class="neuro-btn btn-wrong" onclick="window.gradeNeuro(0)">
                     <i class="fas fa-rotate-left" style="margin-bottom: 5px; font-size: 1.2rem;"></i>
-                    Review Later
-                    <div class="btn-subtext">Synaptic strength reset</div>
+                    Review again
+                    <div class="btn-subtext">Repeat in this session</div>
                 </button>
             </div>
             <div class="btn-state" id="state-correct">
                 <button class="neuro-btn btn-guess" onclick="window.gradeNeuro(1)">
                     <i class="fas fa-question-circle" style="margin-bottom: 5px; font-size: 1.2rem;"></i>
-                    I Guessed
+                    Guessed · Next
                     <div class="btn-subtext" id="time-guess">+1 Day</div>
                 </button>
                 <button class="neuro-btn btn-mastered" onclick="window.gradeNeuro(2)">
                     <i class="fas fa-check-double" style="margin-bottom: 5px; font-size: 1.2rem;"></i>
-                    Nailed It
+                    Confident · Next
                     <div class="btn-subtext" id="time-mastered">+X Days</div>
                 </button>
             </div>
@@ -201,7 +243,7 @@
         let totalDue = 0;
         let missingCards = 0;
         let queueRequest = 0;
-        let grading=false;
+        let grading=false,answerSelected=false,sessionAttempts=0,sessionCorrect=0;
         let correctionWarning='';
         let currentQData = null;
         let currentBookmark = null;
@@ -243,7 +285,7 @@
                     </div>
                     <h2 style="margin: 0 0 10px 0; color: #0f172a;">Connection Timeout</h2>
                     <p style="color: #94a3b8; max-width: 320px; margin-bottom: 25px; line-height: 1.5;">Your browser paused the database connection. Please try again.</p>
-                    <button onclick="location.reload()" style="background: #0ea5e9; color: white; border: none; padding: 12px 30px; border-radius: 20px; font-weight: 800; cursor: pointer;">Retry Connection</button>
+                    <button onclick="location.reload()" style="background: #102b52; color: white; border: none; padding: 12px 30px; border-radius: 20px; font-weight: 800; cursor: pointer;">Retry Connection</button>
                 `;
             }
         });
@@ -257,7 +299,7 @@
             document.getElementById('loading-state').style.display = 'flex';
             document.getElementById('done-state').style.display = 'none';
             document.getElementById('active-review-state').style.display = 'none';
-            document.getElementById('loading-text').innerText = window.isCramMode ? "Loading Full Vault..." : "Building Neural Pathways...";
+            document.getElementById('loading-text').innerText = window.isCramMode ? "Loading saved questions…" : "Loading due questions…";
             
             dueQueue = [];
             const now = Date.now();
@@ -289,8 +331,8 @@
                 document.getElementById('loading-state').style.display = 'none';
                 document.getElementById('done-state').style.display = 'flex';
                 document.getElementById('done-text').innerText = window.isCramMode 
-                    ? "You have reviewed every single question in your vault! Excellent work." 
-                    : "You have completed all active recall sessions for today. Your neuroplasticity is optimized.";
+                    ? "No saved questions remain in this session." 
+                    : "No questions are due for review.";
                 return;
             }
 
@@ -344,6 +386,7 @@
         };
 
         window.setMode = function(mode) {
+            if(grading)return;
             window.isCramMode = (mode === 'all');
             const btnDue = document.getElementById('mode-due');
             const btnAll = document.getElementById('mode-all');
@@ -356,7 +399,8 @@
                 btnAll.className = 'mode-btn mode-inactive';
             }
             
-            window.sessionAnswered = []; 
+            window.sessionAnswered = [];
+            sessionAttempts=0;sessionCorrect=0;
             window.buildQueue();
         };
 
@@ -366,19 +410,17 @@
                 document.getElementById('done-state').style.display = 'flex';
                 document.getElementById('done-text').innerText = missingCards
                     ? `${missingCards} bookmarked question(s) could not be loaded. Retry by switching modes or refreshing. They have not been marked reviewed.`
-                    : window.isCramMode ? "You have reviewed every single question in your vault!" : "You have completed all active recall sessions for today.";
+                    : (window.isCramMode ? "Saved-question review complete." : "Daily recall complete.")+(sessionAttempts? " "+totalDue+" questions reviewed · "+Math.round(100*sessionCorrect/sessionAttempts)+"% answer accuracy.":"");
                 return;
             }
 
-            document.getElementById('fc-flipper').style.transform = 'rotateY(0deg)';
+            answerSelected=false;
             
             const completed = totalDue - dueQueue.length;
-            document.getElementById('prog-text').innerText = `${completed} / ${totalDue} Synapses Fired`+correctionWarning;
+            document.getElementById('prog-text').innerText = `${completed} / ${totalDue} reviewed · Question ${completed+1} of ${totalDue}`+(missingCards?` · ${missingCards} unavailable`:'')+correctionWarning;
             document.getElementById('prog-fill').style.width = `${(completed / totalDue) * 100}%`;
             
-            const brain = document.getElementById('brain-glow');
-            brain.classList.add('glow');
-            setTimeout(() => brain.classList.remove('glow'), 500);
+            
 
             document.querySelectorAll('.btn-state').forEach(el => el.classList.remove('active'));
             document.getElementById('state-front').classList.add('active');
@@ -391,16 +433,16 @@
             currentQData.options.forEach((opt, index) => {
                 const letter = String.fromCharCode(65 + index);
                 optsHtml += `
-                    <div class="opt-row" onclick="window.selectAnswer('${letter}')">
-                        <div class="opt-letter">${letter}</div>
-                        <div>${opt}</div>
-                    </div>`;
+                    <button type="button" class="opt-row" data-letter="${letter}" onclick="window.selectAnswer('${letter}')">
+                        <span class="opt-letter">${letter}</span>
+                        <span class="opt-content">${opt}</span>
+                    </button>`;
             });
 
             document.getElementById('front-content').innerHTML = `
                 <div class="q-meta">
                     <span>${currentQData.year || currentBookmark.exam}</span>
-                    <span class="synapse-level"><i class="fas fa-bolt"></i> Level ${currentBookmark.current_step}</span>
+                    <span class="synapse-level">Review stage ${currentBookmark.current_step||1}</span>
                 </div>
                 <div class="q-stem">${currentQData.stem}</div>
                 ${currentQData.img ? `<img src="${currentQData.img}" class="q-img">` : ''}
@@ -414,30 +456,22 @@
             document.getElementById('time-guess').innerText = `+${window.calcGuessDays}d`;
             document.getElementById('time-mastered').innerText = `+${window.calcMasteredDays}d`;
 
-            document.getElementById('card-back').scrollTop = 0;
-            document.getElementById('card-front').scrollTop = 0;
+            window.scrollTo(0,0);
         }
 
         window.selectAnswer = function(selectedLetter) {
-            const isCorrect = (selectedLetter === currentQData.ans_key);
-            const ansIndex = currentQData.ans_key.charCodeAt(0) - 65;
-            const correctText = currentQData.options[ansIndex];
-
-            let bannerHtml = isCorrect 
-                ? `<div class="result-banner result-correct"><i class="fas fa-check-circle" style="font-size:1.5rem;"></i> Correct! Excellent retrieval.</div>`
-                : `<div class="result-banner result-wrong"><i class="fas fa-times-circle" style="font-size:1.5rem;"></i> Incorrect. The correct answer was ${currentQData.ans_key}.</div>`;
-
-            document.getElementById('back-content').innerHTML = `
-                ${bannerHtml}
-                <div class="q-stem" style="font-size:0.95rem; opacity:0.8; margin-bottom: 15px;">${currentQData.stem}</div>
-                <div style="background:#f1f5f9; padding:15px; border-radius:10px; font-weight:600; color:#0f172a; margin-bottom: 15px;">
-                    <span style="color:#10b981; margin-right:8px;">${currentQData.ans_key}.</span> ${correctText}
-                </div>
-                <div class="expl-box"><strong>Neuro-Link (Explanation):</strong><br><br>${currentQData.explanation}</div>
-            `;
-
-            document.getElementById('fc-flipper').style.transform = 'rotateY(180deg)';
-
+            if(answerSelected||grading||!currentQData)return;
+            answerSelected=true;
+            const isCorrect = selectedLetter === currentQData.ans_key;
+            const front=document.getElementById('front-content');
+            for(const opt of front.querySelectorAll('.opt-row')){
+                const selected=opt.dataset.letter===selectedLetter,correct=opt.dataset.letter===currentQData.ans_key;
+                opt.disabled=true;
+                if(correct||selected){opt.classList.add(correct?'is-correct':'is-wrong');const label=document.createElement('span');label.className='opt-status';label.textContent=correct?(selected?'Your answer · Correct':'Correct answer'):'Your answer · Incorrect';opt.querySelector('.opt-content').append(label);}
+            }
+            const result=document.createElement('div');result.className='result-banner '+(isCorrect?'result-correct':'result-wrong');result.setAttribute('role','status');result.textContent=isCorrect?'Correct answer!':'Incorrect. Correct answer: '+currentQData.ans_key;
+            front.append(result);
+            const expl=document.createElement('section');expl.className='expl-box';expl.innerHTML='<strong>Explanation</strong><br>'+(currentQData.explanation||'No explanation available.');front.append(expl);
             document.querySelectorAll('.btn-state').forEach(el => el.classList.remove('active'));
             if (isCorrect) {
                 document.getElementById('state-correct').classList.add('active');
@@ -448,7 +482,7 @@
 
         window.gradeNeuro = async function(gradeCode) {
             const user=auth.currentUser;
-            if(!user||grading||!currentBookmark||!dueQueue.length) return;
+            if(!user||grading||!answerSelected||!currentBookmark||!dueQueue.length) return;
             grading=true;
             try {
                 const item=dueQueue[0], request=queueRequest;
@@ -465,7 +499,9 @@
                 });
                 if(request!==queueRequest||auth.currentUser?.uid!==user.uid) return;
                 Object.assign(allBookmarksData[bookmark.q_id],{current_step:step,next_review_date:nextReview,exam:bookmark.exam,subject:bookmark.subject});
+                sessionAttempts++;if(gradeCode!==0)sessionCorrect++;
                 dueQueue.shift();
+                document.getElementById('due-count').textContent=Object.values(allBookmarksData).filter(d=>d.exam&&d.subject&&Date.now()>=d.next_review_date).length;
                 if(gradeCode===0){item.bookmark.current_step=step;dueQueue.push(item);}
                 else window.sessionAnswered.push(bookmark.q_id);
                 loadNextCard();

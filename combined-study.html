@@ -27,6 +27,36 @@ header{padding-top:max(12px,env(safe-area-inset-top,0px));padding-left:max(16px,
 .subject-group .subject i{font-size:1.15rem;color:#a57617}
 #role{background:#eebb4d;color:#102b52;padding:4px 8px;border-radius:6px;font-weight:700;font-size:.77rem}
 @media(min-width:700px){.subject-group .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Compact source selection; one continuous scroll. */
+#workspace{max-width:820px;margin:auto}
+#workspace-head{gap:12px;margin:4px 0 12px}
+#workspace-head h1{font-size:1.4rem;margin:0}
+#workspace-head #back{min-height:44px;font-size:.85rem;background:transparent;padding:8px 0}
+#workspace .panel{padding:14px;margin:10px 0}
+#source-panel>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:30px}
+#source-panel>summary:after{content:"⌄";color:#64748b}
+#source-panel[open]>summary:after{transform:rotate(180deg)}
+#source-summary{margin-left:auto;font-size:.75rem;font-weight:500;color:#64748b;text-align:right}
+.source-connection{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0}
+.source-connection #profs-connect{padding:8px 10px;min-height:44px;font-size:.77rem;background:transparent;border:1px solid #dce3ed}
+#workspace details:not(.panel){padding:8px 0}
+#workspace details:not(.panel)>summary{min-height:32px;line-height:32px}
+#workspace .checks{max-height:none;overflow:visible;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
+#workspace .checks label{align-items:center;min-height:44px;padding:6px;font-size:.85rem;line-height:1.3}
+#workspace .checks input{accent-color:#102b52;width:17px;height:17px;flex:none}
+#workspace .checks label[hidden]{display:none!important}
+#college-search,#search{width:100%;min-height:44px;font-size:16px}
+#load,#open-qbank{width:100%;min-height:44px}
+#source-status:empty{display:none}
+.filter-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.filter-controls #search{grid-column:1/-1}
+.filter-controls label{display:grid;gap:4px;color:#475569;font-size:.78rem}
+.filter-controls select{width:100%;min-height:44px;font-size:16px;color:#102b52}
+#reset{justify-self:start;min-height:44px;background:transparent;padding:6px 0;color:#102b52}
+#open-panel{position:sticky;bottom:env(safe-area-inset-bottom,0px);z-index:4;box-shadow:0 -3px 16px #102b5210}
+#selection-count{font-weight:600;margin:0 0 10px;color:#102b52}
+#sync-notice{font-size:.8rem;color:#64748b}
+@media(max-width:360px){#workspace .checks{grid-template-columns:1fr}.filter-controls{grid-template-columns:1fr}}
 </style>
 <link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
 </head><body class="selection-page"><script>
@@ -38,16 +68,15 @@ import('./medpyq-gateway.mjs?v=2').then(m=>m.reveal(cover)).catch(()=>cover.remo
 })();
 </script><header><a href="index.html">← MedPYQ</a><strong>Combined study</strong><span id="role"></span></header><main><p id="status" role="status">Checking Admin / Plus access…</p><div id="app" hidden>
 <section id="home"><div class="combined-hero"><h1>One subject. Multiple exams.</h1><p>Prepare for your MBBS professional and entrance exams together.</p><div class="source-chips"><span>MBBS Profs</span><span>NEET-PG</span><span>INI-CET</span><span>FMGE</span><span>UPSC CMS</span></div></div><section id="resume-card" class="resume-card" hidden><span class="muted">Continue studying</span><h2 id="resume-title"></h2><p id="resume-detail"></p><button id="resume-study" class="btn">Continue studying →</button></section><input id="subject-search" type="search" aria-label="Search combined study subjects" placeholder="Search subjects"><div id="subjects"></div><p id="subject-empty" class="muted" hidden>No subjects match your search.</p></section>
-<section id="workspace" hidden><div id="workspace-head" class="row"><button id="back" class="btn secondary">All subjects</button><h1 id="subject-title" style="flex:1"></h1></div>
-<details class="panel" id="source-panel" open><summary>Sources</summary>
-<div class="row"><strong>Sources</strong><span id="profs-connected" class="muted"></span></div>
-<div class="row"><button id="profs-connect" class="btn secondary" type="button">Link study progress</button><span class="muted">Link your two verified accounts once to save and restore native progress.</span></div>
-<details open><summary>AIIMS colleges</summary><div class="checks" id="colleges"></div></details>
-<details open><summary>Entrance exams</summary><div class="checks" id="exams"></div></details>
+<section id="workspace" hidden><div id="workspace-head" class="row"><button id="back" class="btn secondary">← All subjects</button><h1 id="subject-title" style="flex:1"></h1></div>
+<details class="panel" id="source-panel" open><summary>Sources <span id="source-summary"></span></summary>
+<div class="source-connection"><div><strong>Study progress</strong><br><span id="profs-connected" class="muted"></span></div><button id="profs-connect" class="btn secondary" type="button">Link study progress</button></div>
+<details id="college-panel"><summary>AIIMS colleges <span id="college-count" class="muted"></span></summary><input type="search" id="college-search" placeholder="Find AIIMS college" aria-label="Find AIIMS college"><div class="checks" id="colleges"></div></details>
+<details><summary>Entrance exams <span id="exam-count" class="muted"></span></summary><div class="checks" id="exams"></div></details>
 <button id="load" class="btn">Load selected sources</button><p id="source-status" class="muted status" role="status"></p>
 </details>
-<div class="panel" id="filters" hidden><div class="row"><input id="search" type="search" placeholder="Search questions / concepts"><select id="status-filter"><option value="all">All questions</option><option value="unseen">Unseen</option><option value="read">Read only</option><option value="left">Left</option><option value="correct">Correct</option><option value="wrong">Incorrect</option><option value="saved">Bookmarked</option><option value="unattempted">Unattempted</option></select><button class="btn secondary" id="reset">Reset filters</button></div>
+<div class="panel" id="filters" hidden><div class="filter-controls"><input id="search" type="search" placeholder="Search questions / concepts" aria-label="Search questions or concepts"><label>Question type<select id="kind-filter"><option value="all">All types</option><option value="MCQ">MCQ</option><option value="Theory">Theory</option></select></label><label>Progress<select id="status-filter"><option value="all">All questions</option><option value="unseen">Unseen</option><option value="read">Read only</option><option value="left">Left</option><option value="correct">Correct</option><option value="wrong">Incorrect</option><option value="saved">Bookmarked</option><option value="unattempted">Unattempted</option></select></label><button class="btn secondary" id="reset">Reset filters</button></div>
 <details><summary>Units</summary><div id="units" class="checks"></div></details><details><summary>Chapters</summary><div id="chapters" class="checks"></div></details><details><summary>Exam / batch</summary><div id="batches" class="checks"></div></details>
 </div>
 <div id="open-panel" class="panel" hidden><p id="selection-count"></p><button id="open-qbank" class="btn">Open QBank →</button></div><p id="sync-notice" role="status" hidden></p></section></div></main>
-<script type="module" src="combined-study-page.mjs?v=20261227-3"></script></body></html>
+<script type="module" src="combined-study-page.mjs?v=20261228-1"></script></body></html>

@@ -25,10 +25,10 @@ function decorate(q,source,subject,matchedKey,units){
 export function normalizeProf(bank,col,subject,key){const raw=Array.isArray(bank)?bank:bank?.qnaData,units=chapterUnits(bank?.curriculumData);return Object.entries(raw||{}).map(([bankRecordKey,q])=>{const decorated=decorate(q,'prof:'+col,subject,key,units);return decorated?{...decorated,bankRecordKey}:null;}).filter(Boolean);}
 export function normalizePG(bank,exam,subject,curriculum){const units=chapterUnits(curriculum);return arr(bank).map(q=>decorate(q,exam,subject,subject,units)).filter(Boolean);}
 export function dedupeQuestions(list){const seen=new Set();return list.filter(q=>q&&!seen.has(q.key)&&seen.add(q.key));}
-export function filterQuestions(list,{query='',sources=[],chapters=[],units=[],batches=[],status='all'}={},progress={}){
+export function filterQuestions(list,{query='',sources=[],chapters=[],units=[],batches=[],kind='all',status='all'}={},progress={}){
  const needle=query.trim().toLowerCase();
  return list.filter(q=>(!needle||[q.id,q.stem,...q.chapters,q.batch,sourceLabel(q.source)].join(' ').toLowerCase().includes(needle))
- &&(!sources.length||sources.includes(q.source))&&(!chapters.length||q.chapters.some(c=>chapters.includes(c)))&&(!units.length||q.units.some(u=>units.includes(u)))&&(!batches.length||batches.includes(q.batch))
+ &&(kind==='all'||q.kind===kind)&&(!sources.length||sources.includes(q.source))&&(!chapters.length||q.chapters.some(c=>chapters.includes(c)))&&(!units.length||q.units.some(u=>units.includes(u)))&&(!batches.length||batches.includes(q.batch))
  &&(status==='all'||status==='saved'||(status==='unattempted'?!['correct','wrong'].includes(progress[q.key]?.state):status==='unseen'?!progress[q.key]:progress[q.key]?.state===status)));
 }
 export function navigatorState(progress,elapsed,visible){return !progress&&visible&&elapsed>=2000?{state:'read'}:progress||null;}

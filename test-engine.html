@@ -185,6 +185,22 @@
         body.text-lg .opt-char { font-size: 1.15rem !important; }
         body.text-xl .question-content, body.text-xl .ud-stem, body.text-xl .options-list, body.text-xl .ud-option, body.text-xl .expl-container, body.text-xl #ud-expl-box, body.text-xl .post-table td { font-size: 1.45rem !important; line-height: 1.8; }
         body.text-xl .opt-char { font-size: 1.3rem !important; }
+        /* Review mode: clear results and proportionate controls. */
+        .expl-container{background:#f8fafc;border:1px solid #dce3ed;color:#334155;border-radius:10px;box-shadow:none;font-size:1rem;line-height:1.65}
+        .expl-container>strong{display:block;color:#102b52;margin-bottom:4px}
+        .review-option-status{display:block;margin-top:5px;font-size:.76rem;font-weight:600}
+        .review-explanation-jump{background:transparent;color:#102b52;border:0;border-radius:6px;min-width:40px;min-height:40px;cursor:pointer}
+        .review-mode .question-header{gap:8px}
+        .review-mode .cbt-header{gap:8px;padding-inline:12px}
+        .review-mode .cbt-title{font-size:1rem;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+        .review-mode .header-controls{gap:6px}
+        .review-mode .cbt-timer{font-size:.69rem;padding:5px 7px;white-space:nowrap}
+        .review-mode .btn-submit-test{font-size:.8rem;padding:8px 10px;background:transparent;border:1px solid #ffffff66;min-height:40px}
+        .review-mode .option-lbl{padding:12px;gap:10px;border-width:1px}
+        .review-mode .cbt-footer{padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
+        .review-mode .marks-indicator{white-space:nowrap;font-size:.76rem}
+        .review-mode .question-content{overscroll-behavior:contain;scroll-behavior:auto}
+        @media(max-width:600px){.review-mode .question-header{padding:8px 12px}.review-mode .question-content{padding:14px}.review-mode .expl-container{padding:13px}.review-mode .header-controls button{min-width:36px}.review-mode .cbt-title{font-size:.85rem}}
     </style>
     
     <!-- BROKEN IMAGE SAFETY NET -->
@@ -264,7 +280,7 @@
                             <i class="fas fa-bookmark"></i>
                             <span id="bookmark-text">Save</span>
                         </button>
-                        <div class="marks-indicator" id="marks-display">Marks: 0</div>
+                        <div class="marks-indicator" id="marks-display">Marks: 0</div><button type="button" class="review-explanation-jump" onclick="document.getElementById('review-explanation')?.scrollIntoView({block:'start',behavior:'auto'})" aria-label="Jump to explanation"><i class="fas fa-book-open" aria-hidden="true"></i></button>
                     </div>
                 </div>
                 
@@ -610,6 +626,7 @@
         // --- REVIEW MODE INJECTION ---
         window.startReviewMode = function() {
             window.isReviewMode = true;
+            document.body.classList.add('review-mode');
             currentQIndex = 0;
             
             document.getElementById('view-report').classList.add('hidden');
@@ -689,7 +706,10 @@
         }
 
         // Dynamic Question Renderer (Handles Both Modes)
+        let lastRenderedQuestionIndex=null;
         function renderQuestion(idx) {
+            const changed=lastRenderedQuestionIndex!==idx;
+            lastRenderedQuestionIndex=idx;
             currentQIndex = idx;
             const q = questions[idx];
             document.getElementById('q-no-display').innerText = `Question ${idx+1}`;
@@ -704,13 +724,13 @@
                 const marksEl = document.getElementById('marks-display');
                 if (!isAttempted) {
                     marksEl.className = 'marks-indicator neutral';
-                    marksEl.innerText = 'Marks: 0';
+                    marksEl.innerText = 'Unattempted · 0';
                 } else if (userAns === q.ans_key) {
                     marksEl.className = 'marks-indicator positive';
-                    marksEl.innerText = `Marks: +${config.marksCorrect}`;
+                    marksEl.innerText = `Correct · +${config.marksCorrect}`;
                 } else {
                     marksEl.className = 'marks-indicator negative';
-                    marksEl.innerText = `Marks: -${config.marksWrong}`;
+                    marksEl.innerText = `Incorrect · ${config.marksWrong ? '-'+config.marksWrong : '0'}`;
                 }
 
                 // 2. Bookmark Engine Status
@@ -750,7 +770,7 @@
 
                     optsHtml += `<label class="option-lbl ${extraClass}" style="cursor:default;">
                         <span class="option-key" style="${iconColor}">${char}.</span>
-                        <span class="option-content">${opt}</span>
+                        <span class="option-content">${opt}${isCorrectOpt||isSel?'<span class="review-option-status">'+(isCorrectOpt?(isSel?'Your answer · Correct':'Correct answer'):'Your answer · Incorrect')+'</span>':''}</span>
                         ${isSel && !isCorrectOpt ? '<i class="fas fa-times" style="color:var(--red); font-size:1.2rem;"></i>' : ''}
                         ${isCorrectOpt ? '<i class="fas fa-check" style="color:var(--green); font-size:1.2rem;"></i>' : ''}
                     </label>`;
@@ -766,10 +786,11 @@
             
             let explHtml = '';
             if (window.isReviewMode) {
-                explHtml = `<div class="expl-container"><strong>Explanation:</strong><br>${q.explanation || 'No detailed explanation provided.'}</div>`;
+                explHtml = `<div class="expl-container" id="review-explanation"><strong>Explanation</strong><br>${q.explanation || 'No detailed explanation provided.'}</div>`;
             }
 
             document.getElementById('q-options').innerHTML = optsHtml + explHtml;
+            if(changed)document.querySelector('.question-content').scrollTop=0;
             renderPalette();
         }
 

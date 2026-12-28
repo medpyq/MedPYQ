@@ -478,29 +478,41 @@ body.account-open{overflow:hidden}
 .account-option[aria-pressed=true]{background:#fff4d0;border-color:#eebb4d;color:#102b50}
 .account-security-action{background:#f1f5f9;border:0;border-radius:9px;min-height:44px;padding:9px;font-weight:700;color:#102b50;cursor:pointer}
 @media(min-width:800px){#auth-box-content.account-profile{border-inline:1px solid #e2e8f0}.account-body{padding:20px}.account-card{padding:19px 20px}}
-/* Compact member navigation and analytics */
+/* Minimal professional sidebar — scoped to the drawer */
 .sidebar:not(.active){visibility:hidden}
-.sidebar{height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);display:block}
-.sidebar-header{padding:18px 16px;gap:12px;flex-wrap:wrap;cursor:default}
-.sidebar-header .user-avatar{width:48px;height:48px;margin:0;flex:none}
+.sidebar{height:100%;height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);display:block;scrollbar-width:thin;scrollbar-color:#344d6e transparent}
+.sidebar-brand{display:flex;align-items:center;justify-content:space-between;margin:0 16px;padding:10px 0;border-bottom:1px solid #304969}
+.sidebar-brand strong{font-size:1.15rem;font-weight:700;color:white}
+.sidebar-close{display:grid;place-items:center;width:44px;height:44px;border:0;background:transparent;color:white;border-radius:8px;font-size:1.1rem;cursor:pointer}
+.sidebar-header{padding:16px;gap:12px;flex-wrap:nowrap;cursor:default;background:transparent}
+.sidebar-header .user-avatar{width:44px;height:44px;margin:0;flex:none}
 .sidebar-header .user-info{flex:1;min-width:0}
 .sidebar-header .user-info h3{color:white;font-size:1rem;text-transform:none;overflow-wrap:anywhere}
-.sidebar-header .user-info p{margin:6px 0 0;line-height:1.45;font-size:.77rem;color:#d3e0f0}
-.sidebar-role{display:inline-block;border-radius:5px;background:#eebb4d;color:#102b50;padding:3px 7px;font-weight:800;margin-bottom:4px}
-.sidebar-role-detail{display:block;color:#cbd5e1}
-.sidebar-member-action{width:100%;font:inherit;font-weight:750;min-height:42px;color:#102b50;background:#eebb4d;border:0;border-radius:8px;cursor:pointer}
+.sidebar-header .user-info p{margin:3px 0 0;line-height:1.4;font-size:.76rem;color:#d3e0f0}
+.sidebar-role{display:inline;color:var(--app-gold);font-weight:600}
+.sidebar-role-detail{display:inline;color:#cbd5e1}
 .sidebar-content{overflow:visible;padding:0 16px}
-.sidebar .exam-selector{margin:17px 0 12px;padding:0 0 15px}
-.sidebar .exam-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.sidebar .exam-option{border:0;text-align:left;font-weight:600;min-height:44px;border-radius:8px}
-.sidebar .widget{margin:12px 0}
-.sidebar .widget h2{font-size:.78rem;margin:0 0 6px}
+.sidebar .exam-selector{margin:4px 0 8px;padding:0 0 14px}
+.sidebar .exam-label{font-size:.72rem;letter-spacing:.035em;margin-bottom:7px}
+.sidebar-exam-picker{position:relative}
+.sidebar-exam-picker summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;list-style:none;cursor:pointer;border:1px solid var(--app-gold);border-radius:8px;padding:0 12px;color:var(--app-gold);font-size:.9rem;font-weight:600}
+.sidebar-exam-picker summary::-webkit-details-marker{display:none}
+.sidebar-exam-picker[open] summary .fa-chevron-down{transform:rotate(180deg)}
+.sidebar .exam-options{display:grid;gap:2px;padding:5px;margin-top:5px;border:1px solid #344d6e;border-radius:8px;background:#193556}
+.sidebar .sidebar-exam-picker:not([open]) .exam-options{display:none}
+.sidebar .exam-option{border:0;text-align:left;font:inherit;font-size:.88rem;font-weight:500;min-height:44px;border-radius:6px;padding:8px 10px;background:transparent}
+.sidebar .exam-option.active{background:rgba(238,187,77,.13);color:var(--app-gold);font-weight:600}
+.sidebar .widget{margin:0;padding-bottom:8px}
 .sidebar .widget ul{margin:0;padding:0}
 .sidebar .widget li{margin:0;border:0}
-.sidebar .widget li a{display:flex;align-items:center;min-height:43px;font-size:.91rem;gap:10px}
-.sidebar .widget li a i{width:17px;text-align:center;color:#eebb4d;margin:0!important}
-.sidebar-footer{padding:12px 16px 20px;margin:0;opacity:1}
-.sidebar-donate-btn{margin:0;min-height:44px;font-size:.82rem}
+.sidebar .widget li a,.sidebar .sidebar-member-action{display:flex;align-items:center;min-height:44px;font-size:.9rem;gap:12px;color:white;font-weight:500;padding:4px 0;width:100%;text-align:left;border:0;background:transparent;cursor:pointer;font-family:inherit}
+.sidebar .widget li i{width:18px;flex:none;text-align:center;color:#afc1d8;margin:0!important;font-size:1rem}
+.sidebar .widget li .sidebar-row-chevron{margin-left:auto!important;color:#90a4bf;font-size:.72rem}
+.sidebar .sidebar-member-action[data-role="Guest"],.sidebar .sidebar-member-action[data-role="Free member"]{color:var(--app-gold);font-weight:600}
+.sidebar .sidebar-member-action[data-role="Guest"] i:first-child,.sidebar .sidebar-member-action[data-role="Free member"] i:first-child{color:var(--app-gold)}
+.sidebar-footer{padding:8px 16px 16px;margin:0;opacity:1}
+.sidebar .sidebar-donate-btn{width:100%;margin:0;min-height:44px;font:inherit;font-size:.85rem;font-weight:500;padding:8px 3px;background:transparent;border:0;border-radius:6px;transform:none}
+.sidebar :is(button,a,summary):focus-visible{outline:2px solid var(--app-gold);outline-offset:2px}
 .analytics-wrap{max-width:800px;margin:auto;padding:16px}
 .analytics-wrap h2{font-size:1.35rem;margin:0 0 7px;color:#102b50}
 .analytics-wrap h3{font-size:1.05rem;color:#102b50;margin:18px 0 10px}
@@ -536,41 +548,45 @@ body.account-open{overflow:hidden}
 <body>
     <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
 
-    <aside class="sidebar" id="app-sidebar">
+    <aside class="sidebar" id="app-sidebar" aria-label="Main navigation">
+        <div class="sidebar-brand"><strong>MedPYQ</strong><button type="button" class="sidebar-close" aria-label="Close menu" onclick="closeSidebar()"><i class="fas fa-times" aria-hidden="true"></i></button></div>
         <div class="sidebar-header">
             <img alt="User" class="user-avatar" src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgmZCvBG0AQGL_GETLyEhJk2AFjghV6myUYLndf7t7Ev0s7n2v3TGtrhnLo8pGCpW2AdN6FYNEzXLRSr1wGUfqwJOxmP4GMX_5O-Mm0TYjGbiXLYzB-E_2JnZwUzaNiWLsxN4zNO8wSDRe9_BgYm-D5ufatVrKQqu5BnWz57KPiOXq6iTuQTCUqSNMCxJ0/s1024/1763696369451.jpg"/>
             <div class="user-info">
                 <h3>Guest</h3>
                 <p>Explore freely</p>
-            </div><button type="button" id="sidebar-member-action" class="sidebar-member-action" onclick="closeSidebar();window.authApp?.open();window.authApp?.toggleMode('signup')">Create free account</button>
+            </div>
         </div>
         <div class="sidebar-content">
             <div class="exam-selector">
-                <div class="exam-label">Switch Exam</div>
-                <div class="exam-options">
-                    <div class="exam-option active" onclick="filterExam('NEET-PG')">NEET-PG</div>
-                    <div class="exam-option" onclick="filterExam('INICET')">INICET</div>
-                    <div class="exam-option" onclick="filterExam('UPSC-CMS')">UPSC-CMS</div>
-                    <div class="exam-option" onclick="filterExam('FMGE')">FMGE</div>
-                </div>
+                <div class="exam-label">Current exam</div>
+                <details class="sidebar-exam-picker" id="sidebar-exam-picker">
+                    <summary aria-label="Switch exam"><span id="sidebar-exam-text">NEET-PG</span><i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+                    <div class="exam-options" role="group" aria-label="Available exams">
+                        <button type="button" class="exam-option active" data-exam="NEET-PG" aria-pressed="true" onclick="filterExam('NEET-PG')">NEET-PG</button>
+                        <button type="button" class="exam-option" data-exam="INICET" aria-pressed="false" onclick="filterExam('INICET')">INICET</button>
+                        <button type="button" class="exam-option" data-exam="UPSC-CMS" aria-pressed="false" onclick="filterExam('UPSC-CMS')">UPSC-CMS</button>
+                        <button type="button" class="exam-option" data-exam="FMGE" aria-pressed="false" onclick="filterExam('FMGE')">FMGE</button>
+                    </div>
+                </details>
             </div>
             <div class="widget">
-                <h2>Menu</h2>
                 <ul>
-                    <li><a href="#" onclick="event.preventDefault();closeSidebar();window.authApp?.open()"><i class="fas fa-user" aria-hidden="true"></i>My Account</a></li>
-                    <li><a href="recall-engine.html" onclick="event.preventDefault();closeSidebar();window.openRecallFromHome?.();"><i class="fas fa-bookmark" style="margin-right: 10px; color: var(--app-gold);"></i>Active Recall</a></li>
-                    <li><a href="#" onclick="event.preventDefault();closeSidebar();window.replayMedpyqTour?.();"><i class="fas fa-compass" style="margin-right:10px;color:var(--app-gold)"></i>App walkthrough</a></li>
-                    <li><a href="about.html"><i class="fas fa-info-circle" aria-hidden="true"></i>About Us</a></li>
-                    <li><a href="contact.html"><i class="fas fa-headset" aria-hidden="true"></i>Help &amp; Support</a></li>
-                    <li><a href="privacy.html"><i class="fas fa-shield-alt" aria-hidden="true"></i>Privacy Policy</a></li>
+                    <li><a href="#" onclick="event.preventDefault();closeSidebar();window.authApp?.open()"><i class="fas fa-user" aria-hidden="true"></i>My Account<i class="fas fa-chevron-right sidebar-row-chevron" aria-hidden="true"></i></a></li>
+                    <li><button type="button" id="sidebar-member-action" class="sidebar-member-action" data-role="Guest" onclick="closeSidebar();window.authApp?.open();window.authApp?.toggleMode('signup')"><i class="fas fa-credit-card" aria-hidden="true"></i><span id="sidebar-member-label">Create free account</span><i class="fas fa-chevron-right sidebar-row-chevron" aria-hidden="true"></i></button></li>
+                    <li><a href="recall-engine.html" onclick="event.preventDefault();closeSidebar();window.openRecallFromHome?.();"><i class="fas fa-bookmark" style="margin-right: 10px; color: var(--app-gold);"></i>Active Recall<i class="fas fa-chevron-right sidebar-row-chevron" aria-hidden="true"></i></a></li>
+                    <li><a href="#" onclick="event.preventDefault();closeSidebar();window.replayMedpyqTour?.();"><i class="fas fa-compass" style="margin-right:10px;color:var(--app-gold)"></i>App walkthrough<i class="fas fa-chevron-right sidebar-row-chevron" aria-hidden="true"></i></a></li>
+                    <li><a href="about.html"><i class="fas fa-info-circle" aria-hidden="true"></i>About Us<i class="fas fa-chevron-right sidebar-row-chevron" aria-hidden="true"></i></a></li>
+                    <li><a href="contact.html"><i class="fas fa-headset" aria-hidden="true"></i>Help &amp; Support<i class="fas fa-chevron-right sidebar-row-chevron" aria-hidden="true"></i></a></li>
+                    <li><a href="privacy.html"><i class="fas fa-shield-alt" aria-hidden="true"></i>Privacy Policy<i class="fas fa-chevron-right sidebar-row-chevron" aria-hidden="true"></i></a></li>
                 </ul>
             </div>
         </div>
        <div class="sidebar-footer">
-            <div onclick="window.openSecureCheckout('donate.html')" class="sidebar-donate-btn">
-                <i class="fas fa-heart" style="color: #ef4444;"></i>
-                <span style="font-weight:700">Support MedPYQ</span>
-            </div>
+            <button type="button" onclick="closeSidebar();window.openSecureCheckout('donate.html')" class="sidebar-donate-btn">
+                <i class="fas fa-heart" aria-hidden="true"></i>
+                <span>Support MedPYQ</span>
+            </button>
 
         </div>
     </aside>
@@ -1271,7 +1287,8 @@ body.account-open{overflow:hidden}
         });
         
         function openSidebar() { document.getElementById('app-sidebar').classList.add('active'); document.getElementById('sidebar-overlay').classList.add('active'); updateExamUI(); }
-        function closeSidebar() { document.getElementById('app-sidebar').classList.remove('active'); document.getElementById('sidebar-overlay').classList.remove('active'); }
+        function closeSidebar() { document.getElementById('app-sidebar').classList.remove('active'); document.getElementById('sidebar-overlay').classList.remove('active'); document.getElementById('sidebar-exam-picker').open=false; }
+        document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('app-sidebar').classList.contains('active'))closeSidebar();});
         
         window.showSyllabus = function(examName) {
             filterExam(examName);
@@ -1303,7 +1320,8 @@ body.account-open{overflow:hidden}
         }
         
         function updateExamUI() {
-            document.querySelectorAll('.exam-option').forEach(opt => opt.classList.toggle('active', opt.innerText === selectedExam));
+            document.querySelectorAll('.exam-option').forEach(opt => {const active=(opt.dataset.exam||opt.innerText)===selectedExam;opt.classList.toggle('active',active);if(opt.hasAttribute('aria-pressed'))opt.setAttribute('aria-pressed',String(active));});
+            document.getElementById('sidebar-exam-text').textContent=selectedExam;
             
             const headerDropdownText = document.getElementById('header-dropdown-text');
             if (headerDropdownText) headerDropdownText.innerText = selectedExam;
@@ -1386,10 +1404,11 @@ body.account-open{overflow:hidden}
         function updateSidebarDisplay(name,role,detail) {
             document.querySelector('.user-info h3').textContent=name||'Member';
             const sub=document.querySelector('.user-info p'),badge=document.createElement('span'),desc=document.createElement('span');
-            badge.className='sidebar-role';badge.textContent=role;desc.className='sidebar-role-detail';desc.textContent=detail||'';
+            badge.className='sidebar-role';badge.textContent=role;desc.className='sidebar-role-detail';desc.textContent=detail?' · '+detail.replace(/^Plus until /,'Until '):'';
             sub.replaceChildren(badge,desc);
             const action=document.getElementById('sidebar-member-action');
-            action.textContent=role==='Guest'?'Create free account':role==='Free member'?'Upgrade to Pro':role==='Admin'?'Admin dashboard':'Manage membership';
+            action.dataset.role=role;
+            document.getElementById('sidebar-member-label').textContent=role==='Guest'?'Create free account':role==='Free member'?'Upgrade to Pro':role==='Admin'?'Admin dashboard':'Membership';
             action.onclick=()=>{closeSidebar();if(role==='Guest'){window.authApp?.open();window.authApp?.toggleMode('signup');}else if(role==='Free member')window.openSecureCheckout('premium.html');else if(role==='Admin')document.getElementById('admin-modal-overlay').style.display='flex';else window.authApp?.open();};
         }
         document.addEventListener('DOMContentLoaded', updateExamUI);

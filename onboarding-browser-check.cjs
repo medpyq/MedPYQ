@@ -55,6 +55,28 @@ assert.equal(await page.locator('#view-home').isVisible(),true);
 assert.equal(await page.locator('#auth-overlay').isVisible(),false);
 assert.equal(await page.evaluate(()=>window.__reads.some(s=>/^(public_qotd|question_banks|users)\//.test(s))),false);
 assert.equal(requests.some(u=>u.includes('onboarding-visual')),false);
+ // The minimal drawer has one exam trigger, keeps options out of the closed
+ // accessibility tree, and switches via the existing exam workflow.
+ const drawer=page.locator('#app-sidebar');
+ assert.equal(await drawer.isVisible(),false);
+ await page.locator('.app-header .fa-bars').click();
+ assert.equal(await drawer.isVisible(),true);
+ assert.equal(await drawer.getByRole('button',{name:'Close menu'}).isVisible(),true);
+ assert.equal(await drawer.locator('#sidebar-exam-text').innerText(),'NEET-PG');
+ assert.equal(await drawer.getByRole('button',{name:'FMGE',exact:true}).isVisible(),false);
+ await drawer.locator('#sidebar-exam-picker summary').click();
+ assert.equal(await drawer.getByRole('button',{name:'FMGE',exact:true}).isVisible(),true);
+ await drawer.getByRole('button',{name:'FMGE',exact:true}).click();
+ assert.equal(await drawer.isVisible(),false);
+ assert.equal(await page.locator('#header-dropdown-text').innerText(),'FMGE');
+ await page.locator('.app-header .fa-bars').click();
+ assert.equal(await drawer.locator('#sidebar-exam-text').innerText(),'FMGE');
+ await drawer.locator('#sidebar-exam-picker summary').click();
+ await drawer.getByRole('button',{name:'NEET-PG',exact:true}).click();
+ assert.equal(await page.locator('#header-dropdown-text').innerText(),'NEET-PG');
+ await page.locator('.app-header .fa-bars').click();
+ await drawer.getByRole('button',{name:'Close menu'}).click();
+ assert.equal(await drawer.isVisible(),false);
 await page.locator('.nav-item').filter({hasText:'Tests'}).click();
 await page.getByRole('heading',{name:'NEET PG Test Series'}).waitFor();
 assert.equal(await page.locator('#test-demo-slot').getByRole('button',{name:'Create free account',exact:true}).isVisible(),true);
