@@ -12,7 +12,7 @@ let user=null,authorized=false,adapter=null,subject=null,questions=[],progress={
 const selected=id=>[...$(id).querySelectorAll('input:checked')].map(x=>x.value);
 const checkList=(id,values,label,defaults=[])=>{const host=$(id);host.replaceChildren();for(const val of values){const input=el('input');input.type='checkbox';input.value=val;input.checked=defaults.includes(val);const l=el('label');l.append(input,el('span',label(val)));host.append(l);}};
 const valid=()=>authorized&&auth.currentUser?.uid===user?.uid;
-function lock(message){authorized=false;version++;clearTimeout(expiryTimer);stopGrant?.();stopGrant=null;adapter?.close();adapter=null;questions=[];progress={};bookmarks={};resume=null;linkedConsent=false;linkedAccount=false;connectionMessage='';loadedSources=[];$('app').hidden=true;$('status').textContent=message;}
+function lock(message){authorized=false;version++;clearTimeout(expiryTimer);stopGrant?.();stopGrant=null;adapter?.close();adapter=null;questions=[];progress={};bookmarks={};resume=null;linkedConsent=false;linkedAccount=false;connectionMessage='';loadedSources=[];$('app').hidden=true;$('status').textContent=message;$('status').setAttribute('aria-busy',String(message==='Checking Admin / Plus access…'));$('source-status').setAttribute('aria-busy','false');}
 function expiry(at){clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>{if(at<=Date.now())lock('Plus access expired.');else expiry(at);},Math.min(2147483647,Math.max(0,at-Date.now()+10)));}
 const subjectGroups=[['Preclinical subjects',['anatomy','physiology','biochemistry']],['Paraclinical subjects',['pathology','pharmacology','microbiology','fmt','cfm']],['Clinical subjects',['medicine','surgery','ent','ophthalmology','obg','paediatrics','orthopaedics','psychiatry','dermatology','anaesthesia','radiology']]];
 const subjectIcons={anatomy:'bone',physiology:'heart-pulse',biochemistry:'flask',pathology:'microscope',pharmacology:'pills',microbiology:'bacteria',fmt:'scale-balanced',cfm:'people-group',medicine:'stethoscope',surgery:'scissors',ent:'ear-listen',ophthalmology:'eye',obg:'person-pregnant',paediatrics:'baby',orthopaedics:'bone',psychiatry:'brain',dermatology:'hand',anaesthesia:'syringe',radiology:'x-ray'};
@@ -31,18 +31,18 @@ function showHome(){
 }
 $('subject-search').oninput=renderSubjects;
 onAuthStateChanged(auth,async u=>{
- lock('Checking Admin / Plus access…');user=u;if(!u){$('status').textContent='Sign in to MedPYQ first. ';const a=el('a','Sign in');a.href='index.html?combined=1';$('status').append(a);return;}
+ lock('Checking Admin / Plus access…');user=u;if(!u){$('status').setAttribute('aria-busy','false');$('status').textContent='Sign in to MedPYQ first. ';const a=el('a','Sign in');a.href='index.html?combined=1';$('status').append(a);return;}
  const admin=isAdminUser(u),grant=admin?null:await loadPlusGrant(u,key=>read('plus_members/'+key));
  if(auth.currentUser?.uid!==u.uid)return;if(!admin&&!grant){lock('This area is reserved for eligible members.');return;}
  authorized=true;adapter=createCombinedAdapter({app,auth,db,user:u,valid});$('role').textContent=admin?'Admin':'Plus';
  if(!admin&&!isSharedStudyAdmin(u)){expiry(grant.expiresAt);stopGrant=onValue(ref(db,'plus_members/'+plusEmailKey(u.email)),s=>{if(!hasPlusGrant(u,s.val()))lock('Plus access expired or revoked.');else expiry(s.val().expiresAt);},()=>lock('Membership could not be verified.'));}
  try{const saved=await read('users/'+u.uid+'/combined_progress');if(!valid()||user.uid!==u.uid)return;resume=saved?.resume;linkedConsent=saved?.linkedProfs===true;}catch{}
- if(!valid())return;$('status').textContent='';$('app').hidden=false;showHome();
+ if(!valid())return;$('status').setAttribute('aria-busy','false');$('status').textContent='';$('app').hidden=false;showHome();
 });
 function currentSelection(){return validSelection({subject,sources:[...selected('colleges').map(c=>'prof:'+c),...selected('exams')],units:selected('units'),chapters:selected('chapters'),batches:selected('batches'),status:$('status-filter').value,kind:$('kind-filter').value,query:$('search').value});}
 function openSubject(key){
  if(!valid())return;version++;subject=key;questions=[];progress={};bookmarks={};loadedSources=[];
- $('home').hidden=true;$('workspace').hidden=false;$('subject-title').textContent=SUBJECT_LABELS[key];$('source-panel').open=true;$('college-panel').open=false;$('college-search').value='';$('kind-filter').value='all';window.refreshMedpyqSelects?.();$('filters').hidden=true;$('open-panel').hidden=true;$('sync-notice').hidden=true;$('source-status').textContent='Choose sources, then load chapters and progress.';
+ $('home').hidden=true;$('workspace').hidden=false;$('subject-title').textContent=SUBJECT_LABELS[key];$('source-panel').open=true;$('college-panel').open=false;$('college-search').value='';$('kind-filter').value='all';window.refreshMedpyqSelects?.();$('filters').hidden=true;$('open-panel').hidden=true;$('sync-notice').hidden=true;$('source-status').setAttribute('aria-busy','false');$('load').disabled=false;$('source-status').textContent='Choose sources, then load chapters and progress.';
  renderConnection();
  if(linkedConsent)refreshConnection().catch(()=>{});
  checkList('colleges',currentCollegeKeys,k=>sourceLabel('prof:'+k),['deoghar']);checkList('exams',Object.keys(EXAM_LABELS),e=>EXAM_LABELS[e],['neet-pg']);updateSourceSummary();
@@ -73,7 +73,7 @@ $('profs-connect').onclick=async()=>{
 };
 $('load').onclick=async()=>{
  const selection=currentSelection();if(!selection||!valid()){$('source-status').textContent='Choose at least one source.';return;}const v=++version;
- $('load').disabled=true;$('source-status').textContent='Loading selected sources…';$('open-panel').hidden=true;
+ $('load').disabled=true;$('source-status').setAttribute('aria-busy','true');$('source-status').textContent='Loading selected sources…';$('open-panel').hidden=true;
  try{const result=await adapter.load({...selection,units:[],chapters:[],batches:[],query:'',status:'all',kind:'all'});if(!valid()||version!==v)return;
  questions=result.questions;progress={};bookmarks=result.bookmarks;for(const q of questions)if(result.records[viewerId(q)])progress[q.key]=result.records[viewerId(q)];
  loadedSources=selection.sources;
@@ -87,7 +87,7 @@ $('load').onclick=async()=>{
  $('sync-notice').textContent=result.connectionError||'Link study progress with the same verified email.';
  if(!result.linked&&selection.sources.some(s=>s.startsWith('prof:')))$('source-panel').open=true;
  applyFilters();
- }catch(e){if(v===version)$('source-status').textContent='Unable to load: '+e.message;}finally{if(v===version)$('load').disabled=false;}
+ }catch(e){if(v===version)$('source-status').textContent='Unable to load: '+e.message;}finally{if(v===version){$('load').disabled=false;$('source-status').setAttribute('aria-busy','false');}}
 };
 function updateSourceSummary(){const n=selected('colleges').length,m=selected('exams').length;$('source-summary').textContent=`${n} college${n===1?'':'s'} · ${m} entrance exam${m===1?'':'s'}`;$('college-count').textContent=n+' selected';$('exam-count').textContent=m+' selected';}
 function filterColleges(){const query=$('college-search').value.trim().toLowerCase();for(const row of $('colleges').querySelectorAll('label'))row.hidden=!!query&&!row.textContent.toLowerCase().includes(query);}

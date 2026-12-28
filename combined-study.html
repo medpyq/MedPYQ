@@ -47,7 +47,10 @@ header{padding-top:max(12px,env(safe-area-inset-top,0px));padding-left:max(16px,
 #workspace .checks label[hidden]{display:none!important}
 #college-search,#search{width:100%;min-height:44px;font-size:16px}
 #load,#open-qbank{width:100%;min-height:44px}
-#source-status:empty{display:none}
+#source-status:empty,#status:empty{display:none}
+#source-status[aria-busy="true"]::before,#status[aria-busy="true"]::before{content:"";display:inline-block;vertical-align:middle;margin-right:9px;width:16px;height:16px;border:2px solid #dce4ee;border-top-color:#eebb4d;border-right-color:#102b52;border-radius:50%;animation:combined-spin .85s linear infinite}
+@keyframes combined-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#source-status[aria-busy="true"]::before,#status[aria-busy="true"]::before{animation:none}}
 .filter-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .filter-controls #search{grid-column:1/-1}
 .filter-controls label{display:grid;gap:4px;color:#475569;font-size:.78rem}
@@ -67,7 +70,7 @@ const cover=document.createElement('div');cover.setAttribute('aria-hidden','true
 const timeout=setTimeout(()=>cover.remove(),6000);
 import('./medpyq-gateway.mjs?v=2').then(m=>m.reveal(cover)).catch(()=>cover.remove()).finally(()=>clearTimeout(timeout));
 })();
-</script><header><a href="index.html">← MedPYQ</a><strong>Combined study</strong><span id="role"></span></header><main><p id="status" role="status">Checking Admin / Plus access…</p><div id="app" hidden>
+</script><header><a href="index.html">← MedPYQ</a><strong>Combined study</strong><span id="role"></span></header><main><p id="status" role="status" aria-busy="true">Checking Admin / Plus access…</p><div id="app" hidden>
 <section id="home"><div class="combined-hero"><h1>One subject. Multiple exams.</h1><p>Prepare for your MBBS professional and entrance exams together.</p><div class="source-chips"><span>MBBS Profs</span><span>NEET-PG</span><span>INI-CET</span><span>FMGE</span><span>UPSC CMS</span></div></div><section id="resume-card" class="resume-card" hidden><span class="muted">Continue studying</span><h2 id="resume-title"></h2><p id="resume-detail"></p><button id="resume-study" class="btn">Continue studying →</button></section><input id="subject-search" type="search" aria-label="Search combined study subjects" placeholder="Search subjects"><div id="subjects"></div><p id="subject-empty" class="muted" hidden>No subjects match your search.</p></section>
 <section id="workspace" hidden><div id="workspace-head" class="row"><button id="back" class="btn secondary">← All subjects</button><h1 id="subject-title" style="flex:1"></h1></div>
 <details class="panel" id="source-panel" open><summary>Sources <span id="source-summary"></span></summary>
