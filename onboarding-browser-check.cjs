@@ -256,12 +256,13 @@ assert.equal(await page.locator('.ud-compact-toolbar .fa-robot').count(),0);
 assert.equal(await page.locator('.ud-topic-dims-bar').count(),0);
 for(const width of [320,360,390,768]){
  await page.setViewportSize({width,height:740});
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  const metrics=await page.locator('.ud-compact-toolbar').evaluate(el=>{
- const card=el.closest('.ud-card').getBoundingClientRect(),controls=[...el.querySelectorAll('.ud-question-number,.ud-cluster-pill,.ud-toolbar-action')].map(x=>x.getBoundingClientRect());return {inside:controls.every(r=>r.left>=card.left-1&&r.right<=card.right+1),sameHeight:controls.every(r=>Math.abs(r.height-controls[0].height)<1),sameLine:controls.every(r=>Math.abs(r.top-controls[0].top)<1)};
+ const card=el.closest('.ud-card').getBoundingClientRect(),controls=[...el.querySelectorAll('.ud-question-number,.ud-cluster-pill,.ud-toolbar-action')].map(x=>x.getBoundingClientRect());return {inside:controls.every(r=>r.left>=card.left-1&&r.right<=card.right+1),sameHeight:controls.every(r=>Math.abs(r.height-controls[0].height)<1),sameLine:controls.every(r=>Math.abs(r.top-controls[0].top)<1),rects:controls.map(r=>({x:r.x,y:r.y,w:r.width,h:r.height}))};
  });
  assert.equal(metrics.inside,true,'Toolbar outside card at '+width);
- assert.equal(metrics.sameHeight,true,'Mismatched control heights at '+width);
- assert.equal(metrics.sameLine,true,'Wrapped toolbar at '+width);
+ assert.equal(metrics.sameHeight,true,'Mismatched control heights at '+width+': '+JSON.stringify(metrics.rects));
+ assert.equal(metrics.sameLine,true,'Wrapped toolbar at '+width+': '+JSON.stringify(metrics.rects));
 }
 await page.setViewportSize({width:360,height:740});
 const bookmark=page.locator('.ud-bookmark-icon');
