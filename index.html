@@ -1128,8 +1128,9 @@ body.account-open{overflow:hidden}
             <div class="modal-icon" style="background:#fef2f2; color:#dc2626;"><i class="fas fa-file-code"></i></div>
             <h2 style="color:#0f2b52;">Generate Mock Test</h2>
             <p><a href="admin-free-access.html" style="font-weight:800;color:#0f2b52">Demo tests & daily questions</a></p>
+            <p><a href="admin-marketing.html" style="font-weight:800;color:#0f2b52">Marketing Centre</a></p>
             <p><a href="admin-payments.html" id="payment-admin-link" style="font-weight:800;color:#0f2b52">Payment approvals</a></p>
-            <button type="button" class="btn-secondary" onclick="window.enablePaymentNotifications()">Enable payment notifications</button>
+            <button type="button" class="btn-secondary" onclick="window.enablePaymentNotifications()">Enable admin web notifications</button>
             <p id="payment-notification-status" role="status" style="font-size:.8rem"></p>
             <p><a href="admin-importer.html" style="font-weight:700;color:#0f2b52;">Open Admin Question Importer</a></p>
             <p>Compile a balanced JSON test file.</p>
@@ -1963,7 +1964,7 @@ body.account-open{overflow:hidden}
                 const permission=await Notification.requestPermission();
                 if(permission!=='granted')throw Error('Notification permission declined.');
                 await registerPaymentNotifications(user);
-                status.textContent='Payment notifications enabled on this device.';
+                status.textContent='Admin web notifications enabled on this device.';
             }catch(err){status.textContent=err.message+' The in-app queue remains available.';}
         };
         let paymentAdminUnsubscribe=null;

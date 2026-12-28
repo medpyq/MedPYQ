@@ -319,3 +319,7 @@ exports.refreshTeenPatti=require('./teen-patti-job.cjs').makeRefreshTeenPatti(te
 
 // Public QOTD snapshots: daily automatic fallback; no premium bank access changes.
 exports.refreshPublicQotd=require('./qotd-job.cjs').refreshPublicQotd;
+
+const marketingReports=require('./marketing-report.cjs');
+exports.ingestMarketingReport=marketingReports.ingestMarketingReport;
+exports.getMarketingReports=marketingReports.getMarketingReports;

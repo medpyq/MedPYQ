@@ -12,6 +12,7 @@ const clientFiles = [
   "account-profile.mjs",
   "admin-free-access.html",
   "admin-importer.html",
+  "admin-marketing.html",
   "admin-payments.html",
   "app-core.mjs",
   "chapter-catalog.json",

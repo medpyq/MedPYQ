@@ -1,0 +1,33 @@
+name: MedPYQ private 28-day marketing report
+on:
+  schedule:
+    - cron: '15 5 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: medpyq-marketing-report
+  cancel-in-progress: false
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    if: vars.MARKETING_ENABLED == 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Collect and deliver aggregate report
+        env:
+          MARKETING_ENABLED: ${{ vars.MARKETING_ENABLED }}
+          MARKETING_REPORT_SIGNING_KEY: ${{ secrets.MARKETING_REPORT_SIGNING_KEY }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          BUFFER_ORGANIZATION_ID: ${{ vars.BUFFER_ORGANIZATION_ID }}
+          BUFFER_INSTAGRAM_CHANNEL_ID: ${{ vars.BUFFER_INSTAGRAM_CHANNEL_ID }}
+          BUFFER_FACEBOOK_CHANNEL_ID: ${{ vars.BUFFER_FACEBOOK_CHANNEL_ID }}
+          BUFFER_YOUTUBE_CHANNEL_ID: ${{ vars.BUFFER_YOUTUBE_CHANNEL_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ vars.TELEGRAM_CHANNEL_ID }}
+        run: node marketing/report.mjs
