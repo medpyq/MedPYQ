@@ -1,0 +1,68 @@
+name: Marketing integration preflight
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+      BUFFER_INSTAGRAM_CHANNEL_ID: ${{ vars.BUFFER_INSTAGRAM_CHANNEL_ID }}
+      BUFFER_YOUTUBE_CHANNEL_ID: ${{ vars.BUFFER_YOUTUBE_CHANNEL_ID }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHANNEL_ID: ${{ vars.TELEGRAM_CHANNEL_ID }}
+    steps:
+      - name: Check authorized destinations (read only)
+        shell: bash
+        run: |
+          node <<'NODE'
+          const e = process.env;
+          const options = {redirect:'error', signal:AbortSignal.timeout(20000)};
+          async function graph(query) {
+            const r = await fetch('https://api.buffer.com/graphql', {...options, method:'POST', headers:{authorization:'Bearer '+e.BUFFER_API_KEY,'content-type':'application/json'}, body:JSON.stringify({query})});
+            if (!r.ok) throw Error('Buffer HTTP '+r.status);
+            const j = await r.json();
+            if (j.errors?.length || !j.data) throw Error('Buffer GraphQL rejected query');
+            return j.data;
+          }
+          async function telegram(method, payload={}) {
+            const r = await fetch('https://api.telegram.org/bot'+e.TELEGRAM_BOT_TOKEN+'/'+method, {...options, method:'POST', headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
+            if (!r.ok) throw Error('Telegram HTTP '+r.status);
+            const j = await r.json();
+            if (!j.ok) throw Error('Telegram rejected request');
+            return j.result;
+          }
+          let failed = false;
+          try {
+            if (!e.BUFFER_API_KEY) throw Error('Buffer credential missing');
+            const {account} = await graph('query { account { organizations { id } } }');
+            let matched = null;
+            for (const org of account.organizations) {
+              const {channels} = await graph('query { channels(input:{organizationId:'+JSON.stringify(org.id)+'}) { id service isQueuePaused } }');
+              const ig = channels.find(c=>c.id===e.BUFFER_INSTAGRAM_CHANNEL_ID && c.service.toLowerCase()==='instagram');
+              const yt = channels.find(c=>c.id===e.BUFFER_YOUTUBE_CHANNEL_ID && c.service.toLowerCase()==='youtube');
+              if (ig && yt && !ig.isQueuePaused && !yt.isQueuePaused) { matched=org.id; break; }
+            }
+            if (!matched) throw Error('Expected active Buffer destinations not found');
+            console.log('Buffer Instagram and YouTube verified.');
+            console.log('BUFFER_ORGANIZATION_ID='+matched);
+          } catch(err) {
+            failed=true;
+            console.log('Buffer check failed: '+(/^(Buffer |Expected )/.test(err.message)?err.message:'Network or response error'));
+          }
+          try {
+            if (!e.TELEGRAM_BOT_TOKEN) throw Error('Telegram credential missing');
+            const bot=await telegram('getMe');
+            if (bot.username?.toLowerCase()!=='medpyqpublisherbot') throw Error('Telegram unexpected bot identity');
+            const chat=await telegram('getChat',{chat_id:e.TELEGRAM_CHANNEL_ID});
+            if (chat.type!=='channel'||('@'+chat.username?.toLowerCase())!==e.TELEGRAM_CHANNEL_ID.toLowerCase()) throw Error('Telegram unexpected channel');
+            const member=await telegram('getChatMember',{chat_id:chat.id,user_id:bot.id});
+            if (member.status!=='administrator'||!member.can_post_messages) throw Error('Telegram missing channel posting permission');
+            console.log('Telegram bot and channel posting permission verified.');
+          } catch(err) {
+            failed=true;
+            console.log('Telegram check failed: '+(/^Telegram /.test(err.message)?err.message:'Network or response error'));
+          }
+          if(failed) process.exitCode=1;
+          NODE
