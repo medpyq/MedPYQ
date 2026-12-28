@@ -226,7 +226,7 @@ assert.match(await page.locator('#rev-deck-area').innerText(),/Fixture question 
 await page.reload();
 await page.getByRole('button',{name:'Review bookmarked (2)'}).click();
 assert.equal(await page.locator('#q-no-display').innerText(),'Question 2');
-assert.equal(await page.locator('#bookmark-text').innerText(),'Saved');
+assert.equal(await page.locator('#bookmark-text').textContent(),'Saved');
 assert.equal(await page.locator('#palette-grid .palette-btn').count(),2);
 assert.equal(await page.locator('#palette-grid .palette-bookmark').count(),2);
 await page.locator('#btn-save-next').click();
@@ -242,7 +242,7 @@ assert.equal(await page.locator('#review-bookmarked').isEnabled(),false);
 assert.equal(await page.locator('#palette-grid .palette-btn').count(),200);
 await page.locator('#btn-bookmark').click();
 await page.waitForFunction(()=>document.getElementById('review-bookmarked-count').textContent==='(1)');
-assert.equal(await page.locator('#bookmark-text').innerText(),'Saved');
+assert.equal(await page.locator('#bookmark-text').textContent(),'Saved');
 assert.equal(await page.evaluate(()=>Object.keys(window.__writes).some(p=>p.includes('/testHistory/'))),false);
 await page.evaluate(()=>localStorage.setItem('fakeUser',JSON.stringify({uid:'fixture-admin',email:'educateindiainstitute@gmail.com',emailVerified:true,displayName:'Fixture Admin'})));
 await page.goto('https://medpyq.test/combined-study.html');
