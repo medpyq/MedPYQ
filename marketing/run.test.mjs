@@ -59,3 +59,22 @@ test('early manual post reserves original first campaign date',()=>{
  assert.equal(campaignDate({...env,GITHUB_EVENT_NAME:'schedule'},'2026-12-28'),'2026-12-28');
  assert.equal(campaignDate(env,'2026-12-27'),'2026-12-27');
 });
+
+test('campaign has the requested medical content mix and source-linked answer reveals',()=>{
+ const types={};
+ for(let i=0;i<30;i++){
+   const p=makePost(i,'telegram');
+   types[p.type]=(types[p.type]||0)+1;
+   assert.ok(p.title && p.tip && p.action);
+   if(p.type==='mcq'){
+     assert.match(p.tip, /\nA\..*\nB\..*\nC\..*\nD\./);
+     assert.match(p.action,/^[A-D]\./);
+   }
+   if(['mcq','concept'].includes(p.type)){
+     assert.match(p.source,/^https:\/\/(www\.ncbi\.nlm\.nih\.gov|openstax\.org)\//);
+     assert.ok(p.text.includes(p.source));
+   }
+ }
+ assert.deepEqual(types,{strategy:3,mcq:12,feature:6,concept:7,promotion:2});
+ assert.equal(makePost(1,'youtube').title,'Wrist drop: which nerve?');
+});

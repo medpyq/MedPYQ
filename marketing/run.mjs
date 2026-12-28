@@ -21,11 +21,11 @@ export function dayIndex(start, today) {
 export function makePost(index, channel) {
   const entry = campaign[index];
   if (!entry) return null;
-  const [title, tip, action] = entry;
+  const [title, tip, action, type='strategy', source] = entry;
   const url = new URL('https://www.medpyq.com/');
   url.search = new URLSearchParams({utm_source:channel,utm_medium:'organic_social',utm_campaign:'medpyq_revision',utm_content:'day_'+String(index+1).padStart(2,'0')});
   const cta = channel === 'instagram' ? 'Visit medpyq.com (link in bio).' : 'Practise with MedPYQ: '+url;
-  return {title,tip,action,text:[title,tip,action,cta,'#MedPYQ #MedicalStudents #NEETPG #INICET #FMGE'].join('\n\n')};
+  return {title,tip,action,type,source:source || null,text:[title,tip,action,source?'Study reference: '+source:null,cta,'#MedPYQ #MedicalStudents #NEETPG #INICET #FMGE'].filter(Boolean).join('\n\n')};
 }
 export function destinations(env) {
   const buffer = ['instagram','facebook','youtube'].filter(s=>env['BUFFER_'+s.toUpperCase()+'_CHANNEL_ID']).map(s=>({service:s,id:env['BUFFER_'+s.toUpperCase()+'_CHANNEL_ID']}));
@@ -38,30 +38,40 @@ export function destinations(env) {
   return {buffer,telegram};
 }
 function wrap(t,n) {
-  const lines=[]; let line='';
-  for (const word of t.split(' ')) {
-    if (line && (line+' '+word).length>n) {lines.push(line); line=word;} else line+=(line?' ':'')+word;
-  }
-  if(line) lines.push(line);
-  return lines.join('\n');
+  return t.split('\n').map(paragraph=>{
+    const lines=[]; let line='';
+    for(const word of paragraph.split(' ')) {
+      if(line && (line+' '+word).length>n) {lines.push(line);line=word;} else line+=(line?' ':'')+word;
+    }
+    if(line) lines.push(line);
+    return lines.join('\n');
+  }).join('\n');
 }
-async function render(post) {
-  const files={brand:'MedPYQ',label:'DAILY STUDY TIP',title:wrap(post.title,22),tip:wrap(post.tip,29),action:wrap(post.action,29),cta:'medpyq.com'};
+export const VIDEO_SECONDS=24;
+export async function render(post) {
+  await fs.mkdir(out,{recursive:true});
+  const labels={mcq:'MCQ CHALLENGE',concept:'MEDICAL CONCEPT',feature:'MEDPYQ WALKTHROUGH',strategy:'STUDY STRATEGY',promotion:'EXPLORE MEDPYQ'};
+  const first=post.type==='mcq'?'CHOOSE YOUR ANSWER':post.type==='feature'?'STEP 1':'';
+  const second=post.type==='mcq'?'ANSWER REVEAL':post.type==='feature'?'STEP 2':'KEY TAKEAWAY';
+  const files={brand:'MedPYQ',label:labels[post.type]||labels.strategy,title:wrap(post.title,26),tip:wrap(post.tip,31),action:wrap(post.action,31),first,second,cta:'Practise at medpyq.com',foot:post.source?'For medical exam revision':'NEET-PG  •  INI-CET  •  FMGE  •  CMS'};
   for (const [name,value] of Object.entries(files)) await fs.writeFile(path.join(out,name+'.txt'),value);
   const font='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
   const bold='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
-  const draw=(name,size,y,color,weight=font,enable='')=>`drawtext=fontfile=${weight}:textfile=${name}.txt:fontsize=${size}:fontcolor=${color}:x=(w-tw)/2:y=${y}:line_spacing=19:expansion=none${enable}`;
+  const draw=(name,size,y,color,weight=font,enable='')=>`drawtext=fontfile=${weight}:textfile=${name}.txt:fontsize=${size}:fontcolor=${color}:x=(w-tw)/2:y=${y}:line_spacing=14:expansion=none${enable}`;
+  const before=":enable='lt(t,12)'", after=":enable='gte(t,12)'";
   const filter=[
-    'drawbox=x=70:y=170:w=940:h=1580:color=0x17385e:t=fill',
-    'drawbox=x=130:y=385:w=820:h=5:color=0xefc15b:t=fill',
-    draw('brand',66,245,'0xefc15b',bold),draw('label',32,340,'white',bold),
-    draw('title',60,540,'white',bold),
-    draw('tip',43,880,'0xe4ebf3',font,":enable='lt(t,7)'"),
-    draw('action',43,880,'0xe4ebf3',font,":enable='gte(t,7)'"),
-    draw('cta',47,1550,'0xefc15b',bold),
-    'fade=t=in:st=0:d=0.35'
+    'drawbox=x=70:y=150:w=940:h=1600:color=0x17385e:t=fill',
+    'drawbox=x=122:y=360:w=836:h=5:color=0xefc15b:t=fill',
+    draw('brand',64,203,'0xefc15b',bold),draw('label',33,305,'white',bold),
+    draw('title',54,435,'white',bold),
+    draw('first',30,660,'0xefc15b',bold,before),draw('second',30,660,'0xefc15b',bold,after),
+    draw('tip',44,730,'0xf1f5f9',font,before),draw('action',44,730,'0xf1f5f9',font,after),
+    'drawbox=x=122:y=1470:w=836:h=3:color=0x365575:t=fill',
+    draw('cta',40,1520,'0xefc15b',bold),draw('foot',29,1620,'0xd2deeb',font),
+    'fade=t=in:st=0:d=0.25'
   ].join(',');
-  const result=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=c=0x102747:s=1080x1920:r=25:d=14','-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-vf',filter,'-c:v','libx264','-threads','2','-preset','fast','-crf','24','-pix_fmt','yuv420p','-c:a','aac','-t','14','-movflags','+faststart','short.mp4'],{cwd:out,stdio:'inherit'});
+  const music=path.join(root,'medpyq-music.mp3');
+  const result=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i',`color=c=0x102747:s=1080x1920:r=25:d=${VIDEO_SECONDS}`,'-i',music,'-vf',filter,'-af','volume=0.85,afade=t=in:st=0:d=0.25,afade=t=out:st=22.7:d=1.3','-c:v','libx264','-threads','2','-preset','fast','-crf','24','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-t',String(VIDEO_SECONDS),'-movflags','+faststart','short.mp4'],{cwd:out,stdio:'inherit'});
   if(result.status!==0) throw Error('Video rendering failed.');
   const frame=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-ss','2','-i','short.mp4','-frames:v','1','-threads','1','card.jpg'],{cwd:out,stdio:'inherit'});
   if(frame.status!==0) throw Error('Card rendering failed.');
@@ -167,3 +177,4 @@ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.
  try {const command=process.argv[2]; if(command==='prepare') await prepare(process.env); else if(command==='check') await reserveCheck(process.env); else if(command==='publish') await publish(process.env); else throw Error('Unknown command.');}
  catch(e){console.error(e.message);process.exitCode=1;}
 }
+
