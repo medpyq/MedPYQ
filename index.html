@@ -545,7 +545,15 @@ body.account-open{overflow:hidden}
 .fmge-status.unavailable{color:#64748b;background:#edf0f4}
 </style>
 <link rel="stylesheet" href="medpyq-select.css?v=1"><script defer src="medpyq-select.js?v=1"></script>
-</head>
+<style>
+.qotd-skeleton{display:grid;gap:10px;text-align:left;margin:10px 0 4px}
+.qotd-skeleton span{display:block;height:12px;border-radius:7px;background:#e5eaf1;animation:qotd-pulse 1.4s ease-in-out infinite}
+.qotd-skeleton span:nth-child(2){width:90%}.qotd-skeleton span:nth-child(3){width:65%}
+.qotd-skeleton span:nth-child(4){height:37px;margin-top:6px}
+@keyframes qotd-pulse{50%{opacity:.42}}
+@media(prefers-reduced-motion:reduce){.qotd-skeleton span{animation:none}}
+.qotd-retry{display:inline-block;margin-top:12px;min-height:42px;border:0;border-radius:9px;background:#102b52;color:white;font:inherit;font-weight:700;padding:8px 20px;cursor:pointer}
+</style></head>
 <body>
     <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
 
@@ -2350,10 +2358,15 @@ body.account-open{overflow:hidden}
         window.qotdAnswered = false;
 
         let qotdRequest = 0, qotdLoadedKey=null,qotdPending=null;
+        function qotdUnavailable(loading,message){
+            loading.textContent=message;
+            const retry=document.createElement('button');retry.type='button';retry.className='qotd-retry';retry.textContent='Retry';retry.onclick=window.loadInlineQOTD;
+            const row=document.createElement('div');row.append(retry);loading.append(row);
+        }
         window.loadInlineQOTD = async function() {
             if(!auth.currentUser||!document.getElementById('view-home').classList.contains('active'))return;
             const exam=selectedExam,uid=auth.currentUser.uid;
-            const key=exam+':'+dayKey();
+            const date=dayKey(),key=exam+':'+date;
             if(qotdLoadedKey===key&&window.qotdData)return;
             if(qotdPending?.key===key&&qotdPending.uid===uid&&qotdPending.request===qotdRequest)return;
             const request=++qotdRequest;qotdPending={key,uid,request};
@@ -2369,11 +2382,24 @@ body.account-open{overflow:hidden}
             document.getElementById('qotd-options').textContent='';
             document.getElementById('qotd-expl-text').textContent='';
             loading.style.display='block';
-            loading.textContent = 'Loading today’s question…';
+            loading.innerHTML='<div role="status" aria-live="polite">Loading today’s question…<div class="qotd-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>';
             try {
                 let publicRecord=null;
                 try{publicRecord=JSON.parse(sessionStorage.getItem('medpyq-public-qotd:'+key)||'null');}catch{}
-                if(!validDaily(publicRecord,exam.toLowerCase())){publicRecord=(await withDeadline(get(ref(db,'public_qotd/'+exam.toLowerCase()+'/'+dayKey())))).val();if(validDaily(publicRecord,exam.toLowerCase()))try{sessionStorage.setItem('medpyq-public-qotd:'+key,JSON.stringify(publicRecord));}catch{}}
+                let publicError=null;
+                if(!validDaily(publicRecord,exam.toLowerCase())){
+                    for(let attempt=0;attempt<2;attempt++){
+                        try{
+                            publicRecord=(await withDeadline(get(ref(db,'public_qotd/'+exam.toLowerCase()+'/'+date)),5000)).val();
+                            publicError=null;break;
+                        }catch(err){
+                            publicError=err;
+                            if(!current())return;
+                            if(/permission.denied/i.test(String(err?.code||'')+' '+String(err?.message||'')))break;
+                        }
+                    }
+                    if(current()&&validDaily(publicRecord,exam.toLowerCase()))try{sessionStorage.setItem('medpyq-public-qotd:'+key,JSON.stringify(publicRecord));}catch{}
+                }
                 if(!current())return;
                 if(validDaily(publicRecord,exam.toLowerCase())){window.qotdData={...publicRecord.question};}
                 else if(uid&&window.isUserPro===true){
@@ -2399,7 +2425,10 @@ body.account-open{overflow:hidden}
                     } catch(err) { if(!current()) return; console.warn('Daily question correction unavailable',err); }
 
                     } else {loading.textContent='No daily question is available for this exam.';return;}
-                } else {loading.textContent='Today’s question has not been published yet.';return;}
+                } else {
+                    if(window.isUserPro===null){loading.textContent='Checking today’s question availability…';return;}
+                    qotdUnavailable(loading,publicError?'Today’s question is not available yet.':'Today’s question has not been published yet.');return;
+                }
                 if(window.qotdData){
                     window.qotdData.uid = window.qotdData.q || ("QOTD" + dayKey());
                     
@@ -2429,8 +2458,7 @@ body.account-open{overflow:hidden}
             } catch (err) {
                 console.error(err);
                 if (!current()) return;
-                loading.textContent = "Could not load today's question. ";
-                const retry = document.createElement('button'); retry.textContent='Retry'; retry.onclick=window.loadInlineQOTD; loading.appendChild(retry);
+                qotdUnavailable(loading,'Could not load today’s question. Please try again.');
             }finally{if(qotdPending?.request===request)qotdPending=null;}
         };
 
