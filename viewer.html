@@ -520,17 +520,36 @@
             user-select: none;           /* Disables highlighting */
         }                                    
     
-        /* Keep both sets of card controls on one baseline, with a tidy fallback for very narrow screens. */
-        .combined-viewer .ud-card-top { flex-wrap:wrap; gap:8px; align-items:center; }
-        .combined-viewer .ud-card-top > div { flex:0 0 auto; align-items:center; white-space:nowrap; }
-        .combined-viewer .ud-card-top > div:last-child { margin-left:auto; }
-        @media(max-width:600px){
-            .combined-viewer .ud-card-top { margin-inline:-9px; gap:6px; }
-            .combined-viewer .ud-card-top > div { gap:5px!important; }
-            .combined-viewer .ud-card-top .ud-label { font-size:12px; padding:5px 7px; }
-            .combined-viewer .ud-card-top .ud-cluster-btn { padding:5px 5px; font-size:11px; }
-            .combined-viewer .ud-card-top .ud-cluster-count { padding:5px 5px; font-size:11px; }
-            .combined-viewer .ud-card-top .ud-ai-btn { padding:5px 7px!important; min-height:30px; gap:4px; font-size:12px; justify-content:center; white-space:nowrap; }
+        /* Compact question toolbar: same rhythm in the native and Combined QBank. */
+        .ud-card-top.ud-compact-toolbar { --ud-tool-size:40px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-bottom:16px; }
+        .ud-compact-toolbar .ud-toolbar-identity,.ud-compact-toolbar .ud-toolbar-actions { display:flex; align-items:center; gap:6px; flex:0 0 auto; white-space:nowrap; }
+        .ud-compact-toolbar .ud-toolbar-actions { margin-left:auto; }
+        .ud-compact-toolbar .ud-question-number { display:inline-flex; align-items:center; justify-content:center; height:var(--ud-tool-size); min-width:40px; padding:0 9px; border-radius:9px; background:#102b52; color:white; font-size:13px; font-weight:800; white-space:nowrap; font-variant-numeric:tabular-nums; }
+        .ud-compact-toolbar .ud-cluster-pill { height:var(--ud-tool-size); border-radius:10px; flex-shrink:0; }
+        .ud-compact-toolbar .ud-cluster-btn,.ud-compact-toolbar .ud-cluster-count { display:inline-flex; align-items:center; justify-content:center; height:100%; padding:0 6px; line-height:1; flex:none; white-space:nowrap; }
+        .ud-compact-toolbar .ud-cluster-btn { min-width:23px; }
+        .ud-compact-toolbar .ud-cluster-count { min-width:34px; font-variant-numeric:tabular-nums; }
+        .ud-compact-toolbar .ud-toolbar-action { height:var(--ud-tool-size); min-width:var(--ud-tool-size); padding:0 8px; border-radius:10px; border:1px solid #dce5ef; background:#f8fafc; display:inline-flex; align-items:center; justify-content:center; flex:none; gap:0; white-space:nowrap; font-size:13px; line-height:1; font-weight:750; color:#102b52; transition:background-color .12s,border-color .12s,color .12s,box-shadow .12s; }
+        .ud-compact-toolbar .ud-toolbar-action i { font-size:15px; }
+        .ud-compact-toolbar .ud-toolbar-action.ud-bookmark-icon { width:var(--ud-tool-size); padding:0; color:#a87819; }
+        .ud-compact-toolbar .ud-bookmark-icon.is-saved { color:#16a34a; border-color:#bbf7d0; background:#f0fdf4; }
+        .ud-compact-toolbar .ud-ask-ai { color:#087caa; min-width:58px; }
+        .ud-compact-toolbar .ud-toolbar-report { width:var(--ud-tool-size); padding:0; color:#dc4545; border-color:#fee2e2; background:#fef2f2; }
+        /* Keep intrinsic button sizing and browser font adjustments from changing the row height. */
+        #universal-deck-layer .ud-compact-toolbar :is(.ud-question-number,.ud-cluster-pill,.ud-toolbar-action) { box-sizing:border-box; height:var(--ud-tool-size); min-height:var(--ud-tool-size); max-height:var(--ud-tool-size); flex-shrink:0; }
+        .ud-compact-toolbar .ud-toolbar-action:disabled { cursor:wait; opacity:.65; }
+        .ud-compact-toolbar :is(button,[role=button]):focus-visible { outline:2px solid #eebb4d; outline-offset:2px; }
+        @media(max-width:480px){
+            .ud-card-top.ud-compact-toolbar { --ud-tool-size:38px; margin-inline:-8px; gap:5px; }
+            .ud-compact-toolbar .ud-toolbar-identity,.ud-compact-toolbar .ud-toolbar-actions { gap:5px; }
+            .ud-compact-toolbar .ud-question-number { min-width:35px; padding:0 7px; }
+            .ud-compact-toolbar .ud-cluster-btn { min-width:22px; padding:0 5px; }
+            .ud-compact-toolbar .ud-cluster-count { min-width:31px; padding:0 5px; }
+            .ud-compact-toolbar .ud-ask-ai { min-width:54px; padding:0 7px; }
+        }
+        @media(max-width:350px){
+            .ud-card-top.ud-compact-toolbar { --ud-tool-size:36px; margin-inline:-14px; gap:4px; }
+            .ud-compact-toolbar .ud-toolbar-identity,.ud-compact-toolbar .ud-toolbar-actions { gap:4px; }
         }
     </style>
     <!-- BROKEN IMAGE SAFETY NET -->
@@ -1957,31 +1976,42 @@
                 return now + (nextIntervalDays * msPerDay);
             };
 
+            function updateCompactBookmark(btn,saved,busy=false){
+                if(!btn.classList.contains('ud-bookmark-icon'))return false;
+                btn.disabled=busy;
+                btn.classList.toggle('is-saved',saved);
+                btn.setAttribute('aria-pressed',String(saved));
+                btn.setAttribute('aria-busy',String(busy));
+                btn.setAttribute('aria-label',saved?'Remove bookmark':'Bookmark question');
+                btn.title=saved?'Bookmarked · tap to remove':'Bookmark question';
+                btn.innerHTML='<i class="fas '+(busy?'fa-spinner fa-spin':saved?'fa-check':'fa-bookmark')+'" aria-hidden="true"></i>';
+                return true;
+            }
             window.toggleBookmark = async function(btn, q_id, exam, subject) {
                 const user = auth.currentUser;
                 if (!user) { alert("Session lost. Please log in again."); return; }
 
                 const isSaved = window.userBookmarks.includes(q_id);
                 const q=window.resolveQuestionByQid(q_id);
-                if(combinedMode&&q?.source){if(!combinedValid())return;try{await combinedAdapter.bookmark(q,!isSaved,window.calculateNextReviewDate(1));if(!combinedValid())return;window.userBookmarks=isSaved?window.userBookmarks.filter(x=>x!==q_id):[...window.userBookmarks,q_id];if(window.deckState.isOpen)window.UD_renderCard();else window.renderTable(window.deckState.activeDb);}catch(e){viewerAlert('Bookmark not saved: '+e.message);}return;}
+                if(combinedMode&&q?.source){if(!combinedValid())return;updateCompactBookmark(btn,isSaved,true);try{await combinedAdapter.bookmark(q,!isSaved,window.calculateNextReviewDate(1));if(!combinedValid())return;window.userBookmarks=isSaved?window.userBookmarks.filter(x=>x!==q_id):[...window.userBookmarks,q_id];if(window.deckState.isOpen)window.UD_renderCard();else window.renderTable(window.deckState.activeDb);}catch(e){viewerAlert('Bookmark not saved: '+e.message);}finally{updateCompactBookmark(btn,window.userBookmarks.includes(q_id));}return;}
 
                 if (isSaved) {
                     if(confirm("Remove this question from your Active Recall deck?")) {
-                        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Removing...';
+                        if(!updateCompactBookmark(btn,true,true))btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Removing...';
                         try {
                             await set(ref(db, `users/${user.uid}/bookmarks/${q_id}`), null);
                             window.userBookmarks = window.userBookmarks.filter(id => id !== q_id); 
                             
-                            btn.innerHTML = '<i class="fas fa-bookmark" style="color: #eebb4d;"></i> Save';
-                            btn.style.color = '#0f2b52';
-                            btn.style.borderColor = '#e0f2fe';
-                            btn.style.background = 'transparent';
+                            if(!updateCompactBookmark(btn,false)){
+                                btn.innerHTML = '<i class="fas fa-bookmark" style="color: #eebb4d;"></i> Save';
+                                btn.style.color = '#0f2b52';btn.style.borderColor = '#e0f2fe';btn.style.background = 'transparent';
+                            }
                         } catch (e) {
-                            console.error(e); alert("Error removing bookmark.");
+                            updateCompactBookmark(btn,true);console.error(e); alert("Error removing bookmark.");
                         }
                     }
                 } else {
-                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+                    if(!updateCompactBookmark(btn,false,true))btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
                     try {
                         const bookmarkRef = ref(db, `users/${user.uid}/bookmarks/${q_id}`);
                         const nextReview = window.calculateNextReviewDate(1);
@@ -1989,12 +2019,12 @@
                         
                         window.userBookmarks.push(q_id); 
                         
-                        btn.innerHTML = '<i class="fas fa-check" style="color:#16a34a;"></i> Saved';
-                        btn.style.color = '#16a34a';
-                        btn.style.borderColor = '#bbf7d0';
-                        btn.style.background = '#f0fdf4';
+                        if(!updateCompactBookmark(btn,true)){
+                            btn.innerHTML = '<i class="fas fa-check" style="color:#16a34a;"></i> Saved';
+                            btn.style.color = '#16a34a';btn.style.borderColor = '#bbf7d0';btn.style.background = '#f0fdf4';
+                        }
                     } catch (error) {
-                        console.error(error); alert("Error saving.");
+                        updateCompactBookmark(btn,false);console.error(error); alert("Error saving.");
                     }
                 }
             };
@@ -3867,9 +3897,9 @@
 
             area.innerHTML = `
             <div class="ud-card ${animateFade ? 'ud-card-fade' : ''}" style="position:relative;">
-                <div class="ud-card-top">
-                   <div style="display: flex; align-items: center; gap: 8px;">
-                       <div class="ud-label" style="background:#0f2b52; color:white;">Q. ${window.deckState.currentIndex + 1}</div>
+                <div class="ud-card-top ud-compact-toolbar" role="group" aria-label="Question tools">
+                   <div class="ud-toolbar-identity">
+                       <div class="ud-question-number" aria-label="Question ${window.deckState.currentIndex + 1}">Q${window.deckState.currentIndex + 1}</div>
                        <div class="ud-cluster-pill ${window.deckState.fanViewOpen ? 'pill-fan-active' : ''}"
                             onmousedown="window.UD_startPillPress(event, '${q.uid}')"
                             onmouseup="window.UD_cancelPillPress()"
@@ -3883,13 +3913,10 @@
                        </div>
                    </div>
                    
-                   <div style="display:flex; gap:8px;">
-                       ${window.userBookmarks.includes(q.uid)
-                            ? `<button class="ud-ai-btn" style="color: #16a34a; border-color: #bbf7d0; background: #f0fdf4;" onclick="window.toggleBookmark(this, '${q.uid}', '${q.examKey || activeExam}', '${activeSubject}')"><i class="fas fa-check" style="color: #16a34a;"></i> Saved</button>`
-                            : `<button class="ud-ai-btn" style="background: transparent;" onclick="window.toggleBookmark(this, '${q.uid}', '${q.examKey || activeExam}', '${activeSubject}')"><i class="fas fa-bookmark" style="color: #eebb4d;"></i> Save</button>`
-                        }
-                       <button class="ud-ai-btn" onclick='window.UD_askAI_Global(${escapeText(JSON.stringify(q))})'>Ask AI</button>
-                       <button class="ud-ai-btn" style="color:#ef4444; border-color:#fee2e2; background:#fef2f2; padding:4px 8px;" onclick="window.UD_openReportModal()"><i class="fas fa-triangle-exclamation"></i></button>
+                   <div class="ud-toolbar-actions">
+                       <button type="button" class="ud-ai-btn ud-toolbar-action ud-bookmark-icon ${window.userBookmarks.includes(q.uid)?'is-saved':''}" aria-pressed="${window.userBookmarks.includes(q.uid)}" aria-label="${window.userBookmarks.includes(q.uid)?'Remove bookmark':'Bookmark question'}" title="${window.userBookmarks.includes(q.uid)?'Bookmarked · tap to remove':'Bookmark question'}" onclick="window.toggleBookmark(this, '${q.uid}', '${q.examKey || activeExam}', '${activeSubject}')"><i class="fas ${window.userBookmarks.includes(q.uid)?'fa-check':'fa-bookmark'}" aria-hidden="true"></i></button>
+                       <button type="button" class="ud-ai-btn ud-toolbar-action ud-ask-ai" onclick='window.UD_askAI_Global(${escapeText(JSON.stringify(q))})'>Ask AI</button>
+                       <button type="button" class="ud-ai-btn ud-toolbar-action ud-toolbar-report" aria-label="Report question" title="Report question" onclick="window.UD_openReportModal()"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i></button>
                    </div>
                </div>
 

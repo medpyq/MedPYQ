@@ -24,7 +24,7 @@ export async function updateProfile(u,p){Object.assign(u,p);localStorage.setItem
 const dbStub=`
 export const getDatabase=()=>({});
 export const ref=(db,path='')=>({path});
-const read=p=>{window.__reads.push(p);if(Object.hasOwn(window.__writes,p))return window.__writes[p];if(p.endsWith('/profile/accountDetails'))return JSON.parse(localStorage.getItem('test-profile:'+p)||'null');if(p==='users/fixture-admin/combined_progress')return {resume:{selection:{subject:'anatomy',sources:['prof:deoghar','neet-pg'],chapters:['Upper limb']}}};if(p==='public_fmge_catalog')return {updatedAt:Date.now(),papers:Object.fromEntries(['january-2026','july-2025','january-2025','july-2024','january-2024','july-2023','january-2023','july-2022'].flatMap((s,i)=>[1,2].map(part=>['fmge-'+s+'-part-'+part,i===0?(part===1?150:75):0])))};if(p==='users/paid/solved/neet-pg')return {cfm:{a:{correct:true},b:{correct:false},c:{state:'read'}},pathology:{d:{correct:true}}};if(p==='users/paid/testHistory')return {TEST_demo:{testFile:'neet-pg-2025-test.json',exam:'neet-pg',title:'NEET PG 2025',score:3,maxScore:800,accuracy:50,correct:1,wrong:1,skipped:198,answers:{0:{ans:'A'}},date:'27 Dec 2026'}};if(p==='protected_test_papers/neet-pg/neet-pg-2025-test'){const questions=Array.from({length:200},(_,i)=>({q:'fixture-'+(i+1),stem:'Fixture question '+(i+1),options:['Option A','Option B'],ans_key:'A',subject:'anatomy',explanation:'Fixture explanation'}));return {file:'neet-pg-2025-test.json',count:200,payload:JSON.stringify(questions)}};if(p==='users/paid/testHistory/TEST_demo')return {testFile:'neet-pg-2025-test.json',answers:{0:{ans:'A'},1:{ans:'B'}},score:3};if(p==='users/paid/bookmarks')return {'fixture-2':{exam:'neet-pg',subject:'anatomy'},'fixture-5':{exam:'neet-pg',subject:'anatomy'},'fixture-6':{exam:'inicet',subject:'anatomy'}};if(p==='question_banks/neet-pg/medicine')return {'1':{q:'fixture-daily',stem:'Fixture daily question',options:['A','B'],ans_key:'A',explanation:'Fixture daily explanation'}};if(p==='users/paid/accessLevel')return 'pro';if(p==='users/paid/planExpiry')return Date.now()+86400000;return null};
+const read=p=>{window.__reads.push(p);if(Object.hasOwn(window.__writes,p))return window.__writes[p];if(p.endsWith('/profile/accountDetails'))return JSON.parse(localStorage.getItem('test-profile:'+p)||'null');if(p==='users/fixture-admin/combined_progress')return {resume:{selection:{subject:'anatomy',sources:['prof:deoghar','neet-pg'],chapters:['Upper limb']}}};if(p==='public_fmge_catalog')return {updatedAt:Date.now(),papers:Object.fromEntries(['january-2026','july-2025','january-2025','july-2024','january-2024','july-2023','january-2023','july-2022'].flatMap((s,i)=>[1,2].map(part=>['fmge-'+s+'-part-'+part,i===0?(part===1?150:75):0])))};if(p==='users/paid/solved/neet-pg')return {cfm:{a:{correct:true},b:{correct:false},c:{state:'read'}},pathology:{d:{correct:true}}};if(p==='users/paid/testHistory')return {TEST_demo:{testFile:'neet-pg-2025-test.json',exam:'neet-pg',title:'NEET PG 2025',score:3,maxScore:800,accuracy:50,correct:1,wrong:1,skipped:198,answers:{0:{ans:'A'}},date:'27 Dec 2026'}};if(p==='protected_test_papers/neet-pg/neet-pg-2025-test'){const questions=Array.from({length:200},(_,i)=>({q:'fixture-'+(i+1),stem:'Fixture question '+(i+1),options:['Option A','Option B'],ans_key:'A',subject:'anatomy',explanation:'Fixture explanation'}));return {file:'neet-pg-2025-test.json',count:200,payload:JSON.stringify(questions)}};if(p==='users/paid/testHistory/TEST_demo')return {testFile:'neet-pg-2025-test.json',answers:{0:{ans:'A'},1:{ans:'B'}},score:3};if(p==='users/paid/bookmarks')return {'fixture-2':{exam:'neet-pg',subject:'anatomy'},'fixture-5':{exam:'neet-pg',subject:'anatomy'},'fixture-6':{exam:'inicet',subject:'anatomy'}};if(p==='question_banks/neet-pg/anatomy')return {'1':{q:'N701',stem:'Fixture toolbar question',options:['A','B'],ans_key:'A',explanation:'Fixture explanation',topic:'Upper limb',year:'2025'},'2':{q:'N702',stem:'Fixture second question',options:['A','B'],ans_key:'A',explanation:'Fixture explanation',topic:'Upper limb',year:'2025'}};if(p==='question_banks/neet-pg/medicine')return {'1':{q:'fixture-daily',stem:'Fixture daily question',options:['A','B'],ans_key:'A',explanation:'Fixture daily explanation'}};if(p==='users/paid/accessLevel')return 'pro';if(p==='users/paid/planExpiry')return Date.now()+86400000;return null};
 const snap=v=>({val:()=>v,exists:()=>v!=null,forEach:()=>{}});
 export const get=async r=>{if(r.path.startsWith('public_qotd/neet-pg/')&&JSON.parse(localStorage.getItem('fakeUser')||'null')?.uid==='paid'){window.__reads.push(r.path);throw Object.assign(Error('Permission denied'),{code:'PERMISSION_DENIED'});}if(localStorage.getItem('slowMembership')&&r.path.endsWith('/accessLevel'))await new Promise(resolve=>setTimeout(resolve,500));return snap(read(r.path));};
 export const set=async(r,v)=>{window.__writes[r.path]=v;if(r.path.endsWith('/profile/accountDetails'))localStorage.setItem('test-profile:'+r.path,JSON.stringify(v));};
@@ -247,6 +247,34 @@ await page.locator('#btn-bookmark').click();
 await page.waitForFunction(()=>document.getElementById('review-bookmarked-count').textContent==='(1)');
 assert.equal(await page.locator('#bookmark-text').textContent(),'Saved');
 assert.equal(await page.evaluate(()=>Object.keys(window.__writes).some(p=>p.includes('/testHistory/'))),false);
+// Real native QBank toolbar: check narrow phones and bookmark round-trip.
+await page.goto('https://medpyq.test/viewer.html?exam=NEET-PG&subject=anatomy&qid=N701');
+await page.locator('.ud-compact-toolbar').waitFor();
+assert.equal(await page.locator('.ud-question-number').textContent(),'Q1');
+assert.equal(await page.locator('.ud-ask-ai').textContent(),'Ask AI');
+assert.equal(await page.locator('.ud-compact-toolbar .fa-robot').count(),0);
+assert.equal(await page.locator('.ud-topic-dims-bar').count(),0);
+for(const width of [320,360,390,768]){
+ await page.setViewportSize({width,height:740});
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ const metrics=await page.locator('.ud-compact-toolbar').evaluate(el=>{
+ const card=el.closest('.ud-card').getBoundingClientRect(),controls=[...el.querySelectorAll('.ud-question-number,.ud-cluster-pill,.ud-toolbar-action')].map(x=>x.getBoundingClientRect());return {inside:controls.every(r=>r.left>=card.left-1&&r.right<=card.right+1),sameHeight:controls.every(r=>Math.abs(r.height-controls[0].height)<1),sameLine:controls.every(r=>Math.abs(r.top-controls[0].top)<1),rects:controls.map(r=>({x:r.x,y:r.y,w:r.width,h:r.height}))};
+ });
+ assert.equal(metrics.inside,true,'Toolbar outside card at '+width);
+ assert.equal(metrics.sameHeight,true,'Mismatched control heights at '+width+': '+JSON.stringify(metrics.rects));
+ assert.equal(metrics.sameLine,true,'Wrapped toolbar at '+width+': '+JSON.stringify(metrics.rects));
+}
+await page.setViewportSize({width:360,height:740});
+const bookmark=page.locator('.ud-bookmark-icon');
+assert.equal(await bookmark.getAttribute('aria-pressed'),'false');
+await bookmark.click();
+await page.waitForFunction(()=>document.querySelector('.ud-bookmark-icon')?.getAttribute('aria-pressed')==='true');
+assert.equal(await bookmark.textContent(),'');
+assert.equal(await page.evaluate(()=>window.__writes['users/paid/bookmarks/N701']?.subject),'anatomy');
+page.once('dialog',dialog=>dialog.accept());
+await bookmark.click();
+await page.waitForFunction(()=>document.querySelector('.ud-bookmark-icon')?.getAttribute('aria-pressed')==='false');
+assert.equal(await page.evaluate(()=>window.__writes['users/paid/bookmarks/N701']),null);
 await page.evaluate(()=>localStorage.setItem('fakeUser',JSON.stringify({uid:'fixture-admin',email:'educateindiainstitute@gmail.com',emailVerified:true,displayName:'Fixture Admin'})));
 await page.goto('https://medpyq.test/combined-study.html');
 await page.getByRole('heading',{name:'One subject. Multiple exams.'}).waitFor();
