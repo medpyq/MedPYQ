@@ -110,7 +110,13 @@ export async function sendTelegram(id,post,env,fetcher=fetch) {
  const followup=await request(endpoint+'sendMessage',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:id,text:post.source+'\nVote above first. Full explanation: '+url+'\nPractise with MedPYQ Pro.'})},'Telegram quiz link',fetcher);
  if(!followup.ok||!followup.result?.message_id)throw Error('Telegram quiz link declined.');
 }
-export function campaignDate(env,today){return today;}
+export function campaignDate(env,today){
+ if(env.GITHUB_EVENT_NAME==='workflow_dispatch'&&env.MARKETING_PREVIEW_DATE){
+  if(!validDate(env.MARKETING_PREVIEW_DATE))throw Error('Invalid preview date (YYYY-MM-DD)');
+  return env.MARKETING_PREVIEW_DATE;
+ }
+ return today;
+}
 export async function verifyLiveQuiz(date,pool=campaign,fetcher=fetch){
  const expected=questionFor(pool,date);if(!expected)throw Error('No approved question');
  const options={redirect:'follow',signal:AbortSignal.timeout(15000),cache:'no-store'};

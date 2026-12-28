@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '30 8 * * *'
   workflow_dispatch:
+    inputs:
+      preview_date:
+        description: 'Preview an approved challenge date (YYYY-MM-DD; never publishes)'
+        required: false
+        type: string
   pull_request:
     paths:
       - 'marketing/**'
@@ -21,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
+      MARKETING_PREVIEW_DATE: ${{ inputs.preview_date }}
       MARKETING_ENABLED: ${{ vars.MARKETING_ENABLED }}
       MARKETING_START_DATE: ${{ vars.MARKETING_START_DATE }}
     steps:

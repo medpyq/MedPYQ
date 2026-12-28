@@ -50,3 +50,20 @@ export function balanceQuestions(rows,previousSubject=''){
  }
  return out;
 }
+
+// Select a strong but balanced batch: favor unused subjects and exam families.
+export function balancedBatch(rows,count,history=[]){
+ if(!Number.isInteger(count)||count<1||count>120)throw Error('Invalid batch size');
+ const selected=[],seenIds=new Set(history.map(q=>q.id)),seenKeys=new Set(history.map(q=>norm(q.stem)+'|'+q.options.map(norm).sort().join('|'))), subjects=new Map(),exams=new Map();
+ for(const q of history.slice(-20)){subjects.set(q.subject,(subjects.get(q.subject)||0)+1);const e=q.appearances[0].exam;exams.set(e,(exams.get(e)||0)+1);}
+ const key=q=>norm(q.stem)+'|'+q.options.map(norm).sort().join('|');
+ const score=q=>q.score-6*(subjects.get(q.subject)||0)-3*(exams.get(q.appearances[0].exam)||0);
+ const pending=rows.filter(q=>!seenIds.has(q.id)&&!seenKeys.has(key(q)));
+ while(selected.length<count&&pending.length){
+  let best=0;for(let i=1;i<pending.length;i++)if(score(pending[i])>score(pending[best]))best=i;
+  const [q]=pending.splice(best,1);if(seenIds.has(q.id)||seenKeys.has(key(q)))continue;
+  selected.push(q);seenIds.add(q.id);seenKeys.add(key(q));
+  subjects.set(q.subject,(subjects.get(q.subject)||0)+1);const e=q.appearances[0].exam;exams.set(e,(exams.get(e)||0)+1);
+ }
+ return selected;
+}
