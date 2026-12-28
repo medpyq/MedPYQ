@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {todayIST,dayIndex,makePost,destinations,bufferInput,queueBuffer,sendTelegram} from './run.mjs';
+import {liveEvent,todayIST,dayIndex,makePost,destinations,bufferInput,queueBuffer,sendTelegram} from './run.mjs';
 test('IST date and strict campaign bounds',()=>{
  assert.equal(todayIST(new Date('2026-12-28T19:00:00Z')),'2026-12-29');
  assert.equal(dayIndex('2026-12-29','2027-01-01'),3);
@@ -39,4 +39,15 @@ test('Telegram sends only specified channel, never exposes token on failure',asy
   return {ok:true,json:async()=>({ok:true,result:{message_id:1}})};
  });
  await assert.rejects(sendTelegram('@medpyq',makePost(0,'telegram'),{TELEGRAM_BOT_TOKEN:'fake'},async()=>{throw Error('fake')}),e=>!e.message.includes('fake'));
+});
+
+test('manual immediate posting is only first-day explicit main dispatch and first attempt',()=>{
+ const env={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',GITHUB_RUN_ATTEMPT:'1',MARKETING_PUBLISH_FIRST_NOW:'true'};
+ assert.equal(liveEvent(env,0),true);
+ assert.equal(liveEvent(env,1),false);
+ assert.equal(liveEvent({...env,MARKETING_PUBLISH_FIRST_NOW:'false'},0),false);
+ assert.equal(liveEvent({...env,GITHUB_RUN_ATTEMPT:'2'},0),false);
+ assert.equal(liveEvent({...env,GITHUB_REF:'refs/heads/other'},0),false);
+ assert.equal(liveEvent({...env,GITHUB_EVENT_NAME:'pull_request'},0),false);
+ assert.equal(bufferInput('instagram','ch',makePost(0,'instagram'),'asset','shareNow').mode,'shareNow');
 });
