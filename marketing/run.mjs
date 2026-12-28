@@ -97,9 +97,14 @@ export async function sendTelegram(id,post,env,fetcher=fetch) {
   const data=await request('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendMessage',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:id,text:post.text})},'Telegram',fetcher);
   if (!data.ok || !data.result?.message_id) throw Error('Telegram declined post.');
 }
+export function campaignDate(env, today) {
+  const start=env.MARKETING_START_DATE || today;
+  return liveEvent(env,0) && env.GITHUB_EVENT_NAME==='workflow_dispatch' && dayIndex(start,today)===-1 ? start : today;
+}
 async function prepare(env) {
   await fs.mkdir(out,{recursive:true});
-  const date=todayIST();
+  const today=todayIST();
+  const date=campaignDate(env,today);
   const start=env.MARKETING_START_DATE || date;
   const index=dayIndex(start,date);
   const active=Boolean(makePost(index,'telegram'));
@@ -109,14 +114,14 @@ async function prepare(env) {
     await fs.writeFile(path.join(out,'posts.json'),JSON.stringify({date,index,posts},null,2));
     await render(posts.telegram);
   }
-  const state={date,index,active,live};
+  const state={date,today,index,active,live};
   await fs.writeFile(path.join(out,'state.json'),JSON.stringify(state));
   if(env.GITHUB_OUTPUT) await fs.appendFile(env.GITHUB_OUTPUT,`live=${live}\nactive=${active}\ndate=${date}\n`);
   console.log(active?'Campaign preview rendered.':'Campaign inactive or finished; no posts.');
 }
 async function reserveCheck(env) {
   const state=JSON.parse(await fs.readFile(path.join(out,'state.json'),'utf8'));
-  if(!state.live || state.date!==todayIST() || env.MARKETING_ENABLED!=='true' || !liveEvent(env,state.index)) throw Error('Live publication is not authorized.');
+  if(!state.live || state.today!==todayIST() || state.date!==campaignDate(env,todayIST()) || env.MARKETING_ENABLED!=='true' || !liveEvent(env,state.index)) throw Error('Live publication is not authorized.');
   if(!/^[\w.-]+\/[\w.-]+$/.test(env.GITHUB_REPOSITORY||'') || !env.GITHUB_TOKEN) throw Error('GitHub reservation check missing credentials.');
   const configured=destinations(env);
   if(configured.buffer.length) {
@@ -140,7 +145,7 @@ async function reserveCheck(env) {
 async function publish(env) {
  const state=JSON.parse(await fs.readFile(path.join(out,'state.json'),'utf8'));
  const reservation=JSON.parse(await fs.readFile(path.join(out,'reservation.json'),'utf8'));
- if(!state.live || state.date!==todayIST() || reservation.date!==state.date || reservation.run!==env.GITHUB_RUN_ID || env.RESERVATION_CONFIRMED!=='true' || env.MARKETING_ENABLED!=='true' || !liveEvent(env,state.index)) throw Error('No authorized reservation.');
+ if(!state.live || state.today!==todayIST() || state.date!==campaignDate(env,todayIST()) || reservation.date!==state.date || reservation.run!==env.GITHUB_RUN_ID || env.RESERVATION_CONFIRMED!=='true' || env.MARKETING_ENABLED!=='true' || !liveEvent(env,state.index)) throw Error('No authorized reservation.');
  const {buffer,telegram}=destinations(env);
  let failed=false;
  if(buffer.length) {
