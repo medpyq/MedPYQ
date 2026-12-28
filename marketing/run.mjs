@@ -4,29 +4,30 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve('marketing-output');
-const campaign = JSON.parse(await fs.readFile(path.join(root, 'campaign.json'), 'utf8'));
+import {questionFor,validatePool,paperLabel} from '../approved-quiz.mjs';
+const campaign = JSON.parse(await fs.readFile(path.join(root, '../approved-quizzes.json'), 'utf8'));
+validatePool(campaign);
 export const todayIST = (now = new Date()) => new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
 function validDate(date) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date || '') && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0,10) === date;
 }
-export function liveEvent(env, index) {
-  return env.GITHUB_RUN_ATTEMPT==='1' && (env.GITHUB_EVENT_NAME==='schedule' ||
-    (env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.GITHUB_REF==='refs/heads/main' &&
-     ((env.MARKETING_PUBLISH_FIRST_NOW==='true' && env.MARKETING_PUBLISH_SECOND_NOW!=='true' && index===0) ||
-      (env.MARKETING_PUBLISH_SECOND_NOW==='true' && env.MARKETING_PUBLISH_FIRST_NOW!=='true' && index===1))));
+// Manual runs are preview-only. Scheduled main runs publish once.
+export function liveEvent(env) {
+ return env.GITHUB_RUN_ATTEMPT==='1' && env.GITHUB_REF==='refs/heads/main' && env.GITHUB_EVENT_NAME==='schedule';
 }
 export function dayIndex(start, today) {
   if (!validDate(start) || !validDate(today)) throw Error('Invalid campaign start or current date (YYYY-MM-DD).');
   return (Date.parse(today) - Date.parse(start)) / 86400000;
 }
-export function makePost(index, channel) {
-  const entry = campaign[index];
-  if (!entry) return null;
-  const [title, tip, action, type='strategy', source] = entry;
-  const url = new URL('https://www.medpyq.com/');
-  url.search = new URLSearchParams({utm_source:channel,utm_medium:'organic_social',utm_campaign:'medpyq_revision',utm_content:'day_'+String(index+1).padStart(2,'0')});
-  const cta = channel === 'instagram' ? 'Visit medpyq.com (link in bio).' : 'Practise with MedPYQ: '+url;
-  return {title,tip,action,type,source:source || null,text:[title,tip,action,source?'Study reference: '+source:null,cta,'#MedPYQ #MedicalStudents #NEETPG #INICET #FMGE'].filter(Boolean).join('\n\n')};
+export function makePost(date, channel, pool=campaign) {
+ const q=questionFor(pool,date);if(!q)return null;
+ const title=paperLabel(q.appearances[0]);
+ const url=new URL('https://www.medpyq.com/quiz.html');
+ url.search=new URLSearchParams({d:date,utm_source:channel,utm_medium:'organic_social',utm_campaign:'pyq_challenge'});
+ const tip=q.stem+'\n'+q.options.map((o,i)=>String.fromCharCode(65+i)+'. '+o).join('\n');
+ const cta=channel==='instagram'||channel==='youtube'?'Open medpyq.com/quiz and choose '+date+' to submit your answer.':'Submit your answer: '+url;
+ const source=q.appearances.map(paperLabel).join(' • ');
+ return {title,tip,action:cta,type:'mcq',source,date,subject:q.subject,text:[source,tip,cta,'Practise previous-year questions with MedPYQ Pro.','#MedPYQ #PYQ #MedicalStudents'].join('\n\n'),poll:{question:(title+' — '+q.stem).length<=300?title+' — '+q.stem:q.stem,options:q.options.map(text=>({text})),correct_option_ids:[q.answer],explanation:q.explanation.length<=200?q.explanation:'Detailed explanation: medpyq.com/quiz (select '+date+').'}};
 }
 export function destinations(env) {
   const buffer = ['instagram','facebook','youtube'].filter(s=>env['BUFFER_'+s.toUpperCase()+'_CHANNEL_ID']).map(s=>({service:s,id:env['BUFFER_'+s.toUpperCase()+'_CHANNEL_ID']}));
@@ -41,7 +42,7 @@ export function destinations(env) {
 function wrap(t,n) {
   return t.split('\n').map(paragraph=>{
     const lines=[]; let line='';
-    for(const word of paragraph.split(' ')) {
+    for(const word of paragraph.split(' ').flatMap(w=>w.match(new RegExp('.{1,'+n+'}','gu'))||[])) {
       if(line && (line+' '+word).length>n) {lines.push(line);line=word;} else line+=(line?' ':'')+word;
     }
     if(line) lines.push(line);
@@ -51,24 +52,20 @@ function wrap(t,n) {
 export const VIDEO_SECONDS=24;
 export async function render(post) {
   await fs.mkdir(out,{recursive:true});
-  const labels={mcq:'MCQ CHALLENGE',concept:'MEDICAL CONCEPT',feature:'MEDPYQ WALKTHROUGH',strategy:'STUDY STRATEGY',promotion:'EXPLORE MEDPYQ'};
-  const first=post.type==='mcq'?'CHOOSE YOUR ANSWER':post.type==='feature'?'STEP 1':'';
-  const second=post.type==='mcq'?'ANSWER REVEAL':post.type==='feature'?'STEP 2':'KEY TAKEAWAY';
-  const files={brand:'MedPYQ',label:labels[post.type]||labels.strategy,title:wrap(post.title,26),tip:wrap(post.tip,31),action:wrap(post.action,31),first,second,cta:'Practise at medpyq.com',foot:post.source?'For medical exam revision':'NEET-PG  •  INI-CET  •  FMGE  •  CMS'};
+  const files={brand:'MedPYQ',label:'PYQ CHALLENGE',title:wrap(post.title,31),tip:wrap(post.tip,37),cta:'Submit at medpyq.com/quiz',foot:'Challenge date: '+post.date};
+  if(files.tip.split('\n').length>18 || files.title.split('\n').length>3) throw Error('Question too long for legible short; skip.');
   for (const [name,value] of Object.entries(files)) await fs.writeFile(path.join(out,name+'.txt'),value);
   const font='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
   const bold='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
-  const draw=(name,size,y,color,weight=font,enable='')=>`drawtext=fontfile=${weight}:textfile=${name}.txt:fontsize=${size}:fontcolor=${color}:x=(w-tw)/2:y=${y}:line_spacing=14:expansion=none${enable}`;
-  const before=":enable='lt(t,12)'", after=":enable='gte(t,12)'";
+  const draw=(name,size,y,color,weight=font)=>`drawtext=fontfile=${weight}:textfile=${name}.txt:fontsize=${size}:fontcolor=${color}:x=(w-tw)/2:y=${y}:line_spacing=11:expansion=none`;
   const filter=[
-    'drawbox=x=70:y=150:w=940:h=1600:color=0x17385e:t=fill',
-    'drawbox=x=122:y=360:w=836:h=5:color=0xefc15b:t=fill',
-    draw('brand',64,203,'0xefc15b',bold),draw('label',33,305,'white',bold),
-    draw('title',54,435,'white',bold),
-    draw('first',30,660,'0xefc15b',bold,before),draw('second',30,660,'0xefc15b',bold,after),
-    draw('tip',44,730,'0xf1f5f9',font,before),draw('action',44,730,'0xf1f5f9',font,after),
-    'drawbox=x=122:y=1470:w=836:h=3:color=0x365575:t=fill',
-    draw('cta',40,1520,'0xefc15b',bold),draw('foot',29,1620,'0xd2deeb',font),
+    'drawbox=x=70:y=150:w=940:h=1540:color=0x17385e:t=fill',
+    'drawbox=x=122:y=340:w=836:h=5:color=0xefc15b:t=fill',
+    draw('brand',64,190,'0xefc15b',bold),draw('label',31,280,'white',bold),
+    draw('title',40,385,'0xefc15b',bold),
+    draw('tip',files.tip.split('\n').length>15?32:36,555,'0xf1f5f9',font),
+    'drawbox=x=122:y=1480:w=836:h=3:color=0x365575:t=fill',
+    draw('cta',37,1520,'0xefc15b',bold),draw('foot',30,1590,'0xd2deeb',font),
     'fade=t=in:st=0:d=0.25'
   ].join(',');
   const music=path.join(root,'medpyq-music.mp3');
@@ -97,7 +94,7 @@ async function upload(env) {
   return asset.id;
 }
 export function bufferInput(service,id,post,assetId,mode='addToQueue') {
- const metadata=service==='instagram'?{instagram:{type:'reel',shouldShareToFeed:true}}:service==='facebook'?{facebook:{type:'reel'}}:{youtube:{title:post.title+' | MedPYQ #Shorts',categoryId:'27',madeForKids:false,isAiGenerated:true}};
+ const metadata=service==='instagram'?{instagram:{type:'reel',shouldShareToFeed:true}}:service==='facebook'?{facebook:{type:'reel'}}:{youtube:{title:(post.title+' | MedPYQ #Shorts').slice(0,100),categoryId:'27',madeForKids:false,isAiGenerated:true}};
  return {channelId:id,text:post.text,schedulingType:'automatic',mode,assets:[{video:{id:assetId}}],metadata};
 }
 export async function queueBuffer(destination,post,asset,env,fetcher=fetch) {
@@ -105,16 +102,24 @@ export async function queueBuffer(destination,post,asset,env,fetcher=fetch) {
   if (!data.createPost?.post?.id) throw Error('Buffer declined '+destination.service+' post; inspect dashboard.');
 }
 export async function sendTelegram(id,post,env,fetcher=fetch) {
-  const data=await request('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendMessage',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:id,text:post.text})},'Telegram',fetcher);
-  if (!data.ok || !data.result?.message_id) throw Error('Telegram declined post.');
+ const endpoint='https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/';
+ const data=await request(endpoint+'sendPoll',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:id,type:'quiz',is_anonymous:true,allows_multiple_answers:false,...post.poll})},'Telegram quiz',fetcher);
+ if(!data.ok||!data.result?.message_id)throw Error('Telegram declined quiz.');
+ // Separate source/link message only after a successful native interactive quiz.
+ const url=new URL('https://www.medpyq.com/quiz.html');url.search=new URLSearchParams({d:post.date,utm_source:'telegram',utm_medium:'organic_social',utm_campaign:'pyq_challenge'});
+ const followup=await request(endpoint+'sendMessage',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:id,text:post.source+'\nVote above first. Full explanation: '+url+'\nPractise with MedPYQ Pro.'})},'Telegram quiz link',fetcher);
+ if(!followup.ok||!followup.result?.message_id)throw Error('Telegram quiz link declined.');
 }
-export function campaignDate(env, today) {
-  const start=env.MARKETING_START_DATE || today;
-  if(env.GITHUB_EVENT_NAME==='workflow_dispatch'){
-    if(liveEvent(env,0) && dayIndex(start,today)===-1) return start;
-    if(liveEvent(env,1) && dayIndex(start,today)===-1) return new Date(Date.parse(start)+86400000).toISOString().slice(0,10);
-  }
-  return today;
+export function campaignDate(env,today){return today;}
+export async function verifyLiveQuiz(date,pool=campaign,fetcher=fetch){
+ const expected=questionFor(pool,date);if(!expected)throw Error('No approved question');
+ const options={redirect:'follow',signal:AbortSignal.timeout(15000),cache:'no-store'};
+ const page=await fetcher('https://www.medpyq.com/quiz.html',options);
+ if(!page.ok||!(await page.text()).includes('approved-quiz.mjs'))throw Error('Public quiz page not deployed; no posts sent.');
+ const data=await fetcher('https://www.medpyq.com/approved-quizzes.json?d='+date,options);
+ if(!data.ok)throw Error('Public quiz export not deployed; no posts sent.');
+ const actual=questionFor(await data.json(),date);
+ if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error('Live quiz differs from approved export; no posts sent.');
 }
 async function prepare(env) {
   await fs.mkdir(out,{recursive:true});
@@ -122,22 +127,23 @@ async function prepare(env) {
   const date=campaignDate(env,today);
   const start=env.MARKETING_START_DATE || date;
   const index=dayIndex(start,date);
-  const active=Boolean(makePost(index,'telegram'));
-  const live=env.MARKETING_ENABLED==='true' && liveEvent(env,index) && Boolean(env.MARKETING_START_DATE) && active;
+  const active=Boolean(makePost(date,'telegram'));
+  const live=index>=0 && env.MARKETING_ENABLED==='true' && liveEvent(env,index) && Boolean(env.MARKETING_START_DATE) && active;
   if(active) {
-    const posts=Object.fromEntries(['instagram','facebook','youtube','telegram','whatsapp'].map(s=>[s,makePost(index,s)]));
+    const posts=Object.fromEntries(['instagram','facebook','youtube','telegram','whatsapp'].map(s=>[s,makePost(date,s)]));
     await fs.writeFile(path.join(out,'posts.json'),JSON.stringify({date,index,posts},null,2));
     await render(posts.telegram);
   }
   const state={date,today,index,active,live};
   await fs.writeFile(path.join(out,'state.json'),JSON.stringify(state));
   if(env.GITHUB_OUTPUT) await fs.appendFile(env.GITHUB_OUTPUT,`live=${live}\nactive=${active}\ndate=${date}\n`);
-  console.log(active?'Campaign preview rendered.':'Campaign inactive or finished; no posts.');
+  console.log(active?'Campaign preview rendered.':'No approved PYQ scheduled; no posts.');
 }
 async function reserveCheck(env) {
   const state=JSON.parse(await fs.readFile(path.join(out,'state.json'),'utf8'));
   if(!state.live || state.today!==todayIST() || state.date!==campaignDate(env,todayIST()) || env.MARKETING_ENABLED!=='true' || !liveEvent(env,state.index)) throw Error('Live publication is not authorized.');
   if(!/^[\w.-]+\/[\w.-]+$/.test(env.GITHUB_REPOSITORY||'') || !env.GITHUB_TOKEN) throw Error('GitHub reservation check missing credentials.');
+  await verifyLiveQuiz(state.date);
   const configured=destinations(env);
   if(configured.buffer.length) {
     const data=await graph('query { account { organizations { id } } }',{},env);
@@ -167,13 +173,13 @@ async function publish(env) {
    try {
      const asset=await upload(env);
      for(const dest of buffer) {
-       try { await queueBuffer(dest,makePost(state.index,dest.service),asset,env); console.log(dest.service+(env.GITHUB_EVENT_NAME==='workflow_dispatch'?' immediate publishing requested.':' queued.')); }
+       try { await queueBuffer(dest,makePost(state.date,dest.service),asset,env); console.log(dest.service+(env.GITHUB_EVENT_NAME==='workflow_dispatch'?' immediate publishing requested.':' queued.')); }
        catch(e) {failed=true; console.error(e.message);}
      }
    } catch(e) {failed=true;console.error(e.message);}
  }
  if(telegram) {
-   try {await sendTelegram(telegram,makePost(state.index,'telegram'),env);console.log('Telegram sent.');}
+   try {await sendTelegram(telegram,makePost(state.date,'telegram'),env);console.log('Telegram sent.');}
    catch(e) {failed=true;console.error(e.message);}
  }
  if(failed) throw Error('At least one destination failed. Check dashboards before any manual retry.');
@@ -182,4 +188,5 @@ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.
  try {const command=process.argv[2]; if(command==='prepare') await prepare(process.env); else if(command==='check') await reserveCheck(process.env); else if(command==='publish') await publish(process.env); else throw Error('Unknown command.');}
  catch(e){console.error(e.message);process.exitCode=1;}
 }
+
 

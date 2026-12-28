@@ -6,6 +6,7 @@
       "**/node_modules/**"
     ],
     "redirects": [
+      {"source":"/quiz","destination":"/quiz.html","type":302},
       {
         "source": "/p/about.html",
         "destination": "/about.html",
@@ -34,3 +35,4 @@
     ]
   }
 }
+

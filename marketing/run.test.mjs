@@ -1,91 +1,54 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {campaignDate,liveEvent,todayIST,dayIndex,makePost,destinations,bufferInput,queueBuffer,sendTelegram} from './run.mjs';
-test('IST date and strict campaign bounds',()=>{
+import {todayIST,dayIndex,makePost,destinations,bufferInput,queueBuffer,sendTelegram,liveEvent,verifyLiveQuiz,render} from './run.mjs';
+import {validatePool,rankQuestions,balanceQuestions,nextSlots} from '../approved-quiz.mjs';
+// Synthetic fixture only. Never added to the real published pool.
+const q={approved:true,date:'2026-12-31',id:'fixture-1',subject:'anatomy',stem:'Which option is correct in this synthetic test?',options:['Alpha','Bravo','Charlie','Delta'],answer:2,explanation:'Fixture answer explanation; never publish.',appearances:[{exam:'neet-pg',paper:'2025'}]};
+const pool={version:1,questions:[q]};
+test('IST schedule and monthly cap; manual runs are preview-only',()=>{
  assert.equal(todayIST(new Date('2026-12-28T19:00:00Z')),'2026-12-29');
  assert.equal(dayIndex('2026-12-29','2027-01-01'),3);
  assert.throws(()=>dayIndex('2026-02-30','2026-03-01'));
- assert.equal(makePost(-1,'telegram'),null);
- assert.equal(makePost(30,'telegram'),null);
- const titles=new Set(Array.from({length:30},(_,i)=>makePost(i,'telegram').title));
- assert.equal(titles.size,30);
+ const slots=nextSlots('2026-12-29',21);assert.equal(slots[0],'2026-12-31');assert.equal(slots.filter(d=>d.startsWith('2027-01')).length,10);assert.equal(slots.filter(d=>d.startsWith('2027-02')).length,10);
+ const env={GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'schedule',GITHUB_RUN_ATTEMPT:'1'};
+ assert.equal(liveEvent(env),true);assert.equal(liveEvent({...env,GITHUB_EVENT_NAME:'workflow_dispatch'}),false);assert.equal(liveEvent({...env,GITHUB_RUN_ATTEMPT:'2'}),false);
 });
-test('per-channel content and explicit destination validation',()=>{
- assert.match(makePost(0,'telegram').text,/utm_source=telegram/);
- assert.match(makePost(0,'instagram').text,/link in bio/);
- assert.throws(()=>destinations({}));
- assert.throws(()=>destinations({TELEGRAM_CHANNEL_ID:'123',TELEGRAM_BOT_TOKEN:'test'}));
- assert.throws(()=>destinations({BUFFER_FACEBOOK_CHANNEL_ID:'abc'}));
- assert.throws(()=>destinations({BUFFER_FACEBOOK_CHANNEL_ID:'abc',BUFFER_YOUTUBE_CHANNEL_ID:'abc'}));
+test('empty or malformed pool cannot publish; no random fallback',()=>{
+ assert.equal(makePost(q.date,'youtube',{version:1,questions:[]}),null);
+ assert.equal(makePost('2027-01-01','youtube',pool),null);
+ for(const bad of [{...q,approved:false},{...q,appearances:[]},{...q,appearances:[{exam:'fmge',paper:'Unknown'}]},{...q,answer:4},{...q,stem:'<script>'},{...q,date:'2027-01-02'}])assert.throws(()=>validatePool({version:1,questions:[bad]}));
+ assert.throws(()=>validatePool({version:1,questions:[q,{...q,date:'2027-01-01'}]}));
+});
+test('social posts contain source and question but no answer reveal',()=>{
+ for(const channel of ['instagram','youtube','telegram']){
+  const p=makePost(q.date,channel,pool);assert.match(p.text,/NEET-PG · 2025/);assert.match(p.text,/MedPYQ Pro/);assert.doesNotMatch(p.text,/Plus|Fixture answer explanation|Correct answer|Answer reveal/i);assert.doesNotMatch(p.tip,/Fixture answer explanation/);assert.equal(p.poll.correct_option_ids[0],2);
+ }
+});
+test('source recurrence only across distinct verified papers; subject balance',()=>{
+ const other={...q,id:'fixture-2',appearances:[{exam:'inicet',paper:'2024 May'}]};
+ const ranked=rankQuestions([q,q,other]);assert.equal(ranked.length,1);assert.equal(ranked[0].appearances.length,2);assert.equal(balanceQuestions([q,{...q,subject:'medicine'}],'anatomy')[0].subject,'medicine');
+});
+test('live quiz exact match required before publication',async()=>{
+ const mock=async(url)=>url.includes('quiz.html')?{ok:true,text:async()=>'<script src="approved-quiz.mjs">'}:{ok:true,json:async()=>pool};
+ await verifyLiveQuiz(q.date,pool,mock);
+ await assert.rejects(verifyLiveQuiz(q.date,pool,async()=>({ok:false})),/not deployed/);
+ await assert.rejects(verifyLiveQuiz(q.date,pool,async url=>url.includes('quiz.html')?mock(url):{ok:true,json:async()=>({version:1,questions:[]})}),/differs/);
+});
+test('native Telegram quiz: exact answer index and answer-free followup',async()=>{
+ const p=makePost(q.date,'telegram',pool);let calls=0;
+ await sendTelegram('@medpyq',p,{TELEGRAM_BOT_TOKEN:'fake'},async(url,opts)=>{
+  calls++;const body=JSON.parse(opts.body);assert.equal(body.chat_id,'@medpyq');
+  if(calls===1){assert.match(url,/sendPoll$/);assert.equal(body.type,'quiz');assert.deepEqual(body.correct_option_ids,[2]);assert.equal(body.is_anonymous,true);}
+  else{assert.match(url,/sendMessage$/);assert.doesNotMatch(body.text,/Fixture answer explanation/);assert.match(body.text,/utm_source=telegram/);}
+  return {ok:true,json:async()=>({ok:true,result:{message_id:calls}})};
+ });assert.equal(calls,2);
+ await assert.rejects(sendTelegram('@medpyq',p,{TELEGRAM_BOT_TOKEN:'fake'},async()=>{throw Error('fake')}),e=>!e.message.includes('fake'));
+});
+test('destination guard and Buffer queue metadata',async()=>{
+ assert.throws(()=>destinations({}));assert.throws(()=>destinations({TELEGRAM_CHANNEL_ID:'123',TELEGRAM_BOT_TOKEN:'test'}));assert.throws(()=>destinations({BUFFER_FACEBOOK_CHANNEL_ID:'abc'}));
  assert.equal(destinations({TELEGRAM_CHANNEL_ID:'@medpyq',TELEGRAM_BOT_TOKEN:'test'}).telegram,'@medpyq');
-});
-test('Buffer metadata and API failure handling',async()=>{
- const post=makePost(0,'youtube');
- assert.equal(bufferInput('youtube','channel',post,'asset').metadata.youtube.categoryId,'27');
- assert.equal(bufferInput('instagram','channel',post,'asset').metadata.instagram.type,'reel');
- assert.equal(bufferInput('facebook','channel',post,'asset').mode,'addToQueue');
- const mock=async (url,opts)=>{
-  assert.equal(url,'https://api.buffer.com');
-  const data=JSON.parse(opts.body);
-  assert.equal(data.variables.input.assets[0].video.id,'asset');
-  return {ok:true,json:async()=>({data:{createPost:{post:{id:'post'}}}})};
- };
- await queueBuffer({service:'youtube',id:'channel'},post,'asset',{BUFFER_API_KEY:'fake'},mock);
+ const post=makePost(q.date,'youtube',pool);assert.equal(bufferInput('youtube','channel',post,'asset').metadata.youtube.categoryId,'27');assert.equal(bufferInput('instagram','channel',post,'asset').metadata.instagram.type,'reel');
+ await queueBuffer({service:'youtube',id:'channel'},post,'asset',{BUFFER_API_KEY:'fake'},async(url,opts)=>{assert.equal(url,'https://api.buffer.com');assert.equal(JSON.parse(opts.body).variables.input.assets[0].video.id,'asset');return {ok:true,json:async()=>({data:{createPost:{post:{id:'test'}}}})};});
  await assert.rejects(queueBuffer({service:'youtube',id:'channel'},post,'asset',{},async()=>({ok:true,json:async()=>({data:{createPost:{message:'secret'}}})})),/declined/);
 });
-test('Telegram sends only specified channel, never exposes token on failure',async()=>{
- await sendTelegram('@medpyq',makePost(0,'telegram'),{TELEGRAM_BOT_TOKEN:'fake'},async(url,opts)=>{
-  assert.equal(JSON.parse(opts.body).chat_id,'@medpyq');
-  return {ok:true,json:async()=>({ok:true,result:{message_id:1}})};
- });
- await assert.rejects(sendTelegram('@medpyq',makePost(0,'telegram'),{TELEGRAM_BOT_TOKEN:'fake'},async()=>{throw Error('fake')}),e=>!e.message.includes('fake'));
-});
-
-test('manual immediate posting is only first-day explicit main dispatch and first attempt',()=>{
- const env={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',GITHUB_RUN_ATTEMPT:'1',MARKETING_PUBLISH_FIRST_NOW:'true'};
- assert.equal(liveEvent(env,0),true);
- assert.equal(liveEvent(env,1),false);
- assert.equal(liveEvent({...env,MARKETING_PUBLISH_FIRST_NOW:'false'},0),false);
- assert.equal(liveEvent({...env,GITHUB_RUN_ATTEMPT:'2'},0),false);
- assert.equal(liveEvent({...env,GITHUB_REF:'refs/heads/other'},0),false);
- assert.equal(liveEvent({...env,GITHUB_EVENT_NAME:'pull_request'},0),false);
- assert.equal(bufferInput('instagram','ch',makePost(0,'instagram'),'asset','shareNow').mode,'shareNow');
-});
-
-test('early manual post reserves original first campaign date',()=>{
- const env={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',GITHUB_RUN_ATTEMPT:'1',MARKETING_PUBLISH_FIRST_NOW:'true',MARKETING_START_DATE:'2026-12-29'};
- assert.equal(campaignDate(env,'2026-12-28'),'2026-12-29');
- assert.equal(campaignDate({...env,MARKETING_PUBLISH_FIRST_NOW:'false'},'2026-12-28'),'2026-12-28');
- assert.equal(campaignDate({...env,GITHUB_EVENT_NAME:'schedule'},'2026-12-28'),'2026-12-28');
- assert.equal(campaignDate(env,'2026-12-27'),'2026-12-27');
-});
-
-test('campaign has the requested medical content mix and source-linked answer reveals',()=>{
- const types={};
- for(let i=0;i<30;i++){
-   const p=makePost(i,'telegram');
-   types[p.type]=(types[p.type]||0)+1;
-   assert.ok(p.title && p.tip && p.action);
-   if(p.type==='mcq'){
-     assert.match(p.tip, /\nA\..*\nB\..*\nC\..*\nD\./);
-     assert.match(p.action,/^[A-D]\./);
-   }
-   if(['mcq','concept'].includes(p.type)){
-     assert.match(p.source,/^https:\/\/(www\.ncbi\.nlm\.nih\.gov|openstax\.org)\//);
-     assert.ok(p.text.includes(p.source));
-   }
- }
- assert.deepEqual(types,{strategy:3,mcq:12,feature:6,concept:7,promotion:2});
- assert.equal(makePost(1,'youtube').title,'Wrist drop: which nerve?');
-});
-
-test('second campaign post may be published before campaign begins with explicit input only',()=>{
- const env={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',GITHUB_RUN_ATTEMPT:'1',MARKETING_PUBLISH_SECOND_NOW:'true',MARKETING_START_DATE:'2026-12-29'};
- assert.equal(liveEvent(env,1),true);
- assert.equal(liveEvent(env,0),false);
- assert.equal(liveEvent({...env,MARKETING_PUBLISH_FIRST_NOW:'true'},1),false);
- assert.equal(liveEvent({...env,GITHUB_RUN_ATTEMPT:'2'},1),false);
- assert.equal(campaignDate(env,'2026-12-28'),'2026-12-30');
- assert.equal(campaignDate(env,'2026-12-27'),'2026-12-27');
- assert.equal(campaignDate(env,'2026-12-31'),'2026-12-31');
-});
+if(process.env.RENDER_TEST==='1')test('render fixture video (not a publication)',async()=>render(makePost(q.date,'instagram',pool)));

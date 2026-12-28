@@ -6,6 +6,9 @@ const root = dirname(fileURLToPath(import.meta.url));
 const dist = resolve(root, 'hosting-dist');
 const clientFiles = [
   "about.html",
+  "approved-quiz.mjs",
+  "approved-quizzes.json",
+  "quiz.html",
   "account-profile.mjs",
   "admin-free-access.html",
   "admin-importer.html",
@@ -82,3 +85,4 @@ for(const file of clientFiles)await regularFile(file);
 await mkdir(dist);
 for(const file of clientFiles)await copyFile(resolve(root,file),resolve(dist,file));
 console.log('Prepared '+clientFiles.length+' allowlisted client files; no protected papers, backend, rules or docs. No deployment performed.');
+

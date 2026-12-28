@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta name="robots" content="noindex, follow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Free access settings · MedPYQ</title><style>
 *{box-sizing:border-box}body{font:15px system-ui;background:#f4f6f8;color:#0f172a;margin:0}main{max-width:760px;margin:auto;padding:20px 16px}section{background:white;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin:14px 0}h1{font-size:1.5rem}h2{font-size:1.13rem}label{display:block;font-weight:650;margin-top:12px}select,button{font:inherit;padding:10px;border-radius:9px;width:100%;margin-top:6px;border:1px solid #cbd5e1}button{background:#0f2b52;color:white;font-weight:700;cursor:pointer;border:0}button:disabled{opacity:.5}.muted{color:#64748b}a{color:#0f2b52}#status{overflow-wrap:anywhere;white-space:pre-wrap}
 </style><link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
-</head><body><main><a href="index.html">← MedPYQ home</a><h1>Free access settings</h1><p id="auth">Checking administrator access…</p><div id="app" hidden><section><h2>Demo test — one per exam</h2><p class="muted">Registered users can take and review the selected full paper. Other papers still require study membership.</p><label>Exam<select id="demo-exam"></select></label><label>Paper<select id="paper"></select></label><p id="selected-demo" class="muted"></p><button id="publish-demo">Publish selected demo</button></section><section><h2>Question of the day</h2><p class="muted">Publish a daily rotation without opening the premium bank. Only today's question is readable by registered users. Times use India Standard Time.</p><label>Exam<select id="day-exam"></select></label><label>Subject<select id="subject"></select></label><label>Schedule<select id="days"><option value="30">30 days</option><option value="7">7 days</option><option value="90">90 days</option></select></label><button id="publish-days">Publish question schedule</button><p id="schedule" class="muted"></p></section><p id="status" role="status"></p></div></main><script type="module">
+</head><body><main><a href="index.html">← MedPYQ home</a><h1>Free access settings</h1><p id="auth">Checking administrator access…</p><div id="app" hidden><section><h2>Demo test — one per exam</h2><p class="muted">Registered users can take and review the selected full paper. Other papers still require study membership.</p><label>Exam<select id="demo-exam"></select></label><label>Paper<select id="paper"></select></label><p id="selected-demo" class="muted"></p><button id="publish-demo">Publish selected demo</button></section><section><h2>Question of the day</h2><p class="muted">Publish a daily rotation without opening the premium bank. Only today's question is readable by registered users. Times use India Standard Time.</p><label>Exam<select id="day-exam"></select></label><label>Subject<select id="subject"></select></label><label>Schedule<select id="days"><option value="30">30 days</option><option value="7">7 days</option><option value="90">90 days</option></select></label><button id="publish-days">Publish question schedule</button><p id="schedule" class="muted"></p></section><section><h2>Social PYQ challenge export</h2><p class="muted">Review short real PYQs from your bank. Only the individual questions you approve for unrestricted public redistribution (including answers and future scheduled dates) are exported. No social account receives Firebase access. Images, long questions and unverified paper years are excluded.</p><label>Exam sources<select id="social-exam"><option value="all">All four entrance exams</option></select></label><label>Subject<select id="social-subject"></select></label><button id="social-load">Find eligible questions</button><p id="social-status" role="status"></p><div id="social-results"></div><label><input type="checkbox" id="social-rights"> I have checked the exam attribution, answer, and permission to publicly redistribute every selected question and explanation.</label><button id="social-export" disabled>Download approved quiz export</button><p class="muted">Upload approved-quizzes.json to the MedPYQ repository root and deploy Hosting. Existing entries are retained, and the publisher checks the live quiz before posting.</p></section><p id="status" role="status"></p></div></main><script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,update} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
@@ -12,6 +12,7 @@ import {loadProtectedPaper} from './protected-papers.mjs';
 import {FMGE_SESSIONS,fmgePaperQuestions} from './fmge-live-test.mjs';
 import {fmgeTestId} from './app-core.mjs';
 import {SUBJECT_KEYS,readCorrections,refreshCorrections} from './question-sync.mjs';
+import {EXAM_NAMES,validatePool,rankQuestions,balanceQuestions,nextSlots,dateIST,paperLabel,norm} from './approved-quiz.mjs';
 import {validateFmgeCache} from './paper-cache.mjs';
 const app=initializeApp({apiKey:'AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE',authDomain:'medpyq-elearning.firebaseapp.com',projectId:'medpyq-elearning',databaseURL:'https://medpyq-elearning-default-rtdb.firebaseio.com'}),auth=getAuth(app),db=getDatabase(app);
 const $=id=>document.getElementById(id),read=async path=>(await get(ref(db,path))).val(),name=e=>({'neet-pg':'NEET-PG',inicet:'INI-CET',fmge:'FMGE','upsc-cms':'UPSC CMS'})[e];
@@ -50,5 +51,60 @@ async function publish(kind){
   }
  }catch(e){$('status').textContent='Not published: '+e.message;}finally{busy=false;for(const id of ['publish-demo','publish-days'])$(id).disabled=false;}
 }
-$('demo-exam').onchange=showDemo;$('publish-demo').onclick=()=>publish('demo');$('publish-days').onclick=()=>publish('days');onAuthStateChanged(auth,user=>{$('app').hidden=!isAdminUser(user);$('auth').textContent=isAdminUser(user)?'Administrator signed in.':'Sign in as a verified administrator on the homepage.';if(isAdminUser(user))showDemo();});
+
+for(const e of EXAMS)$('social-exam').append(new Option(name(e),e));
+for(const sub of SUBJECT_KEYS)$('social-subject').append(new Option(sub,sub));
+let socialCandidates=[],socialExisting=null,socialUser=null;
+function socialText(v,max){
+ if(typeof v!=='string'||/<(?:img|svg|iframe|video|script|style|table|math)\b/i.test(v))return null;
+ const doc=new DOMParser().parseFromString(v,'text/html');
+ const text=doc.body.textContent.replace(/\s+/g,' ').trim();return text&&text.length<=max&&!/[<>]/.test(text)?text:null;
+}
+function socialApprovalState(){ $('social-export').disabled=!socialExisting||!$('social-rights').checked||!$('social-results').querySelector('input:checked')||auth.currentUser?.uid!==socialUser; }
+$('social-rights').onchange=socialApprovalState;
+$('social-load').onclick=async()=>{
+ const user=auth.currentUser;if(!isAdminUser(user))return;
+ const subject=$('social-subject').value,chosen=$('social-exam').value,exams=chosen==='all'?EXAMS:[chosen];
+ $('social-load').disabled=true;$('social-export').disabled=true;$('social-rights').checked=false;$('social-results').replaceChildren();$('social-status').textContent='Checking bank data and corrections…';socialExisting=null;socialCandidates=[];
+ try{
+  const response=await fetch('./approved-quizzes.json',{cache:'no-store'});if(!response.ok)throw Error('Cannot load current public export');
+  socialExisting=validatePool(await response.json());
+  const overrides=Object.entries(await read('question_edits/'+subject+'/overrides')||{}).map(([id,edit])=>({id,edit}));
+  const rows=[];
+  for(const exam of exams){
+   const records=Object.values(await read('question_banks/'+exam+'/'+subject)||{});
+   const corrected=refreshCorrections(records,exam,overrides);if(corrected.issues)throw Error('Resolve conflicting corrections first');
+   for(const q of corrected.questions){
+    if(q.img||q.image||!Array.isArray(q.options)||q.options.length!==4)continue;
+    const id=exam+'-'+String(q.q||'');if(!/^[a-z0-9_-]{4,90}$/i.test(id))continue;
+    const stem=socialText(q.stem,240),options=q.options.map(o=>socialText(o,60)),explanation=socialText(q.explanation,600),paper=socialText(String(q.year_paper||q.year||''),65),answer=String(q.ans_key||'').charCodeAt(0)-65;
+    if(!stem||options.some(x=>!x)||new Set(options.map(norm)).size!==4||!explanation||!paper||!/\b(?:19|20)\d{2}\b/.test(paper)||!Number.isInteger(answer)||answer<0||answer>3)continue;
+    rows.push({id,subject,stem,options,answer,explanation,appearances:[{exam,paper}]});
+   }
+  }
+  const existingIds=new Set(socialExisting.map(q=>q.id)),existingKeys=new Set(socialExisting.map(q=>norm(q.stem)+'|'+q.options.map(norm).sort().join('|')));
+  socialCandidates=rankQuestions(rows).filter(q=>!existingIds.has(q.id)&&!existingKeys.has(norm(q.stem)+'|'+q.options.map(norm).sort().join('|'))).slice(0,60);
+  if(auth.currentUser?.uid!==user.uid||!isAdminUser(auth.currentUser))throw Error('Administrator session changed');
+  socialUser=user.uid;
+  socialCandidates.forEach((q,i)=>{const label=document.createElement('label');label.style.cssText='border:1px solid #dfe6ef;padding:12px;border-radius:9px;margin:10px 0';const check=document.createElement('input');check.type='checkbox';check.value=i;check.onchange=socialApprovalState;label.append(check,document.createTextNode(' '+q.appearances.map(paperLabel).join(' • ')+' — '+q.stem));const detail=document.createElement('p');detail.style.fontWeight='400';detail.textContent=q.options.map((o,j)=>String.fromCharCode(65+j)+'. '+o).join(' | ')+' — Answer: '+q.options[q.answer]+' — '+q.explanation;label.append(detail);$('social-results').append(label);});
+  $('social-status').textContent=socialCandidates.length+' ranked candidates. Review and select authorized questions. Exact repeated questions are grouped by distinct source papers.';
+ }catch(e){socialExisting=null;$('social-results').replaceChildren();$('social-status').textContent='Export unavailable: '+e.message;}finally{$('social-load').disabled=false;socialApprovalState();}
+};
+$('social-export').onclick=()=>{
+ if(!socialExisting||!isAdminUser(auth.currentUser)||auth.currentUser.uid!==socialUser||!$('social-rights').checked)return;
+ try{
+  const chosen=[...$('social-results').querySelectorAll('input:checked')].map(x=>socialCandidates[Number(x.value)]);
+  if(!chosen.length)return;
+  const from=new Date(Date.parse(dateIST())+86400000).toISOString().slice(0,10);
+  const last=[...socialExisting].sort((a,b)=>b.date.localeCompare(a.date))[0];
+  const slots=nextSlots(from,chosen.length,socialExisting.map(q=>q.date));
+  const fresh=balanceQuestions(chosen,last?.subject).map(({score,...q},i)=>({...q,approved:true,date:slots[i]}));
+  const pool={version:1,questions:[...socialExisting,...fresh].sort((a,b)=>a.date.localeCompare(b.date))};validatePool(pool);
+  if(!confirm('Export '+fresh.length+' approved public challenges? The export includes answers and will be public after upload.'))return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(pool,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='approved-quizzes.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
+  $('social-status').textContent='Downloaded '+fresh.length+' new challenges. Upload the export to GitHub, then deploy Hosting.';
+ }catch(e){$('social-status').textContent='Not exported: '+e.message;}
+};
+$('demo-exam').onchange=showDemo;$('publish-demo').onclick=()=>publish('demo');$('publish-days').onclick=()=>publish('days');onAuthStateChanged(auth,user=>{$('app').hidden=!isAdminUser(user);$('auth').textContent=isAdminUser(user)?'Administrator signed in.':'Sign in as a verified administrator on the homepage.';if(isAdminUser(user))showDemo();else{socialExisting=null;socialCandidates=[];socialUser=null;$('social-results').replaceChildren();$('social-rights').checked=false;socialApprovalState();}});
 </script></body></html>
+
