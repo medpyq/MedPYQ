@@ -214,7 +214,18 @@
     <link rel="stylesheet" href="./medical-images.css?v=1">
 <link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
 <style>.review-mode .cbt-title{display:flex;flex-direction:column;align-items:flex-start;gap:3px;flex:1}.review-mode-label{font-size:.72rem;color:#f5cb6a;font-weight:600}.review-mode .header-controls{flex-shrink:0}.bookmark-notice{font-size:.8rem;color:#8a4809;margin:4px 12px;line-height:1.4}</style>
-</head>
+<style>
+.review-scope{display:flex;align-items:center;gap:5px;padding:6px 12px;background:#f8fafc;border-bottom:1px solid #e2e8f0;flex-shrink:0}
+.review-scope[hidden]{display:none!important}
+.review-scope button{flex:1;min-height:40px;border:1px solid #d8e1eb;border-radius:8px;background:white;color:#102b52;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;padding:6px 8px}
+.review-scope button[aria-pressed=true]{background:#102b52;color:white;border-color:#102b52}
+.review-scope button:disabled,.review-bookmarked-entry:disabled{opacity:.5;cursor:default}
+.review-mode .palette-btn{position:relative}
+.palette-bookmark{position:absolute;right:4px;top:3px;color:#ffe080;font-size:.73em;filter:drop-shadow(0 1px 1px #182b44)}
+.review-mode .btn:disabled{opacity:.45;cursor:default}
+.review-bookmarked-entry{display:block;margin:12px auto 0;width:min(300px,100%);color:#102b52}
+.review-bookmark-badge{color:#85590b;background:#fff0c8;border-radius:6px;padding:4px 8px;font-weight:700;font-size:.78rem}
+</style></head>
 <body>
 
     <div id="session-conflict-overlay" style="position: fixed; inset: 0; background: rgba(15, 23, 42, 0.85); z-index: 999999; display: none; align-items: center; justify-content: center; backdrop-filter: blur(5px);">
@@ -271,6 +282,10 @@
 
         <div class="cbt-layout">
             <div class="cbt-main">
+                <div id="review-scope" class="review-scope" role="group" aria-label="Review question filter" hidden>
+                    <button id="review-all" type="button" aria-pressed="true" onclick="window.setReviewScope('all')">All questions <span id="review-all-count"></span></button>
+                    <button id="review-bookmarked" type="button" aria-pressed="false" onclick="window.setReviewScope('bookmarked')"><i class="fas fa-bookmark" aria-hidden="true"></i> Bookmarked <span id="review-bookmarked-count"></span></button>
+                </div>
                 <!-- INJECTED REVIEW TOOLS HERE -->
                 <div class="question-header">
                     <span id="q-no-display">Question 1</span>
@@ -298,7 +313,7 @@
                         <button class="btn btn-outline" onclick="clearResponse()">Clear</button>
                     </div>
                     <div class="footer-group right" id="cbt-right-footer">
-                        <button class="btn btn-outline" onclick="prevQuestion()"><i class="fas fa-chevron-left"></i> Prev</button>
+                        <button class="btn btn-outline" id="btn-review-prev" onclick="prevQuestion()"><i class="fas fa-chevron-left"></i> Prev</button>
                         <button class="btn btn-primary" id="btn-save-next" onclick="saveAndNext()">Save & Next <i class="fas fa-chevron-right"></i></button>
                     </div>
                 </div>
@@ -356,6 +371,7 @@
                 <button class="rev-filter-btn correct" onclick="window.filterReview('correct')">Correct (<span id="flt-corr">0</span>)</button>
                 <button class="rev-filter-btn wrong" onclick="window.filterReview('wrong')">Incorrect (<span id="flt-wrg">0</span>)</button>
                 <button class="rev-filter-btn skipped" onclick="window.filterReview('skipped')">Skipped (<span id="flt-skp">0</span>)</button>
+                <button class="rev-filter-btn bookmarked" onclick="window.filterReview('bookmarked')"><i class="fas fa-bookmark" aria-hidden="true"></i> Bookmarked (<span id="flt-bookmarked">0</span>)</button>
             </div>
 
             <div class="deck-header">
@@ -369,6 +385,7 @@
 
         <div style="text-align: center; margin-top: 20px; margin-bottom: 50px;" id="start-review-box">
             <button onclick="window.startReviewMode()" class="btn btn-primary" style="font-size: 1.2rem; padding: 15px 40px; border-radius: 30px; width: 100%; max-width: 300px; box-shadow: 0 10px 20px rgba(0,0,0,0.1);">Review Questions</button>
+            <button id="start-bookmarked-review" type="button" class="btn btn-outline review-bookmarked-entry" onclick="window.startReviewMode('bookmarked')"><i class="fas fa-bookmark" aria-hidden="true"></i> Review bookmarked (<span id="report-bookmarked-count">0</span>)</button>
         </div>
     </div>
 
@@ -412,6 +429,32 @@
         window.isReviewMode = false; 
         window.reviewData = [];
         window.userBookmarks = [];
+        let bookmarkRecords={}, reviewScope='all';
+        const isBookmarked=q=>{const record=bookmarkRecords[q?.uid];return !!q&&window.userBookmarks.includes(q.uid)&&(!record?.exam||String(record.exam).toLowerCase()===String(config.exam).toLowerCase());};
+        const bookmarkIndices=()=>questions.flatMap((q,i)=>isBookmarked(q)?[i]:[]);
+        const reviewIndices=()=>reviewScope==='bookmarked'?bookmarkIndices():questions.map((_,i)=>i);
+        function refreshReviewBookmarkControls(){
+            const saved=bookmarkIndices(),count=saved.length;
+            document.getElementById('flt-bookmarked').textContent=count;
+            document.getElementById('report-bookmarked-count').textContent=count;
+            document.getElementById('start-bookmarked-review').disabled=!count;
+            document.getElementById('review-all-count').textContent='('+questions.length+')';
+            document.getElementById('review-bookmarked-count').textContent='('+count+')';
+            document.getElementById('review-all').setAttribute('aria-pressed',String(reviewScope==='all'));
+            const button=document.getElementById('review-bookmarked');
+            button.disabled=!count;button.setAttribute('aria-pressed',String(reviewScope==='bookmarked'));
+            if(window.isReviewMode){const indices=reviewIndices(),pos=indices.indexOf(currentQIndex);
+                document.getElementById('btn-review-prev').disabled=pos<=0;
+                document.getElementById('btn-save-next').disabled=pos<0||pos>=indices.length-1;}
+        }
+        window.setReviewScope=function(scope){
+            if(!window.isReviewMode||!['all','bookmarked'].includes(scope))return;
+            const saved=bookmarkIndices();
+            if(scope==='bookmarked'&&!saved.length)return;
+            reviewScope=scope;
+            const indices=reviewIndices(),next=indices.includes(currentQIndex)?currentQIndex:indices[0];
+            renderQuestion(next);
+        };
         
         // --- TEXT RESIZING LOGIC ---
         window.currentTextSize = parseInt(localStorage.getItem('medpyq_text_size')) || 0;
@@ -465,7 +508,9 @@
                 // Fetch User Bookmarks for Active Recall Integration
                 try {
                     const bSnap = await get(ref(db, `users/${user.uid}/bookmarks`));
-                    window.userBookmarks = Object.keys(bSnap.val() || {});
+                    if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
+                    bookmarkRecords=bSnap.val()||{};
+                    window.userBookmarks=Object.keys(bookmarkRecords);
                 } catch(e) { console.error("Error fetching bookmarks", e); }
 
                 let localSessionId = localStorage.getItem('medpyq_session_id');
@@ -627,10 +672,12 @@
         };
 
         // --- REVIEW MODE INJECTION ---
-        window.startReviewMode = function() {
+        window.startReviewMode = function(scope='all') {
             window.isReviewMode = true;
             document.body.classList.add('review-mode');
-            currentQIndex = 0;
+            reviewScope=scope==='bookmarked'&&bookmarkIndices().length?'bookmarked':'all';
+            currentQIndex=reviewIndices()[0];
+            document.getElementById('review-scope').hidden=false;
             
             document.getElementById('view-report').classList.add('hidden');
             document.getElementById('view-test').classList.remove('hidden');
@@ -657,14 +704,14 @@
                 <div class="legend-item"><div class="legend-box status-correct" id="cnt-rev-corr">0</div> Correct</div>
                 <div class="legend-item"><div class="legend-box status-wrong" id="cnt-rev-wrg">0</div> Incorrect</div>
                 <div class="legend-item"><div class="legend-box status-skipped" id="cnt-rev-skp">0</div> Skipped</div>
+                <div class="legend-item"><i class="fas fa-bookmark" style="color:#ad760b" aria-hidden="true"></i> Bookmarked</div>
             `;
             
             // Show the Review Mode specific tools in q-meta
             document.getElementById('q-mark-display').style.display = 'none'; // Hide normal marks
             document.getElementById('review-tools').style.display = 'flex'; // Show dynamic marks + save bookmark
 
-            renderPalette();
-            renderQuestion(0);
+            renderQuestion(currentQIndex);
         };
 
         // Dynamic Palette Renderer (Handles Both Modes)
@@ -683,12 +730,15 @@
                     else if(isCorrect) { stClass = 'status-correct'; c++; }
                     else { stClass = 'status-wrong'; w++; }
 
-                    html += `<button class="palette-btn ${stClass} ${i===currentQIndex?'active-q':''}" onclick="window.jumpTo(${i})">${i+1}</button>`;
+                    const saved=isBookmarked(questions[i]);
+                    if(reviewScope==='bookmarked'&&!saved)continue;
+                    html += `<button class="palette-btn ${stClass} ${i===currentQIndex?'active-q':''}" aria-label="Question ${i+1}${saved?', bookmarked':''}" onclick="window.jumpTo(${i})">${i+1}${saved?'<i class="fas fa-bookmark palette-bookmark" aria-hidden="true"></i>':''}</button>`;
                 }
                 grid.innerHTML = html;
                 document.getElementById('cnt-rev-corr').innerText = c;
                 document.getElementById('cnt-rev-wrg').innerText = w;
                 document.getElementById('cnt-rev-skp').innerText = s;
+                refreshReviewBookmarkControls();
             } else {
                 let counts = { ans:0, unans:0, notvis:0, review:0, ansrev:0 };
                 for(let i=0; i<questions.length; i++) {
@@ -712,6 +762,7 @@
         function renderQuestion(idx) {
             const changed=lastRenderedQuestionIndex!==idx;
             lastRenderedQuestionIndex=idx;
+            if(changed)document.getElementById('bookmark-notice').hidden=true;
             currentQIndex = idx;
             const q = questions[idx];
             document.getElementById('q-no-display').innerText = `Question ${idx+1}`;
@@ -737,7 +788,8 @@
 
                 // 2. Bookmark Engine Status
                 const btnMark = document.getElementById('btn-bookmark');
-                const isSaved = window.userBookmarks.includes(q.uid);
+                const isSaved = isBookmarked(q);
+                btnMark.setAttribute('aria-pressed',String(isSaved));
                 if (isSaved) {
                     btnMark.classList.add('saved');
                     document.getElementById('bookmark-text').innerText = 'Saved';
@@ -816,7 +868,7 @@
             const q = questions[currentQIndex];
             const btn = document.getElementById('btn-bookmark');
             const textEl = document.getElementById('bookmark-text');
-            const isSaved = window.userBookmarks.includes(q.uid);
+            const isSaved = isBookmarked(q);
 
             if(btn.disabled)return;btn.disabled=true;btn.style.opacity='0.5';
             const notice=document.getElementById('bookmark-notice');notice.hidden=true;
@@ -825,10 +877,11 @@
             try {
                 if (isSaved) {
                     await set(ref(db, `users/${user.uid}/bookmarks/${q.uid}`), null);
+                    if(auth.currentUser?.uid!==user.uid)return;
+                    delete bookmarkRecords[q.uid];
                     window.userBookmarks = window.userBookmarks.filter(id => id !== q.uid);
-                    btn.classList.remove('saved');
-                    textEl.innerText = 'Save';
                 } else {
+                    if(window.userBookmarks.includes(q.uid)&&!isSaved){message('This reference is already saved under another exam.');return;}
                     const nextReview = window.calculateNextReviewDate();
                     
                     const tags=(Array.isArray(q.subject)?q.subject:[q.subject]).flatMap(t=>String(t||'').split(/[,;]/));
@@ -850,17 +903,18 @@
                     }
                     if(!subjectStr){message('This question is not linked to a QBank subject yet. It cannot be saved to Active Recall.');return;}
                     if(auth.currentUser?.uid!==user.uid)return;
-                    await set(ref(db, `users/${user.uid}/bookmarks/${q.uid}`), { 
-                        exam: safeExam.toLowerCase(), 
-                        subject: subjectStr.toLowerCase(), 
-                        current_step: 1, 
-                        next_review_date: nextReview 
-                    });
-                    
-                    window.userBookmarks.push(q.uid);notice.hidden=true;
-                    btn.classList.add('saved');
-                    textEl.innerText = 'Saved';
+                    const record={exam:safeExam.toLowerCase(),subject:subjectStr.toLowerCase(),current_step:1,next_review_date:nextReview};
+                    await set(ref(db, `users/${user.uid}/bookmarks/${q.uid}`),record);
+                    if(auth.currentUser?.uid!==user.uid)return;
+                    bookmarkRecords[q.uid]=record;
+                    if(!window.userBookmarks.includes(q.uid))window.userBookmarks.push(q.uid);
+                    notice.hidden=true;
                 }
+                if(reviewScope==='bookmarked'){
+                    const indices=bookmarkIndices();
+                    if(!indices.length){reviewScope='all';renderQuestion(currentQIndex);message('No bookmarked questions remain in this paper. Showing all questions.');}
+                    else renderQuestion(indices.includes(currentQIndex)?currentQIndex:indices.find(i=>i>currentQIndex)??indices.at(-1));
+                }else renderQuestion(currentQIndex);
             } catch (e) {
                 console.error("Bookmark error", e);
                 message("Could not save to Active Recall. Please try again.");
@@ -886,7 +940,8 @@
         window.markForReview = function() { if(window.isReviewMode || window.submittingTest) return; if(state[currentQIndex].ans) state[currentQIndex].status = 'ans-review'; else state[currentQIndex].status = 'review'; moveToNext(); window.saveTestState(); };
         window.clearResponse = function() { if(window.isReviewMode || window.submittingTest) return; state[currentQIndex].ans = null; state[currentQIndex].status = 'unans'; renderQuestion(currentQIndex); window.saveTestState(); };
         
-        window.prevQuestion = function() { 
+        window.prevQuestion = function() {
+            if(window.isReviewMode){const indices=reviewIndices(),pos=indices.indexOf(currentQIndex);if(pos>0)renderQuestion(indices[pos-1]);return;}
             if(currentQIndex > 0) { 
                 if(!window.isReviewMode && state[currentQIndex].status === 'notvis') state[currentQIndex].status = 'unans'; 
                 renderQuestion(currentQIndex - 1); 
@@ -894,7 +949,8 @@
             } 
         };
         
-        window.jumpTo = function(idx) { 
+        window.jumpTo = function(idx) {
+            if(window.isReviewMode&&!reviewIndices().includes(idx))return;
             if(!window.isReviewMode) {
                 if(state[currentQIndex].status === 'notvis') state[currentQIndex].status = 'unans'; 
                 if(state[idx].status === 'notvis') state[idx].status = 'unans'; 
@@ -957,6 +1013,7 @@
         }
         
         function moveToNext() {
+            if(window.isReviewMode){const indices=reviewIndices(),pos=indices.indexOf(currentQIndex);if(pos>=0&&pos<indices.length-1)renderQuestion(indices[pos+1]);return;}
             if(currentQIndex < questions.length - 1) {
                 if(!window.isReviewMode && state[currentQIndex+1].status === 'notvis') state[currentQIndex+1].status = 'unans';
                 renderQuestion(currentQIndex + 1);
@@ -1038,6 +1095,7 @@
             document.getElementById('flt-corr').innerText = correct;
             document.getElementById('flt-wrg').innerText = wrong;
             document.getElementById('flt-skp').innerText = skipped;
+            refreshReviewBookmarkControls();
             
             window.scrollTo(0,0);
 
@@ -1105,6 +1163,7 @@
             document.querySelector('.rev-filter-btn' + (status === 'all' ? '' : '.' + status)).classList.add('active');
 
             if (status === 'all') window.reviewState.filteredQs = window.reviewData;
+            else if(status==='bookmarked')window.reviewState.filteredQs=window.reviewData.filter(isBookmarked);
             else window.reviewState.filteredQs = window.reviewData.filter(q => q.status === status);
 
             window.reviewState.currentIdx = 0;
@@ -1154,7 +1213,7 @@
             area.innerHTML = `
                 <div class="deck-scroll-area">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
-                        ${badge}
+                        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${badge}${isBookmarked(q)?'<span class="review-bookmark-badge"><i class="fas fa-bookmark" aria-hidden="true"></i> Bookmarked</span>':''}</div>
                         <strong style="color:#94a3b8;">Q${q.originalIndex}</strong>
                     </div>
                     <div style="font-weight:600; font-size:1.15rem; margin-bottom:20px; color:#0f172a; line-height:1.6;">${q.stem}</div>
