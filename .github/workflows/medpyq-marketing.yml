@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '30 2 * * *'
   workflow_dispatch:
+    inputs:
+      publish_first_now:
+        description: 'Publish the first campaign post now (first campaign date only)'
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'marketing/**'
@@ -20,6 +25,7 @@ jobs:
     env:
       MARKETING_ENABLED: ${{ vars.MARKETING_ENABLED }}
       MARKETING_START_DATE: ${{ vars.MARKETING_START_DATE }}
+      MARKETING_PUBLISH_FIRST_NOW: ${{ inputs.publish_first_now }}
     steps:
       - uses: actions/checkout@v4
         with:
