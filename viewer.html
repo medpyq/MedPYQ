@@ -552,6 +552,7 @@
     <link rel="stylesheet" href="./medical-images.css?v=1">
 
 <link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
+<link rel="stylesheet" href="medpyq-select.css?v=1"><script defer src="medpyq-select.js?v=1"></script>
 </head>
 <body>
 
@@ -2073,12 +2074,9 @@
             let tableYearHtml = '';
             deckHtml += `<div style="padding: 15px 20px 5px; font-size:12px; font-weight:800; color:#94a3b8; text-transform:uppercase; border-top:1px solid #eee; margin-top:10px;">Exams</div>`;
             
-            years.forEach(y => {
-                const cleanVal = escapeText(y);
-                const row = `<label class="ms-label sync-chk-row"><input type="checkbox" data-filter-type="year" value="${cleanVal}" onchange="window.SYNC_updateState('year', this.value, this.checked)"> <span>${escapeText(y)}</span></label>`;
-                tableYearHtml += row;
-                deckHtml += row;
-            });
+            const groups=new Map();
+            for(const y of years){const p=y.indexOf(' · '),name=p>=0?y.slice(0,p):'Exam years';if(!groups.has(name))groups.set(name,[]);groups.get(name).push(y);}
+            tableYearHtml='<div class="mp-exam-filters"><input class="mp-exam-search" type="search" aria-label="Search exam or batch" placeholder="Search exam or batch" oninput="window.filterMedpyqExams(this)">'+[...groups].map(([name,rows])=>'<details class="mp-exam-group"'+(groups.size===1?' open':'')+'><summary>'+escapeText(name)+' ('+rows.length+')</summary>'+rows.map(y=>{const cleanVal=escapeText(y);return `<label class="ms-label sync-chk-row"><input type="checkbox" data-filter-type="year" value="${cleanVal}" onchange="window.SYNC_updateState('year', this.value, this.checked)"> <span>${escapeText(y)}</span></label>`;}).join('')+'</details>').join('')+'</div>';
             tableYearDiv.innerHTML = tableYearHtml;
             {
                 const section=(title,html,open=false)=>`<details class="combined-filter-section"${open?' open':''}><summary>${title}</summary><div class="combined-filter-list">${html}</div></details>`;
@@ -2163,7 +2161,7 @@
             const mainSelect = document.getElementById('filter-attempt-status');
             const deckSelect = document.getElementById('deck-filter-attempt-status');
             if (mainSelect) mainSelect.value = status;
-            if (deckSelect) deckSelect.value = status;
+            if (deckSelect) deckSelect.value = status;window.refreshMedpyqSelects?.();
 
             window.SYNC_applyFilters();
         };
@@ -2176,7 +2174,7 @@
             const mainSelect = document.getElementById('filter-attempt-status');
             const deckSelect = document.getElementById('deck-filter-attempt-status');
             if(mainSelect) mainSelect.value = "all";
-            if(deckSelect) deckSelect.value = "all";
+            if(deckSelect) deckSelect.value = "all";window.refreshMedpyqSelects?.();
 
             document.getElementById('postSearch').value = "";
             document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);

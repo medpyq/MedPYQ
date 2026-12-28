@@ -26,6 +26,7 @@ exports.createPaymentOrder=onCall(options,async request=>{
  if(!request.auth)throw new HttpsError('unauthenticated','Sign in first.');
  const planId=request.data?.planId,plan=planFor(planId);
  if(!plan)throw new HttpsError('invalid-argument','Invalid plan.');
+ if(request.data?.quotedAmount!=null&&request.data.quotedAmount!==plan.amount)throw new HttpsError('failed-precondition','Price changed. Refresh your checkout.');
  let customer;try{customer=customerDetails(request.data?.customer);}catch(err){throw new HttpsError('invalid-argument',err.message);}
  if(customer&&(customer.country==='India')!==(plan.currency==='INR'))throw new HttpsError('invalid-argument','Country and plan do not match.');
  const uid=request.auth.uid,now=Date.now();

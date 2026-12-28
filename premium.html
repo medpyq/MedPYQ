@@ -53,6 +53,7 @@
         .plans-container { display: grid; gap: 12px; margin-bottom: 24px; }
         .plan-card { border: 2px solid #e2e8f0; border-radius: 16px; padding: 16px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; background: white; text-align: left;}
         .plan-card:hover:where(:not(.medpyq-touch-input *)) { border-color: #94a3b8; transform: translateY(-2px); }
+        .plan-card[hidden]{display:none!important}
         .plan-card.active { border-color: var(--app-blue); background: #f8fafc; box-shadow: 0 0 0 1px var(--app-blue); }
         .plan-details h3 { margin: 0; font-size: 0.95rem; font-weight: 700; color: #0f172a;}
         .plan-details span { font-size: 0.8rem; color: #64748b; }
@@ -267,9 +268,12 @@
         if(historyOnly){document.getElementById('checkout-benefits').classList.add('hidden');document.getElementById('view-country').classList.add('hidden');const back=document.querySelector('.back-btn');back.href='index.html?account=1';back.innerHTML='<i class="fa-solid fa-arrow-left" aria-hidden="true"></i> My Account';}
         
         const plansIndia = [
-            { id: 'in_1m', name: '1 Month', desc: 'Quick Revision', price: 29, display: '₹29', badge: '', months: 1 },
-            { id: 'in_3m', name: '3 Months', desc: 'Exam Prep', price: 49, display: '₹49', badge: 'POPULAR', months: 3 },
-            { id: 'in_1y', name: '1 Year', desc: 'Full Access', price: 99, display: '₹99', badge: 'BEST VALUE', months: 12 }
+            { id: 'in_1m', name: '1 Month', desc: 'Quick Revision', price: 99, display: '₹99', badge: '', months: 1 },
+            { id: 'in_3m', name: '3 Months', desc: 'Exam Prep', price: 249, display: '₹249', badge: 'POPULAR', months: 3 },
+            { id: 'in_1y', name: '1 Year', desc: 'Full Access', price: 599, display: '₹599', badge: 'BEST VALUE', months: 12 },
+            { id: 'in_6m', name: '6 Months', desc: 'Extended preparation', price: 399, display: '₹399', badge: '', months: 6 },
+            { id: 'in_2y', name: '2 Years', desc: 'Long-term preparation', price: 999, display: '₹999', badge: '', months: 24 },
+            { id: 'in_3y', name: '3 Years', desc: 'Long-term access', price: 1299, display: '₹1,299', badge: '', months: 36 }
         ];
         const plansGlobal = [
             { id: 'gl_3m', name: '3 Months', desc: 'Quarterly Pass', price: 1.29, display: '$1.29', badge: '', months: 3 },
@@ -428,7 +432,7 @@
             document.getElementById('pricing-title').innerText = "Choose your plan";
 
             plans.forEach((plan, index) => {
-                const isSelected = index === (plans.length - 1); 
+                const isSelected = isIndia ? plan.id === 'in_1y' : index === plans.length - 1; 
                 if(isSelected) selectedPlan = plan;
 
                 const card = document.createElement('button');
@@ -445,8 +449,11 @@
                     </div>
                     <div class="plan-price">${plan.display}</div>
                 `;
+                card.dataset.planId=plan.id;
+                if(isIndia&&index>=3)card.hidden=true;
                 container.appendChild(card);
             });
+            if(isIndia){const more=document.createElement('button');more.type='button';more.className='text-action';more.textContent='View all plans';more.setAttribute('aria-expanded','false');more.onclick=()=>{const show=more.getAttribute('aria-expanded')!=='true';more.setAttribute('aria-expanded',String(show));more.textContent=show?'Show fewer plans':'View all plans';for(const card of container.querySelectorAll('.plan-card'))if(['in_6m','in_2y','in_3y'].includes(card.dataset.planId))card.hidden=!show&&!card.classList.contains('active');};container.append(more);}
             updatePayButton();
         }
 
@@ -496,7 +503,7 @@
                     catch{alert('Could not save the contact details. Please retry or uncheck Save my edited contact details to continue.');btn.disabled=false;updatePayButton();return;}
                 }
                 if(auth.currentUser?.uid!==user.uid||selectedPlan!==plan||selectedCountry!==customer.country)throw Error('Account or plan changed.');
-                order=(await createPaymentOrder({planId:plan.id,customer})).data;
+                order=(await createPaymentOrder({planId:plan.id,quotedAmount:Math.round(plan.price*100),customer})).data;
                 if(auth.currentUser?.uid!==user.uid || !order?.orderId || order.amount!==Math.round(plan.price*100) || order.currency!==(isIndia?"INR":"USD")){
                     throw new Error("Account or price changed. Refresh before paying.");
                 }
