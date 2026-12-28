@@ -1,0 +1,84 @@
+name: MedPYQ organic marketing
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'marketing/**'
+      - '.github/workflows/medpyq-marketing.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: medpyq-organic-marketing
+  cancel-in-progress: false
+jobs:
+  campaign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MARKETING_ENABLED: ${{ vars.MARKETING_ENABLED }}
+      MARKETING_START_DATE: ${{ vars.MARKETING_START_DATE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test campaign
+        run: node --test marketing/run.test.mjs
+      - name: Install video renderer
+        run: |
+          if ! command -v ffmpeg >/dev/null || [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf ]; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg fonts-dejavu-core
+          fi
+      - name: Prepare campaign preview
+        id: prepare
+        run: node marketing/run.mjs prepare
+      - name: Save preview
+        if: steps.prepare.outputs.active == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: medpyq-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            marketing-output/posts.json
+            marketing-output/short.mp4
+            marketing-output/card.jpg
+          retention-days: 7
+      - name: Check daily reservation
+        if: steps.prepare.outputs.live == 'true'
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          BUFFER_ORGANIZATION_ID: ${{ vars.BUFFER_ORGANIZATION_ID }}
+          BUFFER_INSTAGRAM_CHANNEL_ID: ${{ vars.BUFFER_INSTAGRAM_CHANNEL_ID }}
+          BUFFER_FACEBOOK_CHANNEL_ID: ${{ vars.BUFFER_FACEBOOK_CHANNEL_ID }}
+          BUFFER_YOUTUBE_CHANNEL_ID: ${{ vars.BUFFER_YOUTUBE_CHANNEL_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ vars.TELEGRAM_CHANNEL_ID }}
+        run: node marketing/run.mjs check
+      - name: Reserve date before publishing
+        if: steps.check.outputs.clear == 'true'
+        id: reserve
+        uses: actions/upload-artifact@v4
+        with:
+          name: medpyq-marketing-reserved-${{ steps.prepare.outputs.date }}
+          path: marketing-output/reservation.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Queue or publish authorized posts
+        if: steps.reserve.outcome == 'success'
+        env:
+          RESERVATION_CONFIRMED: 'true'
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          BUFFER_ORGANIZATION_ID: ${{ vars.BUFFER_ORGANIZATION_ID }}
+          BUFFER_INSTAGRAM_CHANNEL_ID: ${{ vars.BUFFER_INSTAGRAM_CHANNEL_ID }}
+          BUFFER_FACEBOOK_CHANNEL_ID: ${{ vars.BUFFER_FACEBOOK_CHANNEL_ID }}
+          BUFFER_YOUTUBE_CHANNEL_ID: ${{ vars.BUFFER_YOUTUBE_CHANNEL_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ vars.TELEGRAM_CHANNEL_ID }}
+        run: node marketing/run.mjs publish
