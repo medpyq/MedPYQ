@@ -1,1 +1,651 @@
-{"version":1,"questions":[]}
+{
+  "version": 1,
+  "questions": [
+    {
+      "approved": true,
+      "date": "2026-12-31",
+      "id": "social-a5a5de628c8b997cf8d9",
+      "subject": "physiology",
+      "stem": "Among the following options, which of them is present in the least concentration in intracellular fluid (ICF)?",
+      "options": [
+        "Calcium",
+        "Magnesium",
+        "Potassium",
+        "Protein"
+      ],
+      "answer": 0,
+      "explanation": "Cells actively keep free cytosolic calcium very low, allowing brief calcium signals to regulate contraction and secretion. Potassium is a major intracellular cation.",
+      "appearances": [
+        {
+          "exam": "fmge",
+          "paper": "2025 July"
+        },
+        {
+          "exam": "fmge",
+          "paper": "2022 July"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-01-01",
+      "id": "social-500af43a0f36ea40f5ba",
+      "subject": "cfm",
+      "stem": "What is the correct order of disaster management steps?",
+      "options": [
+        "Impact - Response - Rehab - Mitigation",
+        "Response - Rehab - Mitigation - Impact",
+        "Rehab - Mitigation-Response - Impact",
+        "Mitigation-Response - Impact - Rehab"
+      ],
+      "answer": 0,
+      "explanation": "Starting the cycle at disaster impact, relief and response come next, followed by recovery and rehabilitation. Mitigation reduces the damage from future events.",
+      "appearances": [
+        {
+          "exam": "neet-pg",
+          "paper": "2024 Shift 1"
+        },
+        {
+          "exam": "neet-pg",
+          "paper": "2024 Shift 2"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-01-04",
+      "id": "social-4a1d63dc589ff7d3ab6e",
+      "subject": "biochemistry",
+      "stem": "After how many cycles of PCR duplication will the result become half of that obtained after 26 cycles?",
+      "options": [
+        "25",
+        "27",
+        "17",
+        "10"
+      ],
+      "answer": 0,
+      "explanation": "Under ideal PCR conditions, each cycle doubles the DNA quantity. Removing one cycle divides the yield by two: 2²⁶ ÷ 2 = 2²⁵, so the answer is 25.",
+      "appearances": [
+        {
+          "exam": "inicet",
+          "paper": "May 2025"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-01-07",
+      "id": "social-709be408e1d7e2cc66da",
+      "subject": "medicine",
+      "stem": "The murmur of mitral regurgitation is best heard at?",
+      "options": [
+        "Tricuspid area",
+        "Aortic area",
+        "Cardiac apex",
+        "Pulmonary area"
+      ],
+      "answer": 2,
+      "explanation": "Mitral regurgitation allows systolic flow from the left ventricle into the left atrium. Listen at the apex for the characteristic pansystolic murmur, often radiating toward the axilla.",
+      "appearances": [
+        {
+          "exam": "upsc-cms",
+          "paper": "CMS 2025 Part 1"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-01-10",
+      "id": "social-c9065f3b76a1adb3a2c5",
+      "subject": "cfm",
+      "stem": "Given 500 live births, 12 stillbirths, and 9 deaths within the first 7 days, calculate the Early Neonatal Mortality Rate (ENMR).",
+      "options": [
+        "18",
+        "36",
+        "24",
+        "50"
+      ],
+      "answer": 0,
+      "explanation": "Use early neonatal deaths divided by live births, multiplied by 1,000. Here, 9 ÷ 500 × 1,000 = 18 per 1,000 live births. Do not include stillbirths in the denominator.",
+      "appearances": [
+        {
+          "exam": "neet-pg",
+          "paper": "2024 Shift 2"
+        },
+        {
+          "exam": "neet-pg",
+          "paper": "2024 Shift 1"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-01-13",
+      "id": "social-53fc3af8d0f7f0bef6ed",
+      "subject": "pharmacology",
+      "stem": "What is the antidote for opioid overdose?",
+      "options": [
+        "Naloxone",
+        "Naltrexone",
+        "Methadone",
+        "Flumazenil"
+      ],
+      "answer": 0,
+      "explanation": "Naloxone competes with opioids at their receptors and can reverse opioid-induced respiratory depression. Naltrexone has a different, longer-term role; flumazenil targets benzodiazepines.",
+      "appearances": [
+        {
+          "exam": "fmge",
+          "paper": "2025 July"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-01-16",
+      "id": "social-5a902ae8c1b06a8f7cf2",
+      "subject": "pathology",
+      "stem": "What was not included in Turner syndrome:",
+      "options": [
+        "Short 4th metacarpal",
+        "Widely spaced nipple",
+        "Webbed neck",
+        "Prominent occiput"
+      ],
+      "answer": 3,
+      "explanation": "Think of Turner syndrome as short stature, webbed neck and a broad chest with widely separated nipples. A prominent occiput is classically linked to Edwards syndrome, not Turner syndrome.",
+      "appearances": [
+        {
+          "exam": "inicet",
+          "paper": "May 2025"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-01-19",
+      "id": "social-0b38981dd1d1e533f5a9",
+      "subject": "paediatrics",
+      "stem": "A 9-month-old child cannot sit without support, but rolls over, says \"Mama/Dada,\" and shows stranger anxiety. Next step?",
+      "options": [
+        "Refer to Center for developmental assessment",
+        "Reassure as this is normal developmental variation",
+        "Start physical therapy",
+        "Perform cranial MRI"
+      ],
+      "answer": 0,
+      "explanation": "Sitting independently by nine months is an important gross motor milestone. Failure to achieve it, despite other age-appropriate skills, warrants developmental assessment.",
+      "appearances": [
+        {
+          "exam": "inicet",
+          "paper": "May 2025"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-01-22",
+      "id": "social-dfebc993b9ef6f36e433",
+      "subject": "anatomy",
+      "stem": "A 25-year-old athlete sustains a sports injury causing forced eversion of the foot. Which ligament is most likely injured?",
+      "options": [
+        "Anterior tibiofibular ligament",
+        "Posterior talofibular ligament",
+        "Calcaneofibular ligament",
+        "Deltoid ligament"
+      ],
+      "answer": 3,
+      "explanation": "The medial deltoid ligament resists eversion. In contrast, an inversion sprain typically stresses the lateral ankle ligaments, particularly the anterior talofibular ligament.",
+      "appearances": [
+        {
+          "exam": "neet-pg",
+          "paper": "2025"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-01-25",
+      "id": "social-3ff9c9d0d261e78e2e00",
+      "subject": "fmt",
+      "stem": "A patient came with a history of unknown poisoning presenting with rice watery stools, garlicky odor and vomiting. What is the most likely diagnosis?",
+      "options": [
+        "Acute Arsenic",
+        "Acute Lead",
+        "Acute Phosphorus",
+        "Jamalgota"
+      ],
+      "answer": 0,
+      "explanation": "The exam clue is severe cholera-like gastrointestinal illness with a garlic-like odor, a classic description of acute arsenic toxicity. These signs alone are not definitive in clinical practice.",
+      "appearances": [
+        {
+          "exam": "neet-pg",
+          "paper": "2025"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-01-28",
+      "id": "social-8c1e7b5be74363adfe1d",
+      "subject": "pathology",
+      "stem": "Which one of the following is NOT associated with BRCA1/BRCA2 genes?",
+      "options": [
+        "Breast cancer",
+        "Ovarian cancer",
+        "Prostate cancer",
+        "Liver cancer"
+      ],
+      "answer": 3,
+      "explanation": "BRCA1 and BRCA2 participate in homologous recombination DNA repair. Hereditary breast and ovarian cancers, and especially BRCA2-associated prostate cancer, are classic links; liver cancer is not.",
+      "appearances": [
+        {
+          "exam": "upsc-cms",
+          "paper": "CMS 2023 Part 2"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-02-01",
+      "id": "social-fbc79ae265dc451d7cf0",
+      "subject": "dermatology",
+      "stem": "20-year-old with stable hypopigmented patch since birth. Wood's lamp shows accentuated whiteness; diascopy negative. Most likely diagnosis:",
+      "options": [
+        "Vitiligo",
+        "Nevus depigmentosus",
+        "Nevus anemicus",
+        "Indeterminate leprosy"
+      ],
+      "answer": 1,
+      "explanation": "A birth-onset, stable pale patch favors nevus depigmentosus. It reflects reduced pigmentation rather than a vascular change, so pressure does not make the color difference disappear.",
+      "appearances": [
+        {
+          "exam": "neet-pg",
+          "paper": "2025"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-02-04",
+      "id": "social-33174ab308fc7f81a7fe",
+      "subject": "ophthalmology",
+      "stem": "Which cancer should be suspected in a patient presenting with recurrent chalazion?",
+      "options": [
+        "Sebaceous cell carcinoma",
+        "Squamous cell carcinoma",
+        "Basal cell carcinoma",
+        "Kaposi's sarcoma"
+      ],
+      "answer": 0,
+      "explanation": "Eyelid sebaceous carcinoma can masquerade as a chalazion. Persistent or recurrent lesions, especially in the same location, are a classic reason to consider this malignancy.",
+      "appearances": [
+        {
+          "exam": "fmge",
+          "paper": "2023 July"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-02-07",
+      "id": "social-f8fca485462b21b79e4a",
+      "subject": "psychiatry",
+      "stem": "Which of the following is not true about rapid cyclers in bipolar disorder?",
+      "options": [
+        "Occurs commonly in men",
+        "Commonly associated with concomitant hypothyroidism",
+        "At least 4 distinct episodes per year",
+        "Antidepressant's use can increase the likelihood"
+      ],
+      "answer": 0,
+      "explanation": "Rapid cycling means four or more distinct mood episodes over twelve months. It has classically been associated with female sex, thyroid dysfunction and antidepressant exposure.",
+      "appearances": [
+        {
+          "exam": "inicet",
+          "paper": "May 2024"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-02-10",
+      "id": "social-f1204122f7d13f64ca0e",
+      "subject": "obg",
+      "stem": "The best drug for maintenance therapy of Systemic Lupus Erythematosus (SLE) during pregnancy is:",
+      "options": [
+        "Hydroxychloroquine",
+        "Sulfasalazine",
+        "Tacrolimus",
+        "Progestins"
+      ],
+      "answer": 0,
+      "explanation": "Hydroxychloroquine is a cornerstone of lupus maintenance and is generally continued in pregnancy to reduce flare risk. Individual treatment decisions require specialist guidance.",
+      "appearances": [
+        {
+          "exam": "upsc-cms",
+          "paper": "2025 Part 2"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-02-13",
+      "id": "social-8f565cd123c53f5dd5bc",
+      "subject": "radiology",
+      "stem": "In a conventional medical linear accelerator, electrons strike a high-atomic-number target to produce which therapeutic radiation?",
+      "options": [
+        "Protons",
+        "X-rays",
+        "Gamma rays",
+        "Neutrons"
+      ],
+      "answer": 1,
+      "explanation": "Electrons decelerating in a dense metal target generate bremsstrahlung photons: high-energy X-rays. Gamma radiation from radioactive decay is a different method of producing photons.",
+      "appearances": [
+        {
+          "exam": "fmge",
+          "paper": "2023 July"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-02-16",
+      "id": "social-20d6293e5c6944a49a81",
+      "subject": "orthopaedics",
+      "stem": "Which of the following layer is affected in a Salter-Harris type 1 fracture?",
+      "options": [
+        "Calcific zone of the growth plate",
+        "Hypertrophic zone of the growth plate",
+        "The resting zone of the growth plate",
+        "Through the whole of the epiphysis"
+      ],
+      "answer": 1,
+      "explanation": "Type I fractures separate the epiphysis and metaphysis through the physis. Its hypertrophic zone is particularly weak, making it the usual plane of separation.",
+      "appearances": [
+        {
+          "exam": "inicet",
+          "paper": "May 2024"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-02-19",
+      "id": "social-9eea59506eceb4bd596e",
+      "subject": "pharmacology",
+      "stem": "A patient with galactorrhea is likely to benefit from which of the following drugs?",
+      "options": [
+        "Bromocriptine",
+        "GnRH agonist",
+        "DA antagonist",
+        "Estrogen"
+      ],
+      "answer": 0,
+      "explanation": "Dopamine normally restrains pituitary prolactin release. Bromocriptine activates dopamine receptors and lowers prolactin in hyperprolactinemia; dopamine antagonists can have the opposite effect.",
+      "appearances": [
+        {
+          "exam": "fmge",
+          "paper": "2025 July"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-02-22",
+      "id": "social-30421cbb9b8c4e1b60ff",
+      "subject": "medicine",
+      "stem": "A patient with coronary artery thrombosis should receive which anticoagulant urgently?",
+      "options": [
+        "Antithrombin",
+        "Heparin",
+        "Warfarin",
+        "Streptokinase"
+      ],
+      "answer": 1,
+      "explanation": "Heparin rapidly enhances antithrombin activity and limits clot propagation. Warfarin acts more slowly, and streptokinase is a thrombolytic rather than an anticoagulant.",
+      "appearances": [
+        {
+          "exam": "fmge",
+          "paper": "2025 July"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-02-25",
+      "id": "social-b4ef5a1dc286051cc20d",
+      "subject": "anatomy",
+      "stem": "Regarding cranial nerves IX and X, which fiber type is not carried?",
+      "options": [
+        "General somatic afferent (GSA)",
+        "General visceral afferent (GVA)",
+        "General somatic efferent (GSE)",
+        "General visceral efferent (GVE)"
+      ],
+      "answer": 2,
+      "explanation": "Glossopharyngeal and vagus nerves carry sensory, parasympathetic and branchial motor fibers. Their motor supply to pharyngeal arch muscles is special visceral efferent, not GSE.",
+      "appearances": [
+        {
+          "exam": "neet-pg",
+          "paper": "2025"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-02-28",
+      "id": "social-d8ecb8d3644e70ea803c",
+      "subject": "surgery",
+      "stem": "Positron Emission Tomography (PET) used in Preoperative staging of Gastro Oesophageal tumours is to detect:",
+      "options": [
+        "Distant metastatic disease",
+        "Extension into stomach",
+        "Local spread",
+        "Lymph node status"
+      ],
+      "answer": 0,
+      "explanation": "PET is particularly useful for finding unsuspected metabolically active metastases before surgery. Local depth and anatomy are better characterized by complementary staging methods.",
+      "appearances": [
+        {
+          "exam": "upsc-cms",
+          "paper": "CMS 2023 Part 2"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-03-01",
+      "id": "social-f3665206521b8485dd09",
+      "subject": "dermatology",
+      "stem": "A 23 year old patient with a history of vitamin A and C deficiencies appears with follicular hyperkeratosis on the extensor portion of the forearm. What's the diagnosis?",
+      "options": [
+        "Phrynoderma",
+        "Scurvy",
+        "Pellagra",
+        "Keratosis pilaris"
+      ],
+      "answer": 0,
+      "explanation": "Phrynoderma presents as rough follicular papules with keratin plugs on extensor surfaces in the setting of nutritional deficiency. Vitamin A deficiency is a classic association.",
+      "appearances": [
+        {
+          "exam": "neet-pg",
+          "paper": "2024 Shift 2"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-03-04",
+      "id": "social-b821d0b4c3ba5e9045e9",
+      "subject": "fmt",
+      "stem": "Which of the following is true about the Zsako phenomenon?",
+      "options": [
+        "Specific muscular/tendon movements after death",
+        "Increase in potassium level in vitreous",
+        "Fragmentation of blood in retinal vessels",
+        "Collection of blood in dependent areas"
+      ],
+      "answer": 0,
+      "explanation": "Early after death, residual skeletal muscle excitability may produce a contraction following mechanical stimulation of a tendon. This supravital response is called Zsako phenomenon.",
+      "appearances": [
+        {
+          "exam": "neet-pg",
+          "paper": "2025"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-03-07",
+      "id": "social-8319208904b5aedcb9d7",
+      "subject": "paediatrics",
+      "stem": "A 7 year old boy was examined for suspected kawasaki disease. Which of the following is not a part of the criteria for diagnosis of Kawasaki disease?",
+      "options": [
+        "Strawberry tongue",
+        "Polymorphic rash",
+        "Purulent conjunctivitis",
+        "Cervical lymphadenopathy"
+      ],
+      "answer": 2,
+      "explanation": "Kawasaki disease classically causes bilateral non-exudative conjunctival injection. Strawberry tongue, polymorphous rash and cervical lymphadenopathy are recognized clinical features.",
+      "appearances": [
+        {
+          "exam": "inicet",
+          "paper": "May 2024"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-03-10",
+      "id": "social-143b09dd364bb0e618b3",
+      "subject": "medicine",
+      "stem": "Poorly absorbed antibiotics are often used as adjunctive therapies in patients with hepatic encephalopathy. These may include:",
+      "options": [
+        "Tenofovir or Telbivudine",
+        "Sofosbuvir or Velpatasvir",
+        "Levofloxacin or Clarithromycin",
+        "Neomycin or Rifaximin"
+      ],
+      "answer": 3,
+      "explanation": "Rifaximin reduces ammonia-generating activity of gut bacteria and is used with lactulose in recurrent hepatic encephalopathy. Neomycin is an older alternative with toxicity limitations.",
+      "appearances": [
+        {
+          "exam": "upsc-cms",
+          "paper": "CMS 2024 Part 1"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-03-13",
+      "id": "social-c5245503eb31407399a8",
+      "subject": "microbiology",
+      "stem": "Which among the following parasitic helminths is a nematode and has zoonotic transmission?",
+      "options": [
+        "Taenia saginata",
+        "Trichinella spiralis",
+        "Fasciola hepatica",
+        "Fasciolopsis buski"
+      ],
+      "answer": 1,
+      "explanation": "Trichinella is a roundworm transmitted by infected meat. Taenia is a tapeworm, while Fasciola and Fasciolopsis are flukes. Classify the parasites first, then identify their transmission.",
+      "appearances": [
+        {
+          "exam": "upsc-cms",
+          "paper": "CMS 2024 Part 1"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-03-16",
+      "id": "social-90d3baf77ab5e35d1a7f",
+      "subject": "radiology",
+      "stem": "Which of the following is true regarding CT scan?",
+      "options": [
+        "CT score of water is 0",
+        "CT consists of unfiltered X-ray beams",
+        "It is the investigation of choice for Gallstones",
+        "The typical effective dose for a NCCT head scan is 20mSv"
+      ],
+      "answer": 0,
+      "explanation": "The Hounsfield scale uses water as its zero reference and air at approximately minus 1,000 HU. Bone is typically strongly positive because it attenuates X-rays more than water.",
+      "appearances": [
+        {
+          "exam": "inicet",
+          "paper": "May 2024"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-03-19",
+      "id": "social-24b05e19abb0265cf40c",
+      "subject": "pharmacology",
+      "stem": "Which drug is most effective in reducing vaso-occlusive crises in sickle cell anemia?",
+      "options": [
+        "Hydroxyurea",
+        "Cetuximab",
+        "Voxelotor",
+        "L-glutamine"
+      ],
+      "answer": 0,
+      "explanation": "Hydroxyurea increases fetal hemoglobin, which interferes with hemoglobin S polymerization. Less sickling translates into fewer vaso-occlusive episodes.",
+      "appearances": [
+        {
+          "exam": "fmge",
+          "paper": "2025 July"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-03-22",
+      "id": "social-2d300e301b3cb45d680e",
+      "subject": "anatomy",
+      "stem": "Blood supply of Esophagus depends on the location of esophagus, i.e., it depends if the esophagus is in cervical/thoracic/abdominal region. Abdominal part of esophagus is supplied by?",
+      "options": [
+        "Pulmonary trunk",
+        "Bronchial artery and arch of aorta",
+        "Right gastric artery and inferior phrenic artery",
+        "Left gastric artery and inferior phrenic artery"
+      ],
+      "answer": 3,
+      "explanation": "Match esophageal blood supply to the region: cervical—inferior thyroid, thoracic—aortic branches, and abdominal—left gastric and inferior phrenic arteries.",
+      "appearances": [
+        {
+          "exam": "fmge",
+          "paper": "2025 July"
+        },
+        {
+          "exam": "fmge",
+          "paper": "2022 July"
+        }
+      ]
+    },
+    {
+      "approved": true,
+      "date": "2027-03-25",
+      "id": "social-485277b34a045f0c39f2",
+      "subject": "physiology",
+      "stem": "GFR is increased by all except:",
+      "options": [
+        "Increased renal blood flow",
+        "Moderate efferent arteriolar constriction",
+        "Ureteric stone",
+        "Decreased capillary oncotic pressure"
+      ],
+      "answer": 2,
+      "explanation": "A ureteric obstruction raises pressure upstream in Bowman space, opposing filtration and lowering GFR. Moderate efferent constriction and lower plasma oncotic pressure instead favor filtration.",
+      "appearances": [
+        {
+          "exam": "fmge",
+          "paper": "2024 January"
+        }
+      ]
+    }
+  ]
+}

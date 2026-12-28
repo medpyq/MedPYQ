@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {todayIST,dayIndex,makePost,destinations,bufferInput,queueBuffer,sendTelegram,liveEvent,verifyLiveQuiz,render,campaignDate} from './run.mjs';
-import {validatePool,rankQuestions,balanceQuestions,balancedBatch,nextSlots} from '../approved-quiz.mjs';
+import {validatePool,rankQuestions,balanceQuestions,balancedBatch,nextSlots,validPublicExplanation} from '../approved-quiz.mjs';
 // Synthetic fixture only. Never added to the real published pool.
 const q={approved:true,date:'2026-12-31',id:'fixture-1',subject:'anatomy',stem:'Which option is correct in this synthetic test?',options:['Alpha','Bravo','Charlie','Delta'],answer:2,explanation:'Fixture answer explanation; never publish.',appearances:[{exam:'neet-pg',paper:'2025'}]};
 const pool={version:1,questions:[q]};
@@ -28,6 +28,7 @@ test('source recurrence only across distinct verified papers; subject balance',(
  const other={...q,id:'fixture-2',appearances:[{exam:'inicet',paper:'2024 May'}]};
  const ranked=rankQuestions([q,q,other]);assert.equal(ranked.length,1);assert.equal(ranked[0].appearances.length,2);assert.equal(balanceQuestions([q,{...q,subject:'medicine'}],'anatomy')[0].subject,'medicine');
 });
+test('public notes must be fresh, short and nonempty',()=>{assert.equal(validPublicExplanation('Fresh teaching summary.','Premium explanation.'),true);assert.equal(validPublicExplanation('Premium explanation.','Premium explanation.'),false);assert.equal(validPublicExplanation('',q.explanation),false);assert.equal(validPublicExplanation('x'.repeat(201),q.explanation),false);});
 test('balanced recommendation and future preview are safe',()=>{
  const rows=rankQuestions([q,{...q,id:'second',subject:'medicine',stem:'Other synthetic stem',appearances:[{exam:'inicet',paper:'2025 May'}]}]);
  const chosen=balancedBatch(rows,2,[q]);assert.equal(chosen.length,1);assert.equal(chosen[0].subject,'medicine');
