@@ -22,6 +22,8 @@ const clientFiles = [
   "contact.html",
   "donate.html",
   "explanation-format.css",
+  "favicon.ico",
+  "favicon.png",
   "fmge-ids.mjs",
   "fmge-live-test.mjs",
   "fmge.html",

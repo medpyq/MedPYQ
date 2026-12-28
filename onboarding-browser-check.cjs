@@ -36,7 +36,7 @@ export const orderByKey=()=>null,orderByChild=()=>null,equalTo=()=>null,startAt=
 `;
 await page.route('**/*',async route=>{
  const u=new URL(route.request().url());
- if(u.hostname==='medpyq.test'){let p=path.join(root,u.pathname==='/'?'index.html':u.pathname.slice(1));if(fs.existsSync(p)&&fs.statSync(p).isFile())return route.fulfill({body:fs.readFileSync(p),contentType:p.endsWith('.mjs')||p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':'text/html'});return route.fulfill({status:404,body:''})}
+ if(u.hostname==='medpyq.test'){let p=path.join(root,u.pathname==='/'?'index.html':u.pathname.slice(1));if(fs.existsSync(p)&&fs.statSync(p).isFile())return route.fulfill({body:fs.readFileSync(p),contentType:p.endsWith('.mjs')||p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':p.endsWith('.png')?'image/png':p.endsWith('.ico')?'image/x-icon':'text/html'});return route.fulfill({status:404,body:''})}
  // The real app uses Font Awesome CDN CSS for icon geometry. Keep the offline
  // fixture clickable without downloading any third-party assets.
  if(u.pathname.includes('/font-awesome/')&&u.pathname.endsWith('.css'))return route.fulfill({body:'.fas,.far,.fa-solid,.fa-regular{display:inline-block;width:1em;height:1em;text-align:center}',contentType:'text/css'});
@@ -50,6 +50,12 @@ await page.route('**/*',async route=>{
  return route.fulfill({body,contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}});
 });
 await page.goto('https://medpyq.test/');
+assert.equal(await page.locator('head link[rel="icon"]').getAttribute('href'),'/favicon.png');
+const icon=fs.readFileSync(path.join(root,'favicon.png'));
+assert.equal(icon.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+assert.equal(icon.readUInt32BE(16),192);assert.equal(icon.readUInt32BE(20),192);
+assert.ok(fs.readFileSync(path.join(root,'favicon.ico')).length>0);
+
 await page.waitForFunction(()=>window.authApp&&window.isUserPro===false);
 assert.equal(await page.locator('#view-home').isVisible(),true);
 assert.equal(await page.locator('#auth-overlay').isVisible(),false);
