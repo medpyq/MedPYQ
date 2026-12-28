@@ -78,3 +78,14 @@ test('campaign has the requested medical content mix and source-linked answer re
  assert.deepEqual(types,{strategy:3,mcq:12,feature:6,concept:7,promotion:2});
  assert.equal(makePost(1,'youtube').title,'Wrist drop: which nerve?');
 });
+
+test('second campaign post may be published before campaign begins with explicit input only',()=>{
+ const env={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',GITHUB_RUN_ATTEMPT:'1',MARKETING_PUBLISH_SECOND_NOW:'true',MARKETING_START_DATE:'2026-12-29'};
+ assert.equal(liveEvent(env,1),true);
+ assert.equal(liveEvent(env,0),false);
+ assert.equal(liveEvent({...env,MARKETING_PUBLISH_FIRST_NOW:'true'},1),false);
+ assert.equal(liveEvent({...env,GITHUB_RUN_ATTEMPT:'2'},1),false);
+ assert.equal(campaignDate(env,'2026-12-28'),'2026-12-30');
+ assert.equal(campaignDate(env,'2026-12-27'),'2026-12-27');
+ assert.equal(campaignDate(env,'2026-12-31'),'2026-12-31');
+});

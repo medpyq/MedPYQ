@@ -8,6 +8,10 @@ on:
         description: 'Publish the first campaign post now (first campaign date only)'
         type: boolean
         default: false
+      publish_second_now:
+        description: 'Publish the second campaign post early for user review'
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'marketing/**'
@@ -26,6 +30,7 @@ jobs:
       MARKETING_ENABLED: ${{ vars.MARKETING_ENABLED }}
       MARKETING_START_DATE: ${{ vars.MARKETING_START_DATE }}
       MARKETING_PUBLISH_FIRST_NOW: ${{ inputs.publish_first_now }}
+      MARKETING_PUBLISH_SECOND_NOW: ${{ inputs.publish_second_now }}
     steps:
       - uses: actions/checkout@v4
         with:

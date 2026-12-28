@@ -12,7 +12,8 @@ function validDate(date) {
 export function liveEvent(env, index) {
   return env.GITHUB_RUN_ATTEMPT==='1' && (env.GITHUB_EVENT_NAME==='schedule' ||
     (env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.GITHUB_REF==='refs/heads/main' &&
-     env.MARKETING_PUBLISH_FIRST_NOW==='true' && index===0));
+     ((env.MARKETING_PUBLISH_FIRST_NOW==='true' && env.MARKETING_PUBLISH_SECOND_NOW!=='true' && index===0) ||
+      (env.MARKETING_PUBLISH_SECOND_NOW==='true' && env.MARKETING_PUBLISH_FIRST_NOW!=='true' && index===1))));
 }
 export function dayIndex(start, today) {
   if (!validDate(start) || !validDate(today)) throw Error('Invalid campaign start or current date (YYYY-MM-DD).');
@@ -100,7 +101,7 @@ export function bufferInput(service,id,post,assetId,mode='addToQueue') {
  return {channelId:id,text:post.text,schedulingType:'automatic',mode,assets:[{video:{id:assetId}}],metadata};
 }
 export async function queueBuffer(destination,post,asset,env,fetcher=fetch) {
-  const data=await graph('mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }',{input:bufferInput(destination.service,destination.id,post,asset,env.GITHUB_EVENT_NAME==='workflow_dispatch' && env.MARKETING_PUBLISH_FIRST_NOW==='true'?'shareNow':'addToQueue')},env,fetcher);
+  const data=await graph('mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }',{input:bufferInput(destination.service,destination.id,post,asset,env.GITHUB_EVENT_NAME==='workflow_dispatch'?'shareNow':'addToQueue')},env,fetcher);
   if (!data.createPost?.post?.id) throw Error('Buffer declined '+destination.service+' post; inspect dashboard.');
 }
 export async function sendTelegram(id,post,env,fetcher=fetch) {
@@ -109,7 +110,11 @@ export async function sendTelegram(id,post,env,fetcher=fetch) {
 }
 export function campaignDate(env, today) {
   const start=env.MARKETING_START_DATE || today;
-  return liveEvent(env,0) && env.GITHUB_EVENT_NAME==='workflow_dispatch' && dayIndex(start,today)===-1 ? start : today;
+  if(env.GITHUB_EVENT_NAME==='workflow_dispatch'){
+    if(liveEvent(env,0) && dayIndex(start,today)===-1) return start;
+    if(liveEvent(env,1) && dayIndex(start,today)===-1) return new Date(Date.parse(start)+86400000).toISOString().slice(0,10);
+  }
+  return today;
 }
 async function prepare(env) {
   await fs.mkdir(out,{recursive:true});
