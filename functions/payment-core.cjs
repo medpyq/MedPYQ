@@ -1,9 +1,12 @@
 'use strict';
 const {createHmac,timingSafeEqual}=require('node:crypto');
 const PLANS=Object.freeze({
- in_1m:{name:'1 Month',amount:2900,currency:'INR',months:1},
- in_3m:{name:'3 Months',amount:4900,currency:'INR',months:3},
- in_1y:{name:'1 Year',amount:9900,currency:'INR',months:12},
+ in_1m:{name:'1 Month',amount:9900,currency:'INR',months:1},
+ in_3m:{name:'3 Months',amount:24900,currency:'INR',months:3},
+ in_6m:{name:'6 Months',amount:39900,currency:'INR',months:6},
+ in_1y:{name:'1 Year',amount:59900,currency:'INR',months:12},
+ in_2y:{name:'2 Years',amount:99900,currency:'INR',months:24},
+ in_3y:{name:'3 Years',amount:129900,currency:'INR',months:36},
  gl_3m:{name:'3 Months',amount:129,currency:'USD',months:3},
  gl_1y:{name:'1 Year',amount:249,currency:'USD',months:12}
 });

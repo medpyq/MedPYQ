@@ -213,6 +213,7 @@
     <link rel="stylesheet" href="explanation-format.css">
     <link rel="stylesheet" href="./medical-images.css?v=1">
 <link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
+<style>.review-mode .cbt-title{display:flex;flex-direction:column;align-items:flex-start;gap:3px;flex:1}.review-mode-label{font-size:.72rem;color:#f5cb6a;font-weight:600}.review-mode .header-controls{flex-shrink:0}.bookmark-notice{font-size:.8rem;color:#8a4809;margin:4px 12px;line-height:1.4}</style>
 </head>
 <body>
 
@@ -284,6 +285,7 @@
                     </div>
                 </div>
                 
+                <p id="bookmark-notice" class="bookmark-notice" role="status" hidden></p>
                 <div class="question-content">
                     <div id="q-stem" style="font-weight:600;">Loading...</div>
                     <div id="q-img-container"></div>
@@ -387,6 +389,7 @@
         import {fmgeTestId, storageKey, remainingSeconds, validExam, sameQuestionOrder, restoreAnswers} from './app-core.mjs';
         import {readExamCorrections,refreshCorrections,canonicalSubject,readHandoff,handoffKey} from './question-sync.mjs';
         import {questionRefId} from './fmge-ids.mjs';
+        import {indexEntries} from './study-index.mjs';
         import {studyMembership} from "./roles.mjs";
         import {validDemo,demoTestId} from "./free-access.mjs";
         import {loadProtectedPaper} from './protected-papers.mjs';
@@ -635,11 +638,10 @@
             document.getElementById('test-timer').style.display = 'none';
             const submitBtn = document.getElementById('btn-top-submit');
             if(submitBtn) {
-                submitBtn.innerText = 'Exit Review';
-                submitBtn.style.background = '#22c55e'; // Green exit button
+                submitBtn.innerText = 'Exit';submitBtn.setAttribute('aria-label','Exit review');
                 submitBtn.onclick = () => { window.location.href = 'index.html'; };
             }
-            document.getElementById('test-header-title').innerHTML = `${config.title} <span style="background:var(--gold); color:var(--blue); padding:3px 8px; border-radius:6px; font-size:0.75rem; font-weight:900; margin-left:10px; text-transform:uppercase;">Review Mode</span>`;
+            const title=document.getElementById('test-header-title');title.textContent=config.title;const mode=document.createElement('small');mode.className='review-mode-label';mode.textContent='Review mode';title.append(mode);
 
             // Adjust Footer
             const leftFooter = document.getElementById('cbt-left-footer');
@@ -816,7 +818,9 @@
             const textEl = document.getElementById('bookmark-text');
             const isSaved = window.userBookmarks.includes(q.uid);
 
-            btn.style.opacity = '0.5';
+            if(btn.disabled)return;btn.disabled=true;btn.style.opacity='0.5';
+            const notice=document.getElementById('bookmark-notice');notice.hidden=true;
+            const message=text=>{notice.textContent=text;notice.hidden=false;};
 
             try {
                 if (isSaved) {
@@ -827,14 +831,25 @@
                 } else {
                     const nextReview = window.calculateNextReviewDate();
                     
-                    // Safely extract subject
                     const tags=(Array.isArray(q.subject)?q.subject:[q.subject]).flatMap(t=>String(t||'').split(/[,;]/));
-                    const subjectStr=canonicalSubject(q.bankSubject)||tags.map(canonicalSubject).find(Boolean);
-                    if(!subjectStr) { alert('This question has no valid bank subject. Bookmark it from the QBank.');return; }
-                    
-                    // SAFELY EXTRACT EXAM (This is what caused the crash)
-                    let safeExam = config.exam || window.examType || 'neet-pg';
-                    
+                    let subjectStr=canonicalSubject(q.bankSubject)||tags.map(canonicalSubject).find(Boolean);
+                    const safeExam=String(config.exam||window.examType||'neet-pg').toLowerCase();
+                    if(!validExam(safeExam)){message('This question could not be linked to a question bank.');return;}
+                    if(!subjectStr&&!config.demo){
+                        message('Finding this question in QBank…');
+                        const index=(await get(ref(db,'question_banks/'+safeExam+'/__study_index'))).val()||{};
+                        for(const [subject,record] of Object.entries(index)){
+                            if(!canonicalSubject(subject))continue;
+                            const entries=indexEntries(record)||[];
+                            for(const e of entries.filter(e=>e.uid===q.uid||e.q===q.q)){
+                                const actual=(await get(ref(db,'question_banks/'+safeExam+'/'+subject+'/'+e.key))).val();
+                                if(actual&&questionRefId(actual)===q.uid){subjectStr=subject;break;}
+                            }
+                            if(subjectStr)break;
+                        }
+                    }
+                    if(!subjectStr){message('This question is not linked to a QBank subject yet. It cannot be saved to Active Recall.');return;}
+                    if(auth.currentUser?.uid!==user.uid)return;
                     await set(ref(db, `users/${user.uid}/bookmarks/${q.uid}`), { 
                         exam: safeExam.toLowerCase(), 
                         subject: subjectStr.toLowerCase(), 
@@ -842,15 +857,15 @@
                         next_review_date: nextReview 
                     });
                     
-                    window.userBookmarks.push(q.uid);
+                    window.userBookmarks.push(q.uid);notice.hidden=true;
                     btn.classList.add('saved');
                     textEl.innerText = 'Saved';
                 }
             } catch (e) {
                 console.error("Bookmark error", e);
-                alert("Failed to save to Active Recall.");
+                message("Could not save to Active Recall. Please try again.");
             } finally {
-                btn.style.opacity = '1';
+                btn.style.opacity = '1';btn.disabled=false;
             }
         };
 

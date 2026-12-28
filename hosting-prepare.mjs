@@ -32,6 +32,8 @@ const clientFiles = [
   "medical-images.css",
   "medical-images.js",
   "medpyq-gateway.mjs",
+  "medpyq-select.css",
+  "medpyq-select.js",
   "medpyq-touch.css",
   "medpyq-touch.js",
   "neet-pg.html",

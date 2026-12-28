@@ -544,6 +544,7 @@ body.account-open{overflow:hidden}
 .fmge-status.partial{color:#92400e;background:#fff3d5}
 .fmge-status.unavailable{color:#64748b;background:#edf0f4}
 </style>
+<link rel="stylesheet" href="medpyq-select.css?v=1"><script defer src="medpyq-select.js?v=1"></script>
 </head>
 <body>
     <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
@@ -1364,7 +1365,7 @@ body.account-open{overflow:hidden}
         
         window.navigateToSubject = function(subject) {
             if (!navigator.onLine) { showOfflineScreen(); return; }
-            if (window.isUserPro !== true) { document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
+            if (window.isUserPro !== true) { if(window.membershipPending?.())return;document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
             const currentExam = localStorage.getItem('selectedExam') || 'NEET-PG';
             const formattedSubject = subject.toLowerCase().replace(/\s+/g, '-');
             window.location.href = `viewer.html?exam=${currentExam}&subject=${formattedSubject}`;
@@ -1372,7 +1373,7 @@ body.account-open{overflow:hidden}
         
         window.navigateToTest = function(testFile, reviewId = null) {
             if (!navigator.onLine) { showOfflineScreen(); return; }
-            if (window.isUserPro !== true) { document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
+            if (window.isUserPro !== true) { if(window.membershipPending?.())return;document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
             
             let url = `test-engine.html?testFile=${testFile}`;
             if(reviewId) url += `&reviewId=${reviewId}`;
@@ -1440,6 +1441,15 @@ body.account-open{overflow:hidden}
         const auth = getAuth(app);
         const db = getDatabase(app);
         const gateOverlay=document.getElementById('auth-overlay');
+        function withDeadline(p,ms=10000){let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Request timed out')),ms);})]).finally(()=>clearTimeout(timer));}
+        window.membershipPending=()=>{
+            if(window.isUserPro!==null||(!auth.currentUser&&window.currentUserUid===null))return false;
+            let box=document.getElementById('membership-notice');
+            if(!box){box=document.createElement('aside');box.id='membership-notice';box.setAttribute('role','status');box.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:99999;background:#102b52;color:white;padding:12px 16px;border-radius:12px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 20px #0003';document.body.append(box);}
+            box.replaceChildren(document.createTextNode(window.membershipCheckFailed?'Could not verify access. Please retry.':'Checking your membership…'));
+            if(window.membershipCheckFailed){const retry=document.createElement('button');retry.textContent='Retry';retry.type='button';retry.onclick=()=>location.reload();box.append(retry);}
+            return true;
+        };
         const gatedElements=new Set();
         function setAuthGate(state){
             if(state){
@@ -1454,7 +1464,7 @@ body.account-open{overflow:hidden}
         }
         const tour=createTour({dialog:document.getElementById('medpyq-tour'),currentUser:()=>auth.currentUser,read:async uid=>(await get(ref(db,'users/'+uid+'/preferences/onboardingV2'))).val(),write:(uid,record)=>set(ref(db,'users/'+uid+'/preferences/onboardingV2'),record)});
         window.replayMedpyqTour=()=>tour.replay();
-        window.openRecallFromHome=()=>{if(!auth.currentUser){window.authApp.open();return;}if(window.isUserPro!==true){document.getElementById('pro-paywall-overlay').style.display='flex';return;}location.href='recall-engine.html';};
+        window.openRecallFromHome=()=>{if(!auth.currentUser){window.authApp.open();return;}if(window.isUserPro!==true){if(window.membershipPending?.())return;document.getElementById('pro-paywall-overlay').style.display='flex';return;}location.href='recall-engine.html';};
         gateOverlay.addEventListener('keydown',event=>{const action=document.getElementById('btn-action-primary');if(action&&event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();action.click();}});
         
         import("https://www.gstatic.com/firebasejs/11.0.2/firebase-analytics.js")
@@ -1593,7 +1603,7 @@ body.account-open{overflow:hidden}
         }
         window.authApp = {
             mode: 'login',
-            open: function() { if(document.body.dataset.authGate==='pending')return; document.getElementById('auth-overlay').style.display = 'flex'; this.renderUI(); },
+            open: function() { if(window.membershipPending?.())return; document.getElementById('auth-overlay').style.display = 'flex'; this.renderUI(); },
             close: function() { if(document.body.hasAttribute('data-auth-gate'))return; clearAccountPage();document.getElementById('auth-overlay').style.display = 'none';this.mode = 'login'; },
             toggleMode: function(newMode) { this.mode = newMode; this.renderUI(); },
             showError: function(msg) { const el = document.getElementById('auth-error-msg'); if(el) { el.innerText = msg; el.style.display = 'block'; } else { alert(msg); } },
@@ -1706,7 +1716,7 @@ body.account-open{overflow:hidden}
         }
         function testAttempt(history,id){return history.find(h=>h.testFile===id&&/^[A-Za-z0-9_-]+$/.test(h.id));}
         function testStatus(entry,history){return savedTestOnDevice(entry.id)?'resume':testAttempt(history,entry.id)?'done':'new';}
-        function openLockedTest(){document.getElementById('pro-paywall-overlay').style.display='flex';}
+        function openLockedTest(){if(window.membershipPending?.())return;document.getElementById('pro-paywall-overlay').style.display='flex';}
         async function renderDemoCard(historyArr,version,examLabel){
             const slot=document.getElementById('test-demo-slot');slot.replaceChildren();
             slot.hidden=true;
@@ -1744,11 +1754,11 @@ body.account-open{overflow:hidden}
                 const attempt=testAttempt(testCatalogHistory,entry.id),card=document.createElement('article');card.className='test-card';
                 const info=document.createElement('div');info.className='test-card-info';
                 const copy=document.createElement('div'),title=document.createElement('h4'),meta=document.createElement('p');title.className='test-card-name';title.textContent=entry.title;meta.className='test-meta';const count=entry.fmge?fmgeCount(entry.id):entry.count;meta.textContent=entry.fmge?(count===null?'Previous-year paper · +1 / 0':count===0?'Not available yet':count+' MCQs · '+count+' min · +1 / 0'):entry.count+' MCQs · '+entry.time+' min';copy.append(title,meta);if(entry.fmge&&count!==null){const tag=document.createElement('span');tag.className='fmge-status '+(count===150?'complete':count===0?'unavailable':'partial');tag.textContent=count===150?'Complete':count===0?'Coming soon':'Partial paper';copy.append(tag);}info.append(copy);
-                if(!pro||state!=='new'){const badge=document.createElement('span');badge.className='test-state '+(!pro?'locked':state);badge.textContent=!pro?'PRO · Locked':state==='resume'?'In progress':'Completed';info.append(badge);}
+                if(window.isUserPro===null&&uid){const badge=document.createElement('span');badge.className='test-state';badge.textContent='Checking access';info.append(badge);}else if(!pro||state!=='new'){const badge=document.createElement('span');badge.className='test-state '+(!pro?'locked':state);badge.textContent=!pro?'PRO · Locked':state==='resume'?'In progress':'Completed';info.append(badge);}
                 card.append(info);const actions=document.createElement('div');actions.className='test-actions';
                 const start=(button,reviewId)=>entry.fmge?window.startLiveFmgePaper(button,entry.session,entry.part,reviewId):window.navigateToTest(entry.file,reviewId);
                 if(entry.fmge&&count===0&&!attempt){const button=testAction('Coming soon',()=>{});button.disabled=true;actions.append(button);}
-                else if(!pro)actions.append(testAction(uid?'Unlock test':'Unlock with Pro',openLockedTest));
+                else if(!pro)actions.append(testAction(window.isUserPro===null&&uid?'Check access':uid?'Unlock test':'Unlock with Pro',openLockedTest));
                 else{
                     if(attempt)actions.append(testAction('Review',button=>start(button,attempt.id),true));
                     const action=testAction(state==='resume'?'Resume':attempt?'Reattempt':'Start test',button=>start(button));if(entry.fmge&&count===0)action.disabled=true;actions.append(action);
@@ -1774,7 +1784,7 @@ body.account-open{overflow:hidden}
 
         window.startLiveFmgePaper = async function(btn, session, part = 1, reviewId = null) {
             if (part !== 1 && part !== 2) return;
-            if (window.isUserPro !== true || !auth.currentUser) { document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
+            if (window.isUserPro !== true || !auth.currentUser) { if(window.membershipPending?.())return;document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
             const uid = auth.currentUser.uid;
             const originalLabel = btn.textContent;
             btn.disabled = true; btn.textContent = 'Loading questions...';
@@ -1957,20 +1967,22 @@ body.account-open{overflow:hidden}
             if(!user&&document.getElementById('account-dashboard')){window.authApp.mode='login';window.authApp.renderUI();}
             if(user&&!user.email){await signOut(auth);return;}
             tour.invalidate();
-            setAuthGate(user?'pending':null);
+            setAuthGate(null);
             document.getElementById('guest-welcome').style.display=user?'none':'flex';
             document.getElementById('home-pro-banner').hidden=!!user;
-            if(user) document.getElementById('auth-box-content').innerHTML='<div class="auth-brand">MedPYQ</div><h2>Opening your account…</h2><p role="status">Checking your membership.</p><button class="btn-secondary" onclick="location.reload()">Retry connection</button>';
+            if(user){updateSidebarDisplay(user.displayName||user.email.split('@')[0],'Member','Checking membership');}
             watchAdminPayments(user);
             reads.clear(); performanceRequest++;
             qotdLoadedKey=null;qotdRequest++;window.qotdData=null;window.qotdAnswered=false;
             window.isUserPro = null;
             window.isPlusUser = false;
+            window.membershipCheckFailed=false;
             const loginBtn = document.getElementById('paywall-btn-login');
             const payBtn = document.getElementById('paywall-btn-pay');
             const adminFab = document.getElementById('admin-fab');
             if (user) {
-                window.currentUserUid = user.uid; 
+                window.currentUserUid = user.uid;
+                window.loadInlineQOTD?.(); 
                 
                 let localSessionId = localStorage.getItem('medpyq_session_id');
                 if (!localSessionId) {
@@ -2025,9 +2037,10 @@ body.account-open{overflow:hidden}
                     else if(!isAdminUser(user)&&Notification.permission==='default')Notification.requestPermission().then(value=>{if(value==='granted')return registerPaymentNotifications(user);}).catch(()=>{});
                 }
                 let membership={admin:false,pro:false,plus:false,grant:null};
-                try{membership=await studyMembership(user,async path=>(await get(ref(db,path))).val());}
-                catch(err){console.error('Membership verification failed',err);}
-                if(auth.currentUser?.uid!==user.uid)return;
+                try{membership=await withDeadline(studyMembership(user,async path=>(await get(ref(db,path))).val()),15000);}
+                catch(err){if(epoch!==sessionEpoch)return;console.error('Membership verification failed',err);window.membershipCheckFailed=true;updateSidebarDisplay(displayName,'Member','Access check unavailable');if(document.getElementById('membership-notice'))window.membershipPending();return;}
+                if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
+                document.getElementById('membership-notice')?.remove();
                 isPro=membership.pro;
                 accountMembership=membership;
                 window.isUserPro=isPro;window.isPlusUser=membership.plus;
@@ -2051,6 +2064,7 @@ body.account-open{overflow:hidden}
                 setAuthGate(null);if(new URLSearchParams(location.search).get('account')==='1'){window.authApp.open();}else tour.maybeOpen(user.uid);
             } else {
                 window.isUserPro = false;
+                document.getElementById('membership-notice')?.remove();
                 window.currentUserUid = null;
                 if(adminFab) adminFab.style.display = "none";
                 updateSidebarDisplay('Guest','Guest','Explore freely'); updateExamUI();
@@ -2217,7 +2231,7 @@ body.account-open{overflow:hidden}
         };
 
         window.openCustomQuizModal = function() {
-            if (window.isUserPro !== true) { document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
+            if (window.isUserPro !== true) { if(window.membershipPending?.())return;document.getElementById('pro-paywall-overlay').style.display = 'flex'; return; }
             
             const subs = selectedExam === 'UPSC-CMS' ? ['Medicine','Pediatrics','Surgery','OBG','CFM'] : ['Anatomy','Physiology','Biochemistry','Pharmacology','Microbiology','Pathology','FMT','CFM','ENT','Ophthalmology','Medicine','Surgery','OBG','Pediatrics','Orthopaedics','Psychiatry','Dermatology','Anesthesiology','Radiology'];
             
@@ -2335,13 +2349,14 @@ body.account-open{overflow:hidden}
         window.qotdData = null;
         window.qotdAnswered = false;
 
-        let qotdRequest = 0, qotdLoadedKey=null;
+        let qotdRequest = 0, qotdLoadedKey=null,qotdPending=null;
         window.loadInlineQOTD = async function() {
             if(!auth.currentUser||!document.getElementById('view-home').classList.contains('active'))return;
             const exam=selectedExam,uid=auth.currentUser.uid;
             const key=exam+':'+dayKey();
             if(qotdLoadedKey===key&&window.qotdData)return;
-            const request=++qotdRequest;
+            if(qotdPending?.key===key&&qotdPending.uid===uid&&qotdPending.request===qotdRequest)return;
+            const request=++qotdRequest;qotdPending={key,uid,request};
             const current = () => request === qotdRequest && exam === selectedExam && auth.currentUser?.uid === uid;
             const loading = document.getElementById('qotd-loading');
             window.qotdData = null; window.qotdAnswered = false;
@@ -2357,16 +2372,17 @@ body.account-open{overflow:hidden}
             loading.textContent = 'Loading today’s question…';
             try {
                 let publicRecord=null;
-                try{publicRecord=(await get(ref(db,'public_qotd/'+exam.toLowerCase()+'/'+dayKey()))).val();}catch(err){console.debug('Public daily question unavailable',err);}
+                try{publicRecord=JSON.parse(sessionStorage.getItem('medpyq-public-qotd:'+key)||'null');}catch{}
+                if(!validDaily(publicRecord,exam.toLowerCase())){publicRecord=(await withDeadline(get(ref(db,'public_qotd/'+exam.toLowerCase()+'/'+dayKey())))).val();if(validDaily(publicRecord,exam.toLowerCase()))try{sessionStorage.setItem('medpyq-public-qotd:'+key,JSON.stringify(publicRecord));}catch{}}
                 if(!current())return;
                 if(validDaily(publicRecord,exam.toLowerCase())){window.qotdData={...publicRecord.question};}
                 else if(uid&&window.isUserPro===true){
                 const bankRef=ref(db,`question_banks/${exam.toLowerCase()}/medicine`);
                 const dayOfYear=Math.floor((Date.now()-new Date(new Date().getFullYear(),0,0))/86400000);
-                let snap=await get(query(bankRef,orderByKey(),startAt(String(dayOfYear)),limitToFirst(1)));
+                let snap=await withDeadline(get(query(bankRef,orderByKey(),startAt(String(dayOfYear)),limitToFirst(1))));
                 let numeric=false;
                 snap.forEach(child=>{numeric=/^\d+$/.test(child.key);});
-                if(!numeric)snap=await get(query(bankRef,orderByKey(),limitToFirst(31)));
+                if(!numeric)snap=await withDeadline(get(query(bankRef,orderByKey(),limitToFirst(31))));
                 if(!current()) return;
                 const data = snap.val();
                 
@@ -2377,7 +2393,7 @@ body.account-open{overflow:hidden}
                     const qotdIndex = dayOfYear % qs.length;
                     window.qotdData = qs[qotdIndex];
                     try {
-                        const overrides=(await get(ref(db,'question_edits/medicine/overrides'))).val()||{};
+                        const overrides=(await withDeadline(get(ref(db,'question_edits/medicine/overrides')))).val()||{};
                         if(!current()) return;
                         window.qotdData=applyCorrection(window.qotdData,correctionFor(window.qotdData,exam.toLowerCase(),Object.entries(overrides).map(([id,edit])=>({id,edit}))));
                     } catch(err) { if(!current()) return; console.warn('Daily question correction unavailable',err); }
@@ -2415,7 +2431,7 @@ body.account-open{overflow:hidden}
                 if (!current()) return;
                 loading.textContent = "Could not load today's question. ";
                 const retry = document.createElement('button'); retry.textContent='Retry'; retry.onclick=window.loadInlineQOTD; loading.appendChild(retry);
-            }
+            }finally{if(qotdPending?.request===request)qotdPending=null;}
         };
 
         window.selectQOTD = function(selectedLetter) {
