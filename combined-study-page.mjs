@@ -89,7 +89,7 @@ $('load').onclick=async()=>{
  $('sync-notice').textContent=result.connectionError||'Link study progress with the same verified email.';
  if(!result.linked&&selection.sources.some(s=>s.startsWith('prof:')))$('source-panel').open=true;
  applyFilters();
- }catch(e){if(v===version)$('source-status').textContent='Unable to load: '+e.message;}finally{if(v===version){$('load').disabled=false;$('source-status').setAttribute('aria-busy','false');}}
+ }catch(e){if(v===version){$('source-status').textContent='Unable to load: '+e.message;$('source-panel').open=true;$('filters').hidden=true;$('open-panel').hidden=true;}}finally{if(v===version){$('load').disabled=false;$('source-status').setAttribute('aria-busy','false');}}
 };
 function updateSourceSummary(){const n=selected('colleges').length,m=selected('exams').length;$('source-summary').textContent=`${n} college${n===1?'':'s'} · ${m} entrance exam${m===1?'':'s'}`;$('college-count').textContent=n+' selected';$('exam-count').textContent=m+' selected';}
 function filterColleges(){const query=$('college-search').value.trim().toLowerCase();for(const row of $('colleges').querySelectorAll('label'))row.hidden=!!query&&!row.textContent.toLowerCase().includes(query);}

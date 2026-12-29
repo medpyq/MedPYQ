@@ -13,6 +13,15 @@ export function renderChapterPicker(host,groups,{questions=[],selected=[],config
  search.oninput=()=>{const needle=search.value.trim().toLowerCase();let found=false;for(const d of picker.querySelectorAll('details')){let any=false;const unit=d.querySelector('summary').textContent.toLowerCase();for(const row of d.querySelectorAll('.curriculum-row')){row.hidden=!!needle&&!unit.includes(needle)&&!row.textContent.toLowerCase().includes(needle);if(!row.hidden)any=true;}d.hidden=!any;if(any&&needle)d.open=true;if(any)found=true;}no.hidden=found;};host.replaceChildren(picker);syncParents(picker);return picker;
 }
 export function syncParents(root=document){for(const d of root.querySelectorAll('.curriculum-group')){const p=d.querySelector('.curriculum-parent'),all=[...d.querySelectorAll('.curriculum-row input')],n=all.filter(b=>b.checked).length;if(p){p.checked=!!all.length&&n===all.length;p.indeterminate=n>0&&n<all.length;}}}
-export function refreshCounts(root,questions,kind='chapter'){const counts=countPairs(questions);for(const n of root.querySelectorAll('[data-picker-kind=+kind+] [data-chapter-count]'))n.textContent=String(counts.pairs.get(n.dataset.unitCount+'\u0000'+n.dataset.chapterCount)||0);for(const d of root.querySelectorAll('[data-picker-kind=+kind+] .curriculum-group')){const n=d.querySelector('summary .curriculum-count'),unit=d.dataset.unit;if(n)n.textContent=String(counts.units.get(unit)||0);}}
+export function refreshCounts(root,questions,kind='chapter'){
+ const counts=countPairs(questions);
+ // Avoid constructing CSS selectors from dynamic values; isolate each picker by its dataset.
+ const pickers=[...(root.matches?.('.curriculum-picker')?[root]:[]),...root.querySelectorAll('.curriculum-picker')];
+ for(const picker of pickers){
+  if(picker.dataset.pickerKind!==kind)continue;
+  for(const n of picker.querySelectorAll('[data-chapter-count]'))n.textContent=String(counts.pairs.get(n.dataset.unitCount+'\u0000'+n.dataset.chapterCount)||0);
+  for(const d of picker.querySelectorAll('.curriculum-group')){const n=d.querySelector('summary .curriculum-count');if(n)n.textContent=String(counts.units.get(d.dataset.unit)||0);}
+ }
+}
 
 export function examQuestions(questions){return questions.map(q=>({...q,chapterGroups:[{unit:q.year?.includes(' · ')?q.year.split(' · ')[0]:'Exam years',chapter:q.year||'Unknown'}]}));}
