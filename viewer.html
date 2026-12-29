@@ -2822,17 +2822,6 @@
             const safeActivePos = Math.min(Math.max(0, activePos), total - 1);
             window.deckState.fanPosMap[deckKey] = safeActivePos;
 
-            const leftCount = safeActivePos;
-            const rightCount = total - 1 - safeActivePos;
-
-            const leftMaxAngle = Math.min(32, leftCount * 10);
-            const leftAngleStep = leftCount > 0 ? leftMaxAngle / leftCount : 0;
-            const leftShiftStep = leftCount > 0 ? Math.min(18, 70 / leftCount) : 0;
-
-            const rightMaxAngle = Math.min(32, rightCount * 10);
-            const rightAngleStep = rightCount > 0 ? rightMaxAngle / rightCount : 0;
-            const rightShiftStep = rightCount > 0 ? Math.min(18, 70 / rightCount) : 0;
-
             const cleanTopicBadge = (topicTitle && topicTitle !== 'Linked Concept')
                 ? `<div style="font-size:9.5px; font-weight:800; color:#0369a1; background:#e0f2fe; padding:2px 7px; border-radius:4px; margin-bottom:4px; display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><i class="fas fa-tag" style="font-size:8px; margin-right:3px;"></i>${topicTitle}</div>`
                 : '';
@@ -2851,17 +2840,10 @@
                 let transformRule = 'translate3d(0px, 0px, 0px) rotate(0deg) scale(1)';
                 let zIdx = 100;
 
-                if (offset < 0) {
-                    const rot = -(d * leftAngleStep).toFixed(2);
-                    const tx = -(d * leftShiftStep).toFixed(2);
-                    const ty = (d * 3).toFixed(2);
-                    transformRule = `rotate(${rot}deg) translateX(${tx}px) translateY(${ty}px)`;
-                    zIdx = 100 - d;
-                } else if (offset > 0) {
-                    const rot = (d * rightAngleStep).toFixed(2);
-                    const tx = (d * rightShiftStep).toFixed(2);
-                    const ty = (d * 3).toFixed(2);
-                    transformRule = `rotate(${rot}deg) translateX(${tx}px) translateY(${ty}px)`;
+                if (offset !== 0) {
+                    const wing = Math.min(d,4);
+                    const sign = Math.sign(offset);
+                    transformRule = `translate3d(${sign*wing*9}px,${wing*6}px,0) rotate(${sign*wing*2.25}deg)`;
                     zIdx = 100 - d;
                 }
 
@@ -2962,20 +2944,10 @@
             const deckKey = stageEl.getAttribute('data-deck-key');
             window.deckState.fanPosMap[deckKey] = safePos;
 
-            const leftCount = safePos;
-            const rightCount = total - 1 - safePos;
-
-            const leftMaxAngle = Math.min(32, leftCount * 10);
-            const leftAngleStep = leftCount > 0 ? leftMaxAngle / leftCount : 0;
-            const leftShiftStep = leftCount > 0 ? Math.min(18, 70 / leftCount) : 0;
-
-            const rightMaxAngle = Math.min(32, rightCount * 10);
-            const rightAngleStep = rightCount > 0 ? rightMaxAngle / rightCount : 0;
-            const rightShiftStep = rightCount > 0 ? Math.min(18, 70 / rightCount) : 0;
-
             pattis.forEach((cardEl, idx) => {
                 const offset = idx - safePos;
                 const d = Math.abs(offset);
+                if(d>4)return; // Hidden distant cards are laid out when they enter the visible fan.
                 const qid = cardEl.getAttribute('data-qid');
                 const resolvedCard=combinedMode?window.resolveQuestionByQid(qid):null;
                 const wingId=resolvedCard?escapeText(displayQuestionId(resolvedCard)):qid;
@@ -2984,17 +2956,10 @@
                 let transformRule = 'translate3d(0px, 0px, 0px) rotate(0deg) scale(1)';
                 let zIdx = 100;
 
-                if (offset < 0) {
-                    const rot = -(d * leftAngleStep).toFixed(2);
-                    const tx = -(d * leftShiftStep).toFixed(2);
-                    const ty = (d * 3).toFixed(2);
-                    transformRule = `rotate(${rot}deg) translateX(${tx}px) translateY(${ty}px)`;
-                    zIdx = 100 - d;
-                } else if (offset > 0) {
-                    const rot = (d * rightAngleStep).toFixed(2);
-                    const tx = (d * rightShiftStep).toFixed(2);
-                    const ty = (d * 3).toFixed(2);
-                    transformRule = `rotate(${rot}deg) translateX(${tx}px) translateY(${ty}px)`;
+                if (offset !== 0) {
+                    const wing = Math.min(d,4);
+                    const sign = Math.sign(offset);
+                    transformRule = `translate3d(${sign*wing*9}px,${wing*6}px,0) rotate(${sign*wing*2.25}deg)`;
                     zIdx = 100 - d;
                 }
 
@@ -3056,12 +3021,13 @@
                 const style = document.createElement('style');
                 style.id = 'tp-study-panel-styles';
                 style.textContent = `
-.tp-parent-overlay.tp-study-panel {position:absolute!important; inset-inline:0; top:var(--tp-overlay-top,0px); margin:0!important; width:100%; min-width:0; box-sizing:border-box; overflow:hidden!important; display:flex!important; gap:10px; z-index:30!important; animation:none!important; background:transparent!important; border:none!important; box-shadow:none!important; }
-.tp-study-panel .tp-fan-stage {width:100%; max-width:480px; height:auto!important; min-height:0; margin:18px auto 12px; padding:10px 0 18px; overflow:visible!important; touch-action:pan-y; box-sizing:border-box;}
-.tp-study-panel .tp-patti {box-sizing:border-box; width:min(76%, 270px); height:auto; min-height:360px; padding:14px; transform-origin:50% 95%; overflow:hidden; position:absolute; top:10px; bottom:18px; left:max(12%,calc(50% - 135px)); transition:transform .30s cubic-bezier(.22,1,.36,1),opacity .2s; }
+.tp-parent-overlay.tp-study-panel {position:absolute!important; inset-inline:0; top:var(--tp-overlay-top,0px); margin:0!important; width:100%; min-width:0; box-sizing:border-box; overflow:visible!important; display:flex!important; gap:10px; z-index:30!important; animation:none!important; background:transparent!important; border:none!important; box-shadow:none!important; }
+.tp-study-panel .tp-fan-stage {width:calc(100% - 16px); max-width:480px; height:auto!important; min-height:0; margin:18px auto 12px; padding:10px 0 38px; overflow:visible!important; touch-action:pan-y; box-sizing:border-box;}
+.tp-study-panel .tp-patti {box-sizing:border-box; width:min(72%, 270px); height:auto; min-height:360px; padding:14px; transform-origin:50% 50%; overflow:hidden; position:absolute; top:10px; bottom:38px; left:max(14%,calc(50% - 135px)); transition:transform .30s cubic-bezier(.22,1,.36,1),opacity .2s; }
 .tp-study-panel .tp-patti.tp-active {position:relative; top:auto; bottom:auto; left:auto; min-height:360px; }
 .tp-study-panel .tp-patti[data-tp-far="true"] {visibility:hidden; pointer-events:none;}
 .tp-study-panel .tp-patti.tp-dragging {transition:none!important; cursor:grabbing;}
+.tp-study-panel .tp-fan-stage.tp-spinning .tp-patti {transition:transform .075s cubic-bezier(.2,.8,.4,1),opacity .08s;}
 .tp-study-panel .tp-patti > div:last-child {height:auto!important; flex:1; min-width:0; gap:8px;}
 .tp-study-panel .tp-center-opts {flex:1 0 auto; justify-content:center; gap:5px;}
 .tp-study-panel .tp-center-opts:empty {display:none;}
@@ -3070,7 +3036,7 @@
 .tp-study-panel .tp-exam-pill {white-space:normal; text-align:center; overflow-wrap:anywhere; line-height:1.35;}
 .tp-study-panel .tp-center-bottom {margin-top:3px;}
 .tp-study-panel .tp-empty-fan-box {min-height:0; padding:12px; height:auto;}
-.tp-study-panel .tp-admin-extended-section {box-sizing:border-box; min-width:0; overflow:hidden!important; background:transparent!important; border:0!important; box-shadow:none!important;}
+.tp-study-panel .tp-admin-extended-section {box-sizing:border-box; min-width:0; overflow:visible!important; background:transparent!important; border:0!important; box-shadow:none!important;}
 .tp-study-panel .tp-fan-controls,.tp-study-panel .tp-panel-head {display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; max-width:480px; margin:auto; box-sizing:border-box; }
 .tp-study-panel .tp-fan-controls {padding:0 12px 10px; font-size:12px; font-weight:700;}
 .tp-study-panel .tp-panel-head {padding:0 12px; font-size:13px; font-weight:800; justify-content:flex-end;}
@@ -3078,10 +3044,11 @@
 .tp-study-panel .tp-fan-controls button:disabled {opacity:.35; cursor:default;}
 .tp-study-panel .tp-patti:focus-visible {outline:3px solid #0ea5e9; outline-offset:3px;}
 .tp-overlay-host {position:relative!important;}
+#ud-card-area:has(.tp-overlay-host) {overflow-x:hidden;}
 .tp-overlay-host > :not(.tp-study-panel):not(.ud-card-top):not(.ud-topic-dims-bar):not(.mpp-topic-dims-bar) {pointer-events:none!important;}
 /* The original question stays in its normal layout and retains its color and opacity. */
-@media(max-width:360px){.tp-study-panel .tp-patti{width:80%;left:10%;padding:10px;min-height:340px}.tp-study-panel .tp-patti.tp-active{left:auto;min-height:340px}}
-@media(prefers-reduced-motion:reduce){.tp-study-panel .tp-patti{transition:none!important}}
+@media(max-width:360px){.tp-study-panel .tp-patti{width:72%;left:14%;padding:10px;min-height:340px}.tp-study-panel .tp-patti.tp-active{left:auto;min-height:340px}}
+@media(prefers-reduced-motion:reduce){.tp-study-panel .tp-patti,.tp-study-panel .tp-fan-stage.tp-spinning .tp-patti{transition:none!important}}
 `;
                 document.head.append(style);
             }
@@ -3135,7 +3102,7 @@
                 const sync = () => {
                     cards.forEach((card,i) => {
                         card.classList.toggle('tp-active', i === pos);
-                        card.dataset.tpFar = String(Math.abs(i-pos)>3);
+                        card.dataset.tpFar = String(Math.abs(i-pos)>4);
                         card.tabIndex = i === pos ? 0 : -1;
                         card.setAttribute('role','button');
                         card.setAttribute('aria-label','Open question '+card.dataset.qid);
@@ -3149,18 +3116,41 @@
                     if (n < 0 || n >= cards.length || n === pos) return;
                     pos = n; window.TP_updateStageActiveCard(stage,pos); sync();
                 };
+                let momentumTimer=null;
+                const stopMomentum = () => {
+                    if(momentumTimer!==null)clearTimeout(momentumTimer);
+                    momentumTimer=null;
+                    stage.classList.remove('tp-spinning');
+                };
+                const glide = target => {
+                    stopMomentum();
+                    target=Math.max(0,Math.min(cards.length-1,target));
+                    if(target===pos)return;
+                    if(Math.abs(target-pos)===1||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){
+                        move(target);return;
+                    }
+                    stage.classList.add('tp-spinning');
+                    const tick = () => {
+                        if(panel.isConnected===false){stopMomentum();return;}
+                        move(pos+Math.sign(target-pos));
+                        if(pos===target){stopMomentum();return;}
+                        momentumTimer=setTimeout(tick,65);
+                    };
+                    tick();
+                };
                 const open = card => {
                     if (!card?.dataset.qid) return;
+                    stopMomentum();
                     restoreBackground();
                     window.deckState.overrideQid = card.dataset.qid;
                     window.deckState.fanViewOpen = false;
                     window.UD_renderCard(false);
                 };
-                prev.addEventListener('click',()=>move(pos-1));
-                next.addEventListener('click',()=>move(pos+1));
+                prev.addEventListener('click',()=>{stopMomentum();move(pos-1);});
+                next.addEventListener('click',()=>{stopMomentum();move(pos+1);});
                 stage.addEventListener('keydown',e=>{
                     if (e.key==='ArrowLeft' || e.key==='ArrowRight') {
-                        e.preventDefault(); move(pos+(e.key==='ArrowRight'?1:-1));cards[pos].focus();
+                        e.preventDefault(); stopMomentum(); move(pos+(e.key==='ArrowRight'?1:-1));cards[pos].focus();
                     } else if(e.key==='Enter'||e.key===' '){e.preventDefault();open(cards[pos]);}
                 });
                 let drag=null;
@@ -3173,9 +3163,12 @@
                     drag=null;
                 };
                 const begin = (id,x,y,kind) => {
+                    stopMomentum();
                     reset();
+                    suppressUntil=0;
                     const card=cards[pos];
-                    drag={id,x,y,time:performance.now(),card,baseTransform:card.style.transform||'',direction:null,dx:0,kind};
+                    const now=performance.now();
+                    drag={id,x,y,time:now,samples:[{x,t:now}],card,baseTransform:card.style.transform||'',direction:null,dx:0,kind};
                 };
                 const track = (x,y,e) => {
                     if(!drag)return;
@@ -3184,6 +3177,10 @@
                         drag.direction=Math.abs(dx)>Math.abs(dy)?'horizontal':'vertical';
                     if(drag.direction!=='horizontal')return;
                     drag.dx=dx;
+                    const now=performance.now();
+                    const samples=drag.samples;
+                    if(samples.at(-1).t!==now||samples.at(-1).x!==x)samples.push({x,t:now});
+                    while(samples.length>2&&samples[1].t<now-120)samples.shift();
                     const boundary=(dx>0&&pos===0)||(dx<0&&pos===cards.length-1);
                     const shift=Math.max(-190,Math.min(190,dx*(boundary?.25:1)));
                     drag.card.classList.add('tp-dragging');
@@ -3194,13 +3191,27 @@
                     if(!drag)return;
                     // Process the release location too, even on a very fast flick.
                     if(x!=null&&y!=null)track(x,y,e);
-                    const {dx,direction,time}=drag;
-                    if(direction) suppressUntil=performance.now()+500;
+                    const {dx,direction,samples,time}=drag;
+                    const now=performance.now();
+                    if(direction)suppressUntil=now+550;
                     reset();
                     if(direction==='horizontal'){
-                        const speed=Math.abs(dx)/Math.max(1,performance.now()-time);
-                        if(Math.abs(dx)>=Math.min(48,stage.clientWidth*.16)||(Math.abs(dx)>=22&&speed>.35))
-                            move(pos+(dx<0?1:-1));
+                        const last=samples.at(-1);
+                        const recent=samples.find(sample=>sample.t>=now-120&&sample.t<last.t);
+                        const previous=recent||samples[0];
+                        const elapsed=last.t-previous.t;
+                        // Only a real, recent movement in the swipe direction adds momentum.
+                        const velocity=elapsed>0&&elapsed<=180?(last.x-previous.x)/Math.max(16,elapsed):0;
+                        const speed=Math.sign(velocity)===Math.sign(dx)?Math.abs(velocity):0;
+                        const distance=Math.abs(dx);
+                        const threshold=Math.min(48,stage.clientWidth*.16);
+                        if(distance>=threshold||(distance>=22&&speed>.35)){
+                            const stride=Math.max(76,stage.clientWidth*.33);
+                            const distanceSteps=1+Math.floor(Math.max(0,distance-threshold)/stride);
+                            const extra=Math.floor(Math.max(0,speed-.65)/.48);
+                            const steps=Math.min(10,distanceSteps+extra);
+                            glide(pos+(dx<0?steps:-steps));
+                        }
                         if(e.cancelable)e.preventDefault();
                     }
                 };
