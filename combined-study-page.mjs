@@ -1,3 +1,4 @@
+import {withDeadline,checkStudyAccess} from './combined-startup.mjs?v=20261229-startup2';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,onValue} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
@@ -10,11 +11,11 @@ import {createCombinedAdapter} from './combined-native-adapter.mjs?v=20261226-2'
 const app=initializeApp({apiKey:'AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE',authDomain:'medpyq-elearning.firebaseapp.com',projectId:'medpyq-elearning',databaseURL:'https://medpyq-elearning-default-rtdb.firebaseio.com'}),auth=getAuth(app),db=getDatabase(app);
 const $=id=>document.getElementById(id),read=async(path)=>(await get(ref(db,path))).val();
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
-let user=null,authorized=false,adapter=null,subject=null,questions=[],progress={},bookmarks={},resume=null,linkedConsent=false,linkedAccount=false,connectionMessage='',version=0,stopGrant=null,expiryTimer=null,loadedSources=[],currentCollegeKeys=[...COLLEGES];
+let authRun=0,consentRevision=0,user=null,authorized=false,adapter=null,subject=null,questions=[],progress={},bookmarks={},resume=null,linkedConsent=false,linkedAccount=false,connectionMessage='',version=0,stopGrant=null,expiryTimer=null,loadedSources=[],currentCollegeKeys=[...COLLEGES];
 const selected=id=>[...$(id).querySelectorAll('input:checked:not(.curriculum-parent)')].map(x=>x.value);
 const checkList=(id,values,label,defaults=[])=>{const host=$(id);host.replaceChildren();for(const val of values){const input=el('input');input.type='checkbox';input.value=val;input.checked=defaults.includes(val);const l=el('label');l.append(input,el('span',label(val)));host.append(l);}};
 const valid=()=>authorized&&auth.currentUser?.uid===user?.uid;
-function lock(message){authorized=false;version++;clearTimeout(expiryTimer);stopGrant?.();stopGrant=null;adapter?.close();adapter=null;questions=[];progress={};bookmarks={};resume=null;linkedConsent=false;linkedAccount=false;connectionMessage='';loadedSources=[];$('app').hidden=true;$('status').textContent=message;$('status').setAttribute('aria-busy',String(message==='Checking Admin / Plus access…'));$('source-status').setAttribute('aria-busy','false');}
+function lock(message){authorized=false;version++;consentRevision++;$('role').textContent='';clearTimeout(expiryTimer);stopGrant?.();stopGrant=null;adapter?.close();adapter=null;questions=[];progress={};bookmarks={};resume=null;linkedConsent=false;linkedAccount=false;connectionMessage='';loadedSources=[];$('app').hidden=true;$('status').textContent=message;$('status').setAttribute('aria-busy',String(message==='Checking Admin / Plus access…'));$('source-status').setAttribute('aria-busy','false');}
 function expiry(at){clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>{if(at<=Date.now())lock('Plus access expired.');else expiry(at);},Math.min(2147483647,Math.max(0,at-Date.now()+10)));}
 const subjectGroups=[['Preclinical subjects',['anatomy','physiology','biochemistry']],['Paraclinical subjects',['pathology','pharmacology','microbiology','fmt','cfm']],['Clinical subjects',['medicine','surgery','ent','ophthalmology','obg','paediatrics','orthopaedics','psychiatry','dermatology','anaesthesia','radiology']]];
 const subjectIcons={anatomy:'bone',physiology:'heart-pulse',biochemistry:'flask',pathology:'microscope',pharmacology:'pills',microbiology:'bacteria',fmt:'scale-balanced',cfm:'people-group',medicine:'stethoscope',surgery:'scissors',ent:'ear-listen',ophthalmology:'eye',obg:'person-pregnant',paediatrics:'baby',orthopaedics:'bone',psychiatry:'brain',dermatology:'hand',anaesthesia:'syringe',radiology:'x-ray'};
@@ -26,21 +27,40 @@ function renderSubjects(){
  if(grid.childElementCount)host.append(group);}
  $('subject-empty').hidden=matched>0;
 }
-function showHome(){
- $('workspace').hidden=true;$('home').hidden=false;const saved=validSelection(resume?.selection);$('resume-card').hidden=!saved;
+function renderResume(){
+ const saved=validSelection(resume?.selection);$('resume-card').hidden=!saved;
  if(saved){$('resume-title').textContent=SUBJECT_LABELS[saved.subject];$('resume-detail').textContent=saved.chapters.length?saved.chapters.slice(0,2).join(' · '):saved.sources.map(sourceLabel).join(' · ');}
+}
+function showHome(){
+ $('workspace').hidden=true;$('home').hidden=false;renderResume();
  $('subject-search').value='';renderSubjects();
 }
 $('subject-search').oninput=renderSubjects;
+function accessError(message){
+ lock(message);const retry=el('button','Retry access check','btn secondary');retry.type='button';retry.onclick=()=>location.reload();$('status').append(' ',retry);
+}
 onAuthStateChanged(auth,async u=>{
- lock('Checking Admin / Plus access…');user=u;if(!u){$('status').setAttribute('aria-busy','false');$('status').textContent='Sign in to MedPYQ first. ';const a=el('a','Sign in');a.href='index.html?combined=1';$('status').append(a);return;}
- const admin=isAdminUser(u),grant=admin?null:await loadPlusGrant(u,key=>read('plus_members/'+key));
- if(auth.currentUser?.uid!==u.uid)return;if(!admin&&!grant){lock('This area is reserved for eligible members.');return;}
- authorized=true;adapter=createCombinedAdapter({app,auth,db,user:u,valid});$('role').textContent=admin?'Admin':'Plus';
- if(!admin&&!isSharedStudyAdmin(u)){expiry(grant.expiresAt);stopGrant=onValue(ref(db,'plus_members/'+plusEmailKey(u.email)),s=>{if(!hasPlusGrant(u,s.val()))lock('Plus access expired or revoked.');else expiry(s.val().expiresAt);},()=>lock('Membership could not be verified.'));}
- try{const saved=await read('users/'+u.uid+'/combined_progress');if(!valid()||user.uid!==u.uid)return;resume=saved?.resume;linkedConsent=saved?.linkedProfs===true;}catch{}
- if(!valid())return;$('status').setAttribute('aria-busy','false');$('status').textContent='';$('app').hidden=false;showHome();
-});
+ const run=++authRun;lock('Checking Admin / Plus access…');user=u;
+ if(!u){$('status').setAttribute('aria-busy','false');$('status').textContent='Sign in to MedPYQ first. ';const a=el('a','Sign in');a.href='index.html?combined=1';$('status').append(a);return;}
+ const current=()=>run===authRun&&auth.currentUser?.uid===u.uid;
+ try{
+  const {allowed,admin,grant}=await checkStudyAccess(u,{isAdmin:isAdminUser,loadGrant:member=>loadPlusGrant(member,key=>read('plus_members/'+key))});
+  if(!current())return;
+  if(!allowed){lock('This area is reserved for eligible Admin / Plus members.');return;}
+  authorized=true;adapter=createCombinedAdapter({app,auth,db,user:u,valid});$('role').textContent=admin?'Admin':'Plus';
+  if(!admin&&!isSharedStudyAdmin(u)){expiry(grant.expiresAt);stopGrant=onValue(ref(db,'plus_members/'+plusEmailKey(u.email)),s=>{if(!current())return;if(!hasPlusGrant(u,s.val()))lock('Plus access expired or revoked.');else expiry(s.val().expiresAt);},()=>{if(current())accessError('Membership could not be verified.');});}
+  if(!valid()||!current())return;
+  // The optional resume record is NOT an access requirement. Never block the subject list on it.
+  $('status').setAttribute('aria-busy','false');$('status').textContent='';$('app').hidden=false;showHome();
+  const consentAtStart=consentRevision;
+  try{
+   const saved=await withDeadline(read('users/'+u.uid+'/combined_progress'),9000,'Study progress');
+   if(!current()||!valid())return;
+   resume=saved?.resume;renderResume();
+   if(consentRevision===consentAtStart){linkedConsent=saved?.linkedProfs===true;if(!$('workspace').hidden){renderConnection();if(linkedConsent)refreshConnection().catch(()=>{});}}
+  }catch(e){console.warn('Resume temporarily unavailable',e);}
+ }catch(e){if(current())accessError('Could not verify your Admin / Plus access. Check your connection and retry.');}
+},()=>{authRun++;accessError('Could not restore your sign-in session. Check your connection and retry.');});
 function currentSelection(){return validSelection({subject,sources:[...selected('colleges').map(c=>'prof:'+c),...selected('exams')],units:selected('units'),chapters:selected('chapters'),years:selected('batches'),tag:$('shared-tag')?.value||'',status:$('status-filter').value,kind:$('kind-filter').value,query:$('search').value});}
 function openSubject(key){
  if(!valid())return;version++;subject=key;questions=[];progress={};bookmarks={};loadedSources=[];
@@ -67,7 +87,7 @@ async function refreshConnection(){
 $('profs-connect').onclick=async()=>{
  if(!valid())return;const owner=user.uid,next=!linkedAccount;
  if(!confirm(next?'Share and restore personal study progress, bookmarks and notes between your verified accounts?':'Disconnect shared progress? Existing records will not be deleted.'))return;
- $('profs-connect').disabled=true;
+ $('profs-connect').disabled=true;consentRevision++;
  try{await set(ref(db,'users/'+owner+'/combined_progress/linkedProfs'),next);if(!valid()||owner!==user.uid)return;linkedConsent=next;linkedAccount=false;connectionMessage='';renderConnection();await refreshConnection();
  if(!valid()||owner!==user.uid)return;$('sync-notice').hidden=true;$('open-panel').hidden=true;
  if(next&&linkedAccount&&currentSelection())await $('load').onclick();
@@ -76,7 +96,7 @@ $('profs-connect').onclick=async()=>{
 $('load').onclick=async()=>{
  const selection=currentSelection();if(!selection||!valid()){$('source-status').textContent='Choose at least one source.';return;}const v=++version;
  $('load').disabled=true;$('source-status').setAttribute('aria-busy','true');$('source-status').textContent='Loading selected sources…';$('open-panel').hidden=true;
- try{const result=await adapter.load({...selection,units:[],chapters:[],batches:[],query:'',status:'all',kind:'all'});if(!valid()||version!==v)return;
+ try{const result=await withDeadline(adapter.load({...selection,units:[],chapters:[],batches:[],query:'',status:'all',kind:'all'}),45000,'Loading selected sources');if(!valid()||version!==v)return;
  questions=result.questions;progress={};bookmarks=result.bookmarks;for(const q of questions)if(result.records[viewerId(q)])progress[q.key]=result.records[viewerId(q)];
  loadedSources=selection.sources;
  const values=k=>[...new Set(questions.flatMap(q=>q[k]||[]))].filter(Boolean).sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));

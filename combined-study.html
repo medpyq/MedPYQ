@@ -27,7 +27,7 @@ header{padding-top:max(12px,env(safe-area-inset-top,0px));padding-left:max(16px,
 .subject-group .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .subject-group .subject{min-height:76px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:8px;border-radius:11px;padding:12px;line-height:1.25}
 .subject-group .subject i{font-size:1.15rem;color:#a57617}
-#role{background:#eebb4d;color:#102b52;padding:4px 8px;border-radius:6px;font-weight:700;font-size:.77rem}
+#role:empty{display:none}#role{background:#eebb4d;color:#102b52;padding:4px 8px;border-radius:6px;font-weight:700;font-size:.77rem}
 @media(min-width:700px){.subject-group .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* Compact source selection; one continuous scroll. */
 #workspace{max-width:820px;margin:auto}
@@ -82,7 +82,15 @@ import('./medpyq-gateway.mjs?v=2').then(m=>m.reveal(cover)).catch(()=>cover.remo
 <button id="load" class="btn">Load selected sources</button><p id="source-status" class="muted status" role="status"></p>
 </details>
 <div class="panel" id="filters" hidden><div class="filter-controls"><input id="search" type="search" placeholder="Search questions / concepts" aria-label="Search questions or concepts"><label>Question type<select id="kind-filter"><option value="all">All types</option><option value="MCQ">MCQ</option><option value="Theory">Theory</option></select></label><label>Progress<select id="status-filter"><option value="all">All questions</option><option value="unseen">Unseen</option><option value="read">Read only</option><option value="left">Left</option><option value="correct">Correct</option><option value="wrong">Incorrect</option><option value="saved">Bookmarked</option><option value="unattempted">Unattempted</option></select></label><button class="btn secondary" id="reset">Reset filters</button></div>
-<details><summary>Units</summary><div id="units" class="checks"></div></details><details><summary>Chapters</summary><div id="chapters" class="checks"></div></details><details><summary>Exam / batch</summary><div id="batches" class="checks"></div></details>
+<details><summary>Units</summary><div id="units" class="checks"></div></details><details><summary>Units &amp; Chapters</summary><div id="chapters" class="checks"></div></details><details><summary>Exam / batch</summary><div id="batches" class="checks"></div></details>
 </div>
 <div id="open-panel" class="panel" hidden><p id="selection-count"></p><button id="open-qbank" class="btn">Open QBank →</button></div><p id="sync-notice" role="status" hidden></p></section></div></main>
-<script type="module" src="combined-study-page.mjs?v=20261228-1"></script></body></html>
+<script>
+(()=>{const status=document.getElementById('status'),app=document.getElementById('app');
+ const fail=message=>{if(!app.hidden||status.getAttribute('aria-busy')!=='true')return;status.setAttribute('aria-busy','false');status.textContent=message+' ';const retry=document.createElement('button');retry.className='btn secondary';retry.type='button';retry.textContent='Retry';retry.onclick=()=>location.reload();status.append(retry);};
+ const timer=setTimeout(()=>fail('Sign-in verification is taking too long. Check your connection and retry.'),16000);
+ const observer=new MutationObserver(()=>{if(status.getAttribute('aria-busy')!=='true'){clearTimeout(timer);observer.disconnect();}});
+ observer.observe(status,{attributes:true,attributeFilter:['aria-busy']});
+ import('./combined-study-page.mjs?v=20261229-startup2').catch(error=>{console.error('Combined Study startup failed',error);fail('Combined Study could not start. Refresh the page and retry.');clearTimeout(timer);observer.disconnect();});
+})();
+</script><noscript>Enable JavaScript to open Combined Study.</noscript></body></html>

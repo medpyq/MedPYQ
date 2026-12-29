@@ -6,7 +6,11 @@
       "**/node_modules/**"
     ],
     "redirects": [
-      {"source":"/quiz","destination":"/quiz.html","type":302},
+      {
+        "source": "/quiz",
+        "destination": "/quiz.html",
+        "type": 302
+      },
       {
         "source": "/p/about.html",
         "destination": "/about.html",
@@ -31,8 +35,16 @@
             "value": "no-cache"
           }
         ]
+      },
+      {
+        "source": "**/*.mjs",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, max-age=0, must-revalidate"
+          }
+        ]
       }
     ]
   }
 }
-
