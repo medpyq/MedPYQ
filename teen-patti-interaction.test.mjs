@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const paths=['viewer.html'];
+for(const path of paths){
+const med=path==='viewer.html',pre=med?'TP':'MPP',source=fs.readFileSync(path,'utf8');
+const code=source.slice(source.indexOf('window.'+pre+'_attachFanInteractions = function()'),source.indexOf('window.'+pre+'_setAdminTopFilter'));
+class E{
+  constructor(){this.children=[];this.handlers={};this.dataset={};this.style={removeProperty(k){delete this[k]}};this.classes=new Set;this.classList={toggle:(k,v)=>v?this.classes.add(k):this.classes.delete(k),add:k=>this.classes.add(k),remove:k=>this.classes.delete(k)};this.clientWidth=300}
+  addEventListener(t,f){this.handlers[t]=f} setAttribute(k,v){this[k]=v} set innerHTML(x){this.children=Array.from({length:x.includes('aria-live')?3:2},()=>new E)} get lastElementChild(){return this.children.at(-1)} prepend(x){this.head=x} after(x){this.controls=x} querySelectorAll(q){return q==='.tp-patti'?this.cards:this.stages} closest(){return this} focus(){} hasPointerCapture(){return false} setPointerCapture(){} emit(t,extra={}){this.handlers[t]?.({target:this,isPrimary:true,button:0,pointerId:1,clientX:0,clientY:0,cancelable:true,preventDefault(){},...extra})}}
+function setup(n){
+const panel=new E,stage=new E;stage.dataset.deckKey='main';stage.cards=Array.from({length:n},(_,i)=>Object.assign(new E,{dataset:{qid:'Q'+i,cardColor:['blue','gold','purple'][i]}}));panel.stages=[stage];
+const state={fanViewOpen:true,fanPosMap:{main:0}};let time=100,updates=[],renders=0;
+const window={ [med?'deckState':'MPP_state']:state,[pre+'_updateStageActiveCard'](st,p){state.fanPosMap.main=p;updates.push(p)},[med?'UD_renderCard':'renderDeckCard'](){renders++}};
+const document={querySelector:()=>panel,getElementById:()=>null,createElement:()=>new E,head:{append(){}}};
+vm.runInNewContext(code,{window,document,performance:{now:()=>time}});window[pre+'_attachFanInteractions']();
+return {stage,panel,state,updates,advance:()=>time+=500,get renders(){return renders}};
+}
+test(path+' swipe tracks, navigates, suppresses tap and respects boundaries',()=>{
+ const x=setup(3),{stage,state}=x,card=stage.cards[0];
+ stage.emit('pointerdown',{target:card});stage.emit('pointermove',{clientX:-95});assert.match(card.style.translate,/^-74/);stage.emit('pointerup',{clientX:-95});assert.deepEqual(x.updates,[1]);assert.equal(card.style.translate,undefined);stage.emit('click',{target:card});assert.equal(x.renders,0);
+ x.advance();stage.controls.children[2].emit('click');assert.deepEqual(x.updates,[1,2]);assert.equal(stage.controls.children[2].disabled,true);
+ stage.emit('pointerdown',{target:stage.cards[2]});stage.emit('pointermove',{clientX:-120});stage.emit('pointerup');assert.deepEqual(x.updates,[1,2]);
+ x.advance();stage.emit('click',{target:stage.cards[2]});assert.equal(state.overrideQid,'Q2');assert.equal(state.fanViewOpen,false);assert.equal(x.renders,1);
+});
+test(path+' single card, vertical scroll, close and color preservation',()=>{
+ const x=setup(1),{stage,panel,state}=x,card=stage.cards[0];assert.equal(stage.controls.children[0].disabled,true);assert.equal(stage.controls.children[2].disabled,true);
+ stage.emit('pointerdown',{target:card});stage.emit('pointermove',{clientX:10,clientY:90});stage.emit('pointerup');stage.emit('click',{target:card});assert.equal(x.renders,0);assert.equal(card.dataset.cardColor,'blue');panel.head.lastElementChild.emit('click');assert.equal(state.fanViewOpen,false);
+});
+}
