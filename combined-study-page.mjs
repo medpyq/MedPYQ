@@ -3,7 +3,7 @@ import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.
 import {getDatabase,ref,get,set,onValue} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 import {isAdminUser,isSharedStudyAdmin,loadPlusGrant,plusEmailKey,hasPlusGrant} from './roles.mjs';
 import {questionGroups,countPairs,migrateChapters,natural} from './curriculum-core.mjs';
-import {renderChapterPicker,syncParents,refreshCounts} from './curriculum-ui.mjs';
+import {renderChapterPicker,syncParents,refreshCounts,examQuestions} from './curriculum-ui.mjs';
 import {COLLEGES,EXAM_LABELS,SUBJECT_LABELS,sourceLabel,filterQuestions} from './combined-study.mjs';
 import {selectionURL,validSelection,viewerId} from './combined-selection.mjs';
 import {createCombinedAdapter} from './combined-native-adapter.mjs?v=20261226-2';
@@ -41,7 +41,7 @@ onAuthStateChanged(auth,async u=>{
  try{const saved=await read('users/'+u.uid+'/combined_progress');if(!valid()||user.uid!==u.uid)return;resume=saved?.resume;linkedConsent=saved?.linkedProfs===true;}catch{}
  if(!valid())return;$('status').setAttribute('aria-busy','false');$('status').textContent='';$('app').hidden=false;showHome();
 });
-function currentSelection(){return validSelection({subject,sources:[...selected('colleges').map(c=>'prof:'+c),...selected('exams')],units:selected('units'),chapters:selected('chapters'),batches:selected('batches'),status:$('status-filter').value,kind:$('kind-filter').value,query:$('search').value});}
+function currentSelection(){return validSelection({subject,sources:[...selected('colleges').map(c=>'prof:'+c),...selected('exams')],units:selected('units'),chapters:selected('chapters'),years:selected('batches'),tag:$('shared-tag')?.value||'',status:$('status-filter').value,kind:$('kind-filter').value,query:$('search').value});}
 function openSubject(key){
  if(!valid())return;version++;subject=key;questions=[];progress={};bookmarks={};loadedSources=[];
  $('home').hidden=true;$('workspace').hidden=false;$('subject-title').textContent=SUBJECT_LABELS[key];$('source-panel').open=true;$('college-panel').open=false;$('college-search').value='';$('kind-filter').value='all';window.refreshMedpyqSelects?.();$('filters').hidden=true;$('open-panel').hidden=true;$('sync-notice').hidden=true;$('source-status').setAttribute('aria-busy','false');$('load').disabled=false;$('source-status').textContent='Choose sources, then load chapters and progress.';
@@ -81,8 +81,8 @@ $('load').onclick=async()=>{
  loadedSources=selection.sources;
  const values=k=>[...new Set(questions.flatMap(q=>q[k]||[]))].filter(Boolean).sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
  // Batch filters are native viewer's source-labelled years.
- const counts=countPairs(questions);checkList('units',values('units').sort(natural),x=>x+' ('+(counts.units.get(x)||0)+')');renderChapterPicker($('chapters'),questionGroups(questions),{questions,onChange:()=>{},onBatch:applyFilters});checkList('batches',values('batch'),x=>x);
- $('search').value='';$('status-filter').value='all';$('kind-filter').value='all';window.refreshMedpyqSelects?.();$('filters').hidden=false;$('source-panel').open=false;
+ $('units').replaceChildren();const unitHost=$('units').closest('details')||$('units').parentElement;if(unitHost&&!unitHost.contains($('chapters')))unitHost.hidden=true;const pairs=questions.flatMap(q=>q.chapterGroups||[]);renderChapterPicker($('chapters'),questionGroups(questions),{questions,valueFor:(u,c)=>pairs.find(p=>p.unit===u&&p.chapter===c)?.id||c,onChange:()=>{},onBatch:applyFilters});const ex=examQuestions(questions);renderChapterPicker($('batches'),questionGroups(ex),{questions:ex,kind:'exam',placeholder:'Search exam or batch',onBatch:applyFilters});let tag=$('shared-tag');if(!tag){tag=el('select');tag.id='shared-tag';tag.setAttribute('aria-label','Topic tags');$('kind-filter').parentElement.after(tag);tag.onchange=applyFilters;}tag.replaceChildren(new Option('All approved topic tags',''),...[...new Set(questions.flatMap(q=>(q.approvedTags||[]).map(t=>t.title)))].sort(natural).map(t=>new Option(t,t)));
+ $('search').value='';if($('shared-tag'))$('shared-tag').value='';$('status-filter').value='all';$('kind-filter').value='all';window.refreshMedpyqSelects?.();$('filters').hidden=false;$('source-panel').open=false;
  $('source-status').textContent=result.errors.join(' · ');
  if(selection.sources.some(s=>s.startsWith('prof:'))){linkedAccount=result.linked;linkedConsent=result.consented;connectionMessage=result.connectionError;renderConnection();}
  $('sync-notice').hidden=!selection.sources.some(s=>s.startsWith('prof:'))||result.linked;
@@ -95,9 +95,10 @@ function updateSourceSummary(){const n=selected('colleges').length,m=selected('e
 function filterColleges(){const query=$('college-search').value.trim().toLowerCase();for(const row of $('colleges').querySelectorAll('label'))row.hidden=!!query&&!row.textContent.toLowerCase().includes(query);}
 $('college-search').oninput=filterColleges;
 function applyFilters(){if(!valid())return;updateSourceSummary();if($('filters').hidden)return;const s=currentSelection();const validSources=s&&s.sources.join('|')===loadedSources.join('|');
- const matched=validSources?filterQuestions(questions,s,progress).filter(q=>s.status!=='saved'||bookmarks[viewerId(q)]):[];if(validSources){const base=filterQuestions(questions,{...s,chapters:[],units:[]},progress).filter(q=>s.status!=='saved'||bookmarks[viewerId(q)]);refreshCounts($('chapters'),base);}syncParents($('chapters'));
+ const matched=validSources?filterQuestions(questions,s,progress).filter(q=>s.status!=='saved'||bookmarks[viewerId(q)]):[];if(validSources){const base=filterQuestions(questions,{...s,chapters:[],units:[]},progress).filter(q=>s.status!=='saved'||bookmarks[viewerId(q)]);refreshCounts($('chapters'),base);refreshCounts($('batches'),examQuestions(filterQuestions(questions,{...s,years:[]},progress).filter(q=>s.status!=='saved'||bookmarks[viewerId(q)])),'exam');}syncParents($('chapters'));syncParents($('batches'));
  $('open-panel').hidden=false;$('open-qbank').disabled=!matched.length;$('selection-count').textContent=validSources?matched.length+' matching question'+(matched.length===1?'':'s'):'Sources changed. Load them again.';
 }
 for(const id of ['units','chapters','batches','status-filter','kind-filter','colleges','exams'])$(id).onchange=applyFilters;$('search').oninput=applyFilters;
-$('reset').onclick=()=>{$('search').value='';$('status-filter').value='all';$('kind-filter').value='all';window.refreshMedpyqSelects?.();for(const id of ['units','chapters','batches'])$(id).querySelectorAll('input').forEach(n=>n.checked=false);syncParents($('chapters'));applyFilters();};
+$('reset').onclick=()=>{$('search').value='';if($('shared-tag'))$('shared-tag').value='';$('status-filter').value='all';$('kind-filter').value='all';window.refreshMedpyqSelects?.();for(const id of ['units','chapters','batches'])$(id).querySelectorAll('input').forEach(n=>n.checked=false);syncParents($('chapters'));syncParents($('batches'));applyFilters();};
 $('open-qbank').onclick=()=>{if(valid()&&!$('open-qbank').disabled)location.href=selectionURL(currentSelection());};
+

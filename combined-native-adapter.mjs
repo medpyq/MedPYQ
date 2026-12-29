@@ -1,3 +1,4 @@
+import {buildUnifiedRegistry,projectUnified} from './unified-curriculum.mjs';
 import {initializeApp,deleteApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,signInWithCustomToken,signOut,setPersistence,inMemoryPersistence} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,runTransaction} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
@@ -72,7 +73,9 @@ export function createCombinedAdapter({app,auth,db,user,valid}){
   const [catalog,profsCatalog,bm,notes,overrides,approved]=await Promise.all([fetch('combined-curriculum.json').then(r=>r.ok?r.json():{}).catch(()=>({})),fetch('profs-curriculum.json').then(r=>r.ok?r.json():{}).catch(()=>({})),read(db,owner+'bookmarks'),read(db,owner+'preferences/questionNotes'),read(db,'question_edits/'+selection.subject+'/overrides'),read(db,'cross_links/'+selection.subject+'/global_tags/approved').catch(()=>null)]);
   session();const lookup=tagLookup(approved);const entries=Object.entries(overrides||{}).map(([id,edit])=>({id,edit}));
   const results=await mapLimit(selection.sources,3,async src=>{try{const list=src.startsWith('prof:')?await loadProf(src,selection.subject,profsCatalog?.[selection.subject]):normalizePG(await read(db,'question_banks/'+src+'/'+selection.subject),src,selection.subject,catalog?.[selection.subject]).map(q=>{try{return {...q,...applyCorrection(q,correctionFor(q,q.source,entries)),approvedTags:lookup(src,selection.subject,q.id)};}catch{return {...q,approvedTags:lookup(src,selection.subject,q.id)};}});return {src,list};}catch(e){return {src,list:[],error:e.message};}});
-  session();const questions=dedupeQuestions(results.flatMap(x=>x.list)).filter(q=>/^[A-Za-z0-9_-]{1,120}$/.test(q.id)&&/^[A-Za-z0-9_-]{1,120}$/.test(q.q)),prof=questions.filter(isProf),banks=[...new Map(prof.map(q=>{const b=bankFor(q);return [b.college+'/'+b.subject,b];})).values()];
+  const sharedState=await read(db,'cross_links/'+selection.subject+'/unified_curriculum').catch(e=>{results.push({src:'Shared curriculum',error:e.message});return null;});
+  const registry=buildUnifiedRegistry(selection.subject,catalog?.[selection.subject],profsCatalog?.[selection.subject],sharedState);
+  session();const questions=dedupeQuestions(results.flatMap(x=>x.list)).filter(q=>/^[A-Za-z0-9_-]{1,120}$/.test(q.id)&&/^[A-Za-z0-9_-]{1,120}$/.test(q.q)).map(q=>projectUnified(q,registry)),prof=questions.filter(isProf),banks=[...new Map(prof.map(q=>{const b=bankFor(q);return [b.college+'/'+b.subject,b];})).values()];
    for(const b of banks){const ids=prof.filter(q=>{const x=bankFor(q);return x.college===b.college&&x.subject===b.subject;}).map(q=>q.id);if(ids.length<=4000)b.ids=ids;}
   const records={},bookmarks={},personalNotes={};linked=false;
   await mapLimit(selection.sources.filter(s=>!s.startsWith('prof:')),3,async src=>{
@@ -115,3 +118,4 @@ export function createCombinedAdapter({app,auth,db,user,valid}){
  async function resume(selection,qid){session();await set(ref(db,owner+'combined_progress/resume'),{selection,qid,updatedAt:Date.now()});}
  return {load,close,colleges,connection,mark,bookmark,note,explanation,edit,resume};
 }
+

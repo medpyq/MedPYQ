@@ -26,10 +26,11 @@ function decorate(q,source,subject,matchedKey,units){
 export function normalizeProf(bank,col,subject,key,reference=[]){const raw=Array.isArray(bank)?bank:bank?.qnaData,units=createCurriculum(reference,bank?.curriculumData);return Object.entries(raw||{}).map(([bankRecordKey,q])=>{const decorated=decorate(q,'prof:'+col,subject,key,units);return decorated?{...decorated,bankRecordKey}:null;}).filter(Boolean);}
 export function normalizePG(bank,exam,subject,curriculum){const units=createCurriculum(curriculum);return arr(bank).map(q=>decorate(q,exam,subject,subject,units)).filter(Boolean);}
 export function dedupeQuestions(list){const seen=new Set();return list.filter(q=>q&&!seen.has(q.key)&&seen.add(q.key));}
-export function filterQuestions(list,{query='',sources=[],chapters=[],units=[],batches=[],kind='all',status='all'}={},progress={}){
+export function filterQuestions(list,{query='',sources=[],chapters=[],units=[],batches=[],kind='all',status='all',tag='',years=[]}={},progress={}){
  const needle=query.trim().toLowerCase();
- return list.filter(q=>(!needle||[q.id,q.stem,...q.chapters,q.batch,sourceLabel(q.source)].join(' ').toLowerCase().includes(needle))
- &&(kind==='all'||q.kind===kind)&&(!sources.length||sources.includes(q.source))&&matchesCurriculum(q,units,chapters)&&(!batches.length||batches.includes(q.batch))
+ return list.filter(q=>(!needle||[q.id,q.stem,...q.chapters,...(q.nativeChapterGroups||[]).map(p=>p.chapter),q.batch,sourceLabel(q.source)].join(' ').toLowerCase().includes(needle))
+ &&(!tag||(q.approvedTags||[]).some(t=>t.title.toLowerCase()===tag.toLowerCase()))&&(!years.length||years.includes(q.year))&&(kind==='all'||q.kind===kind)&&(!sources.length||sources.includes(q.source))&&matchesCurriculum(q,units,chapters)&&(!batches.length||batches.includes(q.batch))
  &&(status==='all'||status==='saved'||(status==='unattempted'?!['correct','wrong'].includes(progress[q.key]?.state):status==='unseen'?!progress[q.key]:progress[q.key]?.state===status)));
 }
 export function navigatorState(progress,elapsed,visible){return !progress&&visible&&elapsed>=2000?{state:'read'}:progress||null;}
+

@@ -587,7 +587,7 @@
 .viewer-question-loading span:nth-child(n+4){height:44px}
 @keyframes viewer-load-spin{to{transform:rotate(360deg)}}@keyframes viewer-load-pulse{50%{opacity:.45}}
 @media(prefers-reduced-motion:reduce){.viewer-load-ring,.viewer-question-loading span{animation:none}}
-</style></head>
+</style><style>#curriculum-done{white-space:nowrap!important;font-size:14px!important}.ms-label:has([data-unit-total]){display:grid!important;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:8px}.ms-label [data-unit-total]{white-space:nowrap}</style></head>
 <body>
     <div id="viewer-loading" role="status" aria-live="polite"><div class="viewer-load-ring" aria-hidden="true"></div><strong>MedPYQ</strong><p id="viewer-loading-message">Opening Question Bank…</p><div id="viewer-loading-recovery" hidden><button class="btn-primary" onclick="location.reload()">Retry</button> <a href="index.html">Back to home</a></div></div>
     <script>window.viewerLoadTimer=setTimeout(()=>{const layer=document.getElementById('viewer-loading');if(!layer.hidden){document.getElementById('viewer-loading-message').textContent='This is taking longer than expected.';document.getElementById('viewer-loading-recovery').hidden=false;}},12000);</script>
@@ -824,7 +824,7 @@
         import {mapLimit} from './app-core.mjs';
         import {questionRefId,displayQuestionId,matchesQuestionId} from './fmge-ids.mjs';
         import {createCurriculum,pgChapterGroups,questionGroups,matchesCurriculum,migrateChapters,natural,countPairs} from './curriculum-core.mjs';
-        import {renderChapterPicker,syncParents,refreshCounts} from './curriculum-ui.mjs';
+        import {renderChapterPicker,syncParents,refreshCounts,examQuestions} from './curriculum-ui.mjs';
         import {tagClusters} from './global-tag-core.mjs';
         import {selectionFromURL,selectionURL,sameSelection,isProf} from './combined-selection.mjs';
         import {createCombinedAdapter} from './combined-native-adapter.mjs?v=20261229-curriculum';
@@ -832,7 +832,7 @@
         // GLOBAL APPLICATION STATE
         window.appData = [];
         window.currentQIDForReport = "";
-        window.filterState = { units: [], chapters: [], years: [], search: "", savedOnly: false, attemptStatus: "all" };
+        window.filterState = { units: [], chapters: [], years: [], search: "", savedOnly: false, attemptStatus: "all",kind:"all" };const type=document.getElementById("combined-kind");if(type)type.value="all";
         window.deckState = {
             activeDb: [],
             currentIndex: 0,
@@ -921,6 +921,7 @@
               const k=keys.get(name);const c=globalTagClusters[k]||=( {slug:k,title:t.title,qids:[]} );if(!c.qids.includes(q.uid))c.qids.push(q.uid);
             }
           }else globalTagClusters=tagClusters(approvedGlobal,window.appData||[],q=>({source:activeExam,bank:activeSubject,id:q.uid}));
+          if(combinedMode&&!tagLaunchUsed&&combinedSelection?.tag){const k=Object.keys(globalTagClusters).find(k=>globalTagClusters[k].title.toLowerCase()===combinedSelection.tag.toLowerCase());if(k)window.filterState.approvedTag=k;tagLaunchUsed=true;}
           if(!tagLaunchUsed&&urlParams.get('approvedTag')&&globalTagClusters['global_'+urlParams.get('approvedTag')]){window.filterState.approvedTag='global_'+urlParams.get('approvedTag');tagLaunchUsed=true;}
           if(window.filterState.approvedTag&&!globalTagClusters[window.filterState.approvedTag])window.filterState.approvedTag='';
           const options=Object.values(globalTagClusters).sort((a,b)=>a.title.localeCompare(b.title));
@@ -955,7 +956,7 @@
         function currentCombinedSelection(){
           if(!combinedSelection)return null;
           const f=window.filterState;
-          return {...combinedSelection,units:f.units,chapters:f.chapters,years:f.years,batches:combinedSelection.batches,query:f.search,status:f.savedOnly?'saved':f.attemptStatus==='incorrect'?'wrong':f.attemptStatus};
+          return {...combinedSelection,units:f.units,chapters:f.chapters,years:f.years,batches:[],kind:f.kind||'all',tag:globalTagClusters[f.approvedTag]?.title||'',query:f.search,status:f.savedOnly?'saved':f.attemptStatus==='incorrect'?'wrong':f.attemptStatus};
         }
         function saveCombinedIndex(){const q=window.deckState.activeDb[window.deckState.currentIndex];if(q&&combinedValid())return combinedAdapter?.resume(currentCombinedSelection(),q.key).catch(console.warn);}
         window.UD_returnToSelection=async()=>{await saveCombinedIndex();location.href='combined-study.html';};
@@ -978,9 +979,9 @@
             window.deckState.userStatus={};window.deckState.studyStates={};window.userBookmarks=Object.keys(result.bookmarks);combinedNotes=result.notes;
             for(const q of result.questions)applyRecord(q,result.records[q.uid]);
             const p=combinedSelection,years=[...new Set(result.questions.map(q=>q.year))];
-            window.filterState={units:p.units,chapters:p.chapters,years:p.years.length?p.years:years.filter(y=>p.batches.length&&p.batches.includes(y.includes(' · ')?y.slice(y.indexOf(' · ')+3):y)),search:p.query.toLowerCase(),savedOnly:p.status==='saved',attemptStatus:p.status==='wrong'?'incorrect':p.status};
+            window.filterState={units:p.units,chapters:p.chapters,years:p.years.length?p.years:years.filter(y=>p.batches.length&&p.batches.includes(y.includes(' · ')?y.slice(y.indexOf(' · ')+3):y)),search:p.query.toLowerCase(),savedOnly:p.status==='saved',attemptStatus:p.status==='wrong'?'incorrect':p.status,kind:p.kind};
             if(!p.batches.length&&!p.years.length)window.filterState.years=[];
-            processData(result.questions.filter(q=>p.kind==='all'||q.kind===p.kind));
+            processData(result.questions);
             const saved=result.resume;const target=saved&&(sameSelection(saved.selection,p)||sameSelection(saved.selection,currentCombinedSelection()))?window.deckState.activeDb.findIndex(q=>q.key===saved.qid):-1;
             if(target>=0)window.deckState.currentIndex=target;
             const notice=document.getElementById('combined-deck-notice'),messages=[...result.errors];
@@ -1907,7 +1908,7 @@
 
             window.nestedCurriculum=combinedMode?questionGroups(window.appData):classification.catalog(window.appData.flatMap(q=>q.chapterGroups||[]));
             const flatChapters=window.nestedCurriculum.flatMap(g=>g.chapters);
-            window.filterState.chapters=migrateChapters(window.filterState.chapters,window.nestedCurriculum);
+            if(!combinedMode)window.filterState.chapters=migrateChapters(window.filterState.chapters,window.nestedCurriculum);else {const pairs=window.appData.flatMap(q=>q.chapterGroups||[]);window.filterState.chapters=[...new Set(window.filterState.chapters.flatMap(v=>{const ids=pairs.filter(p=>[p.id,p.chapter,p.nativeChapter].includes(v)).map(p=>p.id);return ids.length?ids:[v];}))];if(window.filterState.units.length){const ids=pairs.filter(p=>window.filterState.units.includes(p.nativeUnit)||window.filterState.units.includes(p.unit)).map(p=>p.id);if(ids.length){window.filterState.chapters=window.filterState.chapters.length?window.filterState.chapters.filter(id=>ids.includes(id)):[...new Set(ids)];if(!window.filterState.chapters.length)window.filterState.chapters=['unmatched-legacy-filter'];window.filterState.units=[];}}}
             const uniqueYears = [...new Set(window.appData.map(i => i.year))]
                 .filter(y => y && y !== "Unknown")
                 .sort((a, b) => a.localeCompare(b));
@@ -2063,11 +2064,13 @@
                 const section=(title,html,open=false)=>`<details class="combined-filter-section"${open?' open':''}><summary>${title}</summary><div class="combined-filter-list">${html}</div></details>`;
                 // Reuse the exact existing filter inputs, values and handlers; only the deck layout changes.
                 const quick=quickHtml.replace(/<div[^>]*>Quick Filters<\/div>/,'');
-                deckFilterDiv.innerHTML=section('Quick Filters',quick,true)+
-                    (tableUnitHtml?section('Units',tableUnitHtml):'')+
-                    section('Chapters',combinedChapterHtml||tableChapHtml)+section('Exams',tableYearHtml);
-                const selectBatch=(ids,checked)=>{const old=new Set(window.filterState.chapters);for(const id of ids)checked?old.add(id):old.delete(id);window.filterState.chapters=[...old];syncChapterControls();window.SYNC_applyFilters();};
-                for(const host of [tableChapDiv,document.getElementById('approved-curriculum-deck')])renderChapterPicker(host,chapterGroups,{questions:window.appData,selected:window.filterState.chapters,configure:box=>box.dataset.filterType='chapter',onChange:(id,checked)=>window.SYNC_updateState('chapter',id,checked),onBatch:selectBatch});
+                deckFilterDiv.innerHTML=section('Quick Filters',quick+(combinedMode?'<label style="display:block;padding:12px">Question type <select id="combined-kind"><option value="all">All</option><option value="MCQ">MCQ</option><option value="Theory">Theory</option></select></label>':''),true)+
+                    section('Units & Chapters',combinedChapterHtml||tableChapHtml)+section('Exams','<div id="curriculum-exam-deck"></div>');
+                const kind=document.getElementById('combined-kind');if(kind){kind.value=window.filterState.kind||'all';kind.onchange=()=>{window.filterState.kind=kind.value;window.SYNC_applyFilters();};}
+                const examRows=examQuestions(window.appData),examGroups=questionGroups(examRows);const selectYears=(ids,on)=>{const set=new Set(window.filterState.years);for(const id of ids)on?set.add(id):set.delete(id);window.filterState.years=[...set];document.querySelectorAll('[data-filter-type=year]').forEach(b=>b.checked=set.has(b.value));syncParents();window.SYNC_applyFilters();};
+                for(const host of [tableYearDiv,document.getElementById('curriculum-exam-deck')])renderChapterPicker(host,examGroups,{questions:examRows,selected:window.filterState.years,kind:'exam',placeholder:'Search exam or batch',labelFor:(u,c)=>c.includes(' · ')?c.split(' · ').slice(1).join(' · '):c,configure:b=>b.dataset.filterType='year',onChange:(id,on)=>selectYears([id],on),onBatch:selectYears});
+                const sharedPairIds=new Map(window.appData.flatMap(q=>(q.chapterGroups||[]).map(p=>[p.unit+'\u0000'+p.chapter,p.id])));const selectBatch=(ids,checked)=>{const old=new Set(window.filterState.chapters);for(const id of ids)checked?old.add(id):old.delete(id);window.filterState.chapters=[...old];syncChapterControls();window.SYNC_applyFilters();};
+                for(const host of [tableChapDiv,document.getElementById('approved-curriculum-deck')])renderChapterPicker(host,chapterGroups,{questions:window.appData,selected:window.filterState.chapters,valueFor:(u,c)=>combinedMode?(sharedPairIds.get(u+'\u0000'+c)||c):c,configure:box=>box.dataset.filterType='chapter',onChange:(id,checked)=>window.SYNC_updateState('chapter',id,checked),onBatch:selectBatch});
 
             }
         }
@@ -2153,7 +2156,7 @@
 
         window.SYNC_resetFilters = function() {
             analyticsIds=null;
-            window.filterState = { units: [], chapters: [], years: [], search: "", savedOnly: false, attemptStatus: "all" };
+            window.filterState = { units: [], chapters: [], years: [], search: "", savedOnly: false, attemptStatus: "all",kind:"all" };const type=document.getElementById("combined-kind");if(type)type.value="all";
             refreshApprovedTags();
             const btnSaved = document.getElementById('btn-filter-saved');
             if(btnSaved) { btnSaved.style.background = 'white'; btnSaved.style.color = '#64748b'; btnSaved.style.borderColor = '#cbd5e1'; }
@@ -2206,7 +2209,7 @@
         };
 
         window.SYNC_applyFilters = function() {
-            const countBase=[];const filtered = window.appData.filter(item => {
+            const countBase=[],examBase=[];const filtered = window.appData.filter(item => {
                 const matchesSearch = ((item.stem || "") + (item.q || "")+(combinedMode?(" "+item.year+" "+(item.chapters||[]).join(" ")):"")).toLowerCase().includes(window.filterState.search);
                 
                 const matchesChapter=matchesCurriculum(item,window.filterState.units,window.filterState.chapters);
@@ -2227,12 +2230,12 @@
                     matchesStatus = userAns ? userAns === item.ans_key : window.deckState.studyStates[item.uid]==='correct';
                 }
 
-                const base=(!window.filterState.approvedTag||globalTagClusters[window.filterState.approvedTag]?.qids.includes(item.uid)) && (!analyticsIds||analyticsIds.has(item.uid)) && matchesSearch && matchesYear && matchesSaved && matchesStatus;if(base)countBase.push(item);return base&&matchesChapter;
+                const base=(!window.filterState.approvedTag||globalTagClusters[window.filterState.approvedTag]?.qids.includes(item.uid)) && (!analyticsIds||analyticsIds.has(item.uid)) && matchesSearch && matchesSaved && matchesStatus && (!combinedMode||!window.filterState.kind||window.filterState.kind==='all'||item.kind===window.filterState.kind);if(base&&matchesChapter)examBase.push(item);if(base&&matchesYear)countBase.push(item);return base&&matchesYear&&matchesChapter;
             });
 
             document.getElementById('q-count').innerText = `${filtered.length} Qs`;
-            refreshCounts(document,countBase);const counts=countPairs(countBase);document.querySelectorAll('[data-unit-total]').forEach(n=>n.textContent=String(counts.units.get(n.dataset.unitTotal)||0));syncChapterControls();
-            const footer=document.getElementById('curriculum-done');if(footer)footer.textContent='Show '+filtered.length+' Questions';
+            refreshCounts(document,countBase);refreshCounts(document,examQuestions(examBase),'exam');const counts=countPairs(countBase);document.querySelectorAll('[data-unit-total]').forEach(n=>n.textContent=String(counts.units.get(n.dataset.unitTotal)||0));syncChapterControls();
+            const footer=document.getElementById('curriculum-done');if(footer)footer.textContent='Show '+filtered.length.toLocaleString('en-IN')+' Qs';
             const active=document.getElementById('curriculum-active');if(active){const f=window.filterState,n=f.units.length+f.chapters.length+f.years.length+Number(!!f.search)+Number(f.savedOnly)+Number(f.attemptStatus!=='all')+Number(!!f.approvedTag);active.textContent=n?n+' selected':'';}
             
             tablePage=0;
@@ -4452,3 +4455,4 @@
     <script src="./medical-images.js?v=2" defer></script>
 </body>
 </html>
+

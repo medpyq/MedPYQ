@@ -26,6 +26,9 @@ const clientFiles = [
   "combined-curriculum.json",
   "profs-curriculum.json",
   "curriculum-core.mjs",
+  "unified-curriculum.mjs",
+  "admin-curriculum.html",
+  "admin-curriculum.mjs",
   "curriculum-ui.mjs",
   "combined-native-adapter.mjs",
   "combined-qbank.html",
@@ -96,4 +99,5 @@ for(const file of clientFiles)await regularFile(file);
 await mkdir(dist);
 for(const file of clientFiles)await copyFile(resolve(root,file),resolve(dist,file));
 console.log('Prepared '+clientFiles.length+' allowlisted client files; no protected papers, backend, rules or docs. No deployment performed.');
+
 
