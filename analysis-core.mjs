@@ -84,3 +84,11 @@ export function testMetrics(history){
 }
 export function targetPace(target,total,covered,now=Date.now()){if(!isDay(target)||total===null||covered===null)return null;const days=Math.ceil((Date.parse(target)-Date.parse(dayKey(now)))/86400000);return days>0?{days,remaining:Math.max(0,total-covered),pace:Math.ceil(Math.max(0,total-covered)/days)}:null;}
 export function reviewDrill(exam,subject,ids){return EXAMS.includes(exam)&&SUBJECTS.includes(subject)&&Array.isArray(ids)&&ids.length>0&&ids.every(safeKey)?{exam,subject,ids:[...new Set(ids)]}:null;}
+
+export function approvedConcepts(approved,indexByExam,selected,subject,records){
+ const lookup=new Map();for(const [ex,rows] of Object.entries(indexByExam))for(const r of rows||[])lookup.set(ex+'/'+subject+'/'+r.uid,r);
+ const results=[];for(const t of Object.values(approved||{})){if(typeof t?.title!=='string')continue;const papers=new Set(),exams=new Set(),ids=new Set();
+ for(const m of Object.values(t.members||{})){if(m?.bank!==subject)continue;const r=lookup.get(m.source+'/'+m.bank+'/'+m.id);if(!r)continue;if(r.year_paper?.trim()){papers.add(m.source+'|'+r.year_paper.trim());exams.add(m.source);}if(m.source===selected)ids.add(r.uid);}
+ if(!ids.size)continue;const m=tally(new Map([...ids].filter(id=>records.has(id)).map(id=>[id,records.get(id)])));results.push({name:t.title.slice(0,180),papers:papers.size,exams:[...exams],ids:[...ids],...m,unseen:[...ids].filter(id=>!records.has(id)).length,approved:true});
+ }return results.sort((a,b)=>b.papers-a.papers||b.wrong-a.wrong||a.name.localeCompare(b.name));
+}

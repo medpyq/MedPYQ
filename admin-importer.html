@@ -215,4 +215,5 @@ $('commit').onclick=async()=>{if(!adminsOnly()||busy||!state||$('commit').disabl
  let cacheWarning='';if(prepared.exam==='fmge')try{await refreshPaperCaches(tx.snapshot.val(),prepared.uid);}catch{cacheWarning=' Paper cache refresh failed; use Refresh study indexes.';}
  const n=prepared.plan.changes.length,t=prepared.plan.tagUpdates.length;reset();result(n+' new subject records and '+t+' chapter-tag updates committed successfully. Existing question content was not replaced.'+cacheWarning,'success');
  }catch(e){reset();result(e.message,'error');}finally{busy=false;$('analyze').disabled=false;refreshCommit();}};
-</script></body></html>
+</script><p style="padding:12px;text-align:center"><a href="admin-tags.html">Classify new paper IDs in the Global Tag Manager</a></p>
+</body></html>

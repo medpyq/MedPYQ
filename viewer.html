@@ -823,6 +823,7 @@
         import {trackAnswer} from './analysis-tracking.mjs';
         import {mapLimit} from './app-core.mjs';
         import {questionRefId,displayQuestionId,matchesQuestionId} from './fmge-ids.mjs';
+        import {tagClusters} from './global-tag-core.mjs';
         import {selectionFromURL,selectionURL,sameSelection,isProf} from './combined-selection.mjs';
         import {createCombinedAdapter} from './combined-native-adapter.mjs?v=20261226-3';
         
@@ -909,6 +910,23 @@
         function viewerAlert(message){if(combinedMode){combinedDialog('MedPYQ',message);return;}alert(message);}
         const activeExam = (urlParams.get('exam') || 'neet-pg').toLowerCase();
         let analyticsIds=null,analyticsLaunchUsed=false;
+        let approvedGlobal={},globalTagClusters={},tagLaunchUsed=false;
+        function refreshApprovedTags(){
+          if(combinedMode){
+            globalTagClusters={};const keys=new Map();
+            for(const q of window.appData||[])for(const t of q.approvedTags||[]){
+              const name=t.title.trim().toLowerCase();if(!keys.has(name))keys.set(name,'global_combined_'+keys.size);
+              const k=keys.get(name);const c=globalTagClusters[k]||=( {slug:k,title:t.title,qids:[]} );if(!c.qids.includes(q.uid))c.qids.push(q.uid);
+            }
+          }else globalTagClusters=tagClusters(approvedGlobal,window.appData||[],q=>({source:activeExam,bank:activeSubject,id:q.uid}));
+          if(!tagLaunchUsed&&urlParams.get('approvedTag')&&globalTagClusters['global_'+urlParams.get('approvedTag')]){window.filterState.approvedTag='global_'+urlParams.get('approvedTag');tagLaunchUsed=true;}
+          if(window.filterState.approvedTag&&!globalTagClusters[window.filterState.approvedTag])window.filterState.approvedTag='';
+          const options=Object.values(globalTagClusters).sort((a,b)=>a.title.localeCompare(b.title));
+          for(const [id,host] of [['approved-tag-main',document.getElementById('postSearch')?.parentElement],['approved-tag-deck',document.getElementById('deck-dynamic-filters')]]){
+            if(!host)continue;let select=document.getElementById(id);if(!select){select=document.createElement('select');select.id=id;select.setAttribute('aria-label','Approved topic tags');select.style.cssText='max-width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#0f2b52';host.prepend(select);select.onchange=()=>{window.filterState.approvedTag=select.value;refreshApprovedTags();window.SYNC_applyFilters();};}
+            select.replaceChildren(new Option('All approved tags',''),...options.map(t=>new Option(t.title+' ('+t.qids.length+')',t.slug)));select.value=window.filterState.approvedTag||'';select.hidden=!options.length;
+          }
+        }
         function applyAnalysisLaunch(uid){
             if(combinedMode||analyticsLaunchUsed)return false;
             const status=urlParams.get('analysisStatus');
@@ -1979,6 +1997,7 @@
                 .sort((a, b) => a.localeCompare(b));
 
             buildSynchronizedFilters(window.nestedCurriculum, flatChapters, uniqueYears);
+            refreshApprovedTags();
             
             initUniversalDeck(window.appData);
             {document.querySelectorAll('[data-filter-type]').forEach(c=>{const k={unit:'units',chapter:'chapters',year:'years'}[c.dataset.filterType];if(k)c.checked=window.filterState[k].includes(c.value);});document.getElementById('deck-filter-attempt-status').value=window.filterState.attemptStatus;const main=document.getElementById('filter-attempt-status');if(main)main.value=window.filterState.attemptStatus;const saved=document.getElementById('deck-chk-saved');if(saved)saved.checked=window.filterState.savedOnly;window.refreshMedpyqSelects?.();}
@@ -2243,6 +2262,7 @@
         window.SYNC_resetFilters = function() {
             analyticsIds=null;
             window.filterState = { units: [], chapters: [], years: [], search: "", savedOnly: false, attemptStatus: "all" };
+            refreshApprovedTags();
             const btnSaved = document.getElementById('btn-filter-saved');
             if(btnSaved) { btnSaved.style.background = 'white'; btnSaved.style.color = '#64748b'; btnSaved.style.borderColor = '#cbd5e1'; }
             
@@ -2322,7 +2342,7 @@
                     matchesStatus = userAns ? userAns === item.ans_key : window.deckState.studyStates[item.uid]==='correct';
                 }
 
-                return (!analyticsIds||analyticsIds.has(item.uid)) && matchesSearch && matchesUnit && matchesChapter && matchesYear && matchesSaved && matchesStatus;
+                return (!window.filterState.approvedTag||globalTagClusters[window.filterState.approvedTag]?.qids.includes(item.uid)) && (!analyticsIds||analyticsIds.has(item.uid)) && matchesSearch && matchesUnit && matchesChapter && matchesYear && matchesSaved && matchesStatus;
             });
 
             document.getElementById('q-count').innerText = `${filtered.length} Qs`;
@@ -2624,6 +2644,7 @@
             if(unsubscribeLinks) unsubscribeLinks();
             const offManual=onValue(linksRef, (snapshot) => {
                 const val = snapshot.val() || {};
+                approvedGlobal=val.global_tags?.approved||{};const previousTag=window.filterState.approvedTag;refreshApprovedTags();if((previousTag||window.filterState.approvedTag)&&window.appData?.length)window.SYNC_applyFilters();
 
                 // 1. Legacy nodes map
                 const rawNodes = val.nodes || {};
@@ -2748,6 +2769,7 @@
 
             collectFromQid(displayedQid);
             collectFromQid(anchorQid);
+            for(const c of Object.values(globalTagClusters))if(c.qids.some(id=>[anchorQid,displayedQid].includes(id))&&!seenSlugs.has(c.slug))topics.push(c);
 
             return topics;
         };
@@ -2771,7 +2793,7 @@
                 window.deckState.activeTopicSlug = activeTopic.slug;
             }
 
-            const seq = window.UD_filterSequenceByRole(activeTopic.qids, fallbackQid, examFilterOverride);
+            const seq = globalTagClusters[activeTopic.slug]?activeTopic.qids:window.UD_filterSequenceByRole(activeTopic.qids, fallbackQid, examFilterOverride);
             return {
                 topics: topics,
                 activeTopic: activeTopic,
@@ -2792,10 +2814,10 @@
                 event.preventDefault();
             }
             window.deckState.activeTopicSlug = slug;
-            const cluster = window.crossClustersMap[slug]||window.autoTeenPattiClusters[slug];
+            const cluster = window.crossClustersMap[slug]||window.autoTeenPattiClusters[slug]||globalTagClusters[slug];
             if (cluster && Array.isArray(cluster.qids) && cluster.qids.length > 0) {
                 const { anchorQ, displayedQ } = window.UD_getAnchorAndDisplayedQ();
-                const filteredSeq = window.UD_filterSequenceByRole(cluster.qids, anchorQ ? anchorQ.uid : null);
+                const filteredSeq = globalTagClusters[slug]?cluster.qids:window.UD_filterSequenceByRole(cluster.qids, anchorQ ? anchorQ.uid : null);
                 const curUpper = String((displayedQ || anchorQ || {}).uid || '').trim().toUpperCase();
                 // If current displayed QID is already in the newly selected topic, stay on it; otherwise jump to first QID in that topic
                 const existsInNewTopic = filteredSeq.some(id => String(id).trim().toUpperCase() === curUpper);

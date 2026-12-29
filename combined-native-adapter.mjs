@@ -2,6 +2,7 @@ import {initializeApp,deleteApp} from 'https://www.gstatic.com/firebasejs/11.0.2
 import {getAuth,signInWithCustomToken,signOut,setPersistence,inMemoryPersistence} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,runTransaction} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js';
+import {tagLookup} from './global-tag-core.mjs';
 import {normalizePG,normalizeProf,dedupeQuestions,sourceLabel,profAliases} from './combined-study.mjs';
 import {nativeProgress,nativeRecord,profSubject} from './study-progress.mjs';
 import {correctionFor,applyCorrection} from './question-sync.mjs';
@@ -61,16 +62,16 @@ export function createCombinedAdapter({app,auth,db,user,valid}){
  async function loadProf(src,subject){
   await bridge();const col=src.slice(5),meta=await read(profDB,'bank_meta/'+col).catch(()=>null),aliases=profAliases(subject);
   for(const key of [...new Set([aliases.find(k=>meta?.[k]),...aliases].filter(Boolean))]){
-   try{const bank=await read(profDB,'question_banks/'+col+'/'+key);if(bank){let list=normalizeProf(bank,col,subject,key);const canon=profSubject(subject,key);const overrides=await read(profDB,'question_edits/'+col+'/'+canon+'/overrides').catch(()=>null);
-    return list.map(q=>{const edit=overrides?.[q.id.toUpperCase()]||{};return {...q,...Object.fromEntries(['ans_key','options','explanation'].filter(k=>edit[k]!=null).map(k=>[k,edit[k]])),collegeName:bank.collegeName||sourceLabel(src)};});
+   try{const bank=await read(profDB,'question_banks/'+col+'/'+key);if(bank){let list=normalizeProf(bank,col,subject,key);const canon=profSubject(subject,key);const overrides=await read(profDB,'question_edits/'+col+'/'+canon+'/overrides').catch(()=>null);const approved=await read(profDB,'cross_links/'+subject+'/global_tags/approved').catch(()=>null);const lookup=tagLookup(approved);
+    return list.map(q=>{const edit=overrides?.[q.id.toUpperCase()]||{};return {...q,...Object.fromEntries(['ans_key','options','explanation'].filter(k=>edit[k]!=null).map(k=>[k,edit[k]])),collegeName:bank.collegeName||sourceLabel(src),approvedTags:lookup(col,key,q.id)};});
    }}catch(e){if(!String(e.message).toLowerCase().includes('permission'))throw e;}
   }return [];
  }
  async function load(selection){
   session();const saved=await read(db,owner+'combined_progress');consented=saved?.linkedProfs===true;
-  const [catalog,bm,notes,overrides]=await Promise.all([fetch('combined-curriculum.json').then(r=>r.ok?r.json():{}).catch(()=>({})),read(db,owner+'bookmarks'),read(db,owner+'preferences/questionNotes'),read(db,'question_edits/'+selection.subject+'/overrides')]);
-  session();const entries=Object.entries(overrides||{}).map(([id,edit])=>({id,edit}));
-  const results=await mapLimit(selection.sources,3,async src=>{try{const list=src.startsWith('prof:')?await loadProf(src,selection.subject):normalizePG(await read(db,'question_banks/'+src+'/'+selection.subject),src,selection.subject,catalog?.[selection.subject]).map(q=>{try{return {...q,...applyCorrection(q,correctionFor(q,q.source,entries))};}catch{return q;}});return {src,list};}catch(e){return {src,list:[],error:e.message};}});
+  const [catalog,bm,notes,overrides,approved]=await Promise.all([fetch('combined-curriculum.json').then(r=>r.ok?r.json():{}).catch(()=>({})),read(db,owner+'bookmarks'),read(db,owner+'preferences/questionNotes'),read(db,'question_edits/'+selection.subject+'/overrides'),read(db,'cross_links/'+selection.subject+'/global_tags/approved').catch(()=>null)]);
+  session();const lookup=tagLookup(approved);const entries=Object.entries(overrides||{}).map(([id,edit])=>({id,edit}));
+  const results=await mapLimit(selection.sources,3,async src=>{try{const list=src.startsWith('prof:')?await loadProf(src,selection.subject):normalizePG(await read(db,'question_banks/'+src+'/'+selection.subject),src,selection.subject,catalog?.[selection.subject]).map(q=>{try{return {...q,...applyCorrection(q,correctionFor(q,q.source,entries)),approvedTags:lookup(src,selection.subject,q.id)};}catch{return {...q,approvedTags:lookup(src,selection.subject,q.id)};}});return {src,list};}catch(e){return {src,list:[],error:e.message};}});
   session();const questions=dedupeQuestions(results.flatMap(x=>x.list)).filter(q=>/^[A-Za-z0-9_-]{1,120}$/.test(q.id)&&/^[A-Za-z0-9_-]{1,120}$/.test(q.q)),prof=questions.filter(isProf),banks=[...new Map(prof.map(q=>{const b=bankFor(q);return [b.college+'/'+b.subject,b];})).values()];
    for(const b of banks){const ids=prof.filter(q=>{const x=bankFor(q);return x.college===b.college&&x.subject===b.subject;}).map(q=>q.id);if(ids.length<=4000)b.ids=ids;}
   const records={},bookmarks={},personalNotes={};linked=false;
