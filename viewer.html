@@ -2825,13 +2825,13 @@
             const leftCount = safeActivePos;
             const rightCount = total - 1 - safeActivePos;
 
-            const leftMaxAngle = Math.min(15, leftCount * 5);
+            const leftMaxAngle = Math.min(32, leftCount * 10);
             const leftAngleStep = leftCount > 0 ? leftMaxAngle / leftCount : 0;
-            const leftShiftStep = leftCount > 0 ? Math.min(12, 36 / leftCount) : 0;
+            const leftShiftStep = leftCount > 0 ? Math.min(18, 70 / leftCount) : 0;
 
-            const rightMaxAngle = Math.min(15, rightCount * 5);
+            const rightMaxAngle = Math.min(32, rightCount * 10);
             const rightAngleStep = rightCount > 0 ? rightMaxAngle / rightCount : 0;
-            const rightShiftStep = rightCount > 0 ? Math.min(12, 36 / rightCount) : 0;
+            const rightShiftStep = rightCount > 0 ? Math.min(18, 70 / rightCount) : 0;
 
             const cleanTopicBadge = (topicTitle && topicTitle !== 'Linked Concept')
                 ? `<div style="font-size:9.5px; font-weight:800; color:#0369a1; background:#e0f2fe; padding:2px 7px; border-radius:4px; margin-bottom:4px; display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><i class="fas fa-tag" style="font-size:8px; margin-right:3px;"></i>${topicTitle}</div>`
@@ -2965,13 +2965,13 @@
             const leftCount = safePos;
             const rightCount = total - 1 - safePos;
 
-            const leftMaxAngle = Math.min(15, leftCount * 5);
+            const leftMaxAngle = Math.min(32, leftCount * 10);
             const leftAngleStep = leftCount > 0 ? leftMaxAngle / leftCount : 0;
-            const leftShiftStep = leftCount > 0 ? Math.min(12, 36 / leftCount) : 0;
+            const leftShiftStep = leftCount > 0 ? Math.min(18, 70 / leftCount) : 0;
 
-            const rightMaxAngle = Math.min(15, rightCount * 5);
+            const rightMaxAngle = Math.min(32, rightCount * 10);
             const rightAngleStep = rightCount > 0 ? rightMaxAngle / rightCount : 0;
-            const rightShiftStep = rightCount > 0 ? Math.min(12, 36 / rightCount) : 0;
+            const rightShiftStep = rightCount > 0 ? Math.min(18, 70 / rightCount) : 0;
 
             pattis.forEach((cardEl, idx) => {
                 const offset = idx - safePos;
@@ -3058,12 +3058,12 @@
                 style.textContent = `
 .tp-parent-overlay.tp-study-panel {position:relative!important; margin:12px 0 0!important; width:100%; min-width:0; box-sizing:border-box; overflow:hidden!important; display:flex!important; gap:10px; z-index:1!important; animation:none!important;}
 .tp-study-panel .tp-fan-stage {width:100%; max-width:480px; height:auto!important; min-height:0; margin:18px auto 12px; padding:10px 0 18px; overflow:visible!important; touch-action:pan-y; box-sizing:border-box;}
-.tp-study-panel .tp-patti {box-sizing:border-box; width: min(76%, 320px); height:auto; min-height:0; padding:14px; transform-origin:50% 95%; overflow:hidden; position:absolute; top:10px; bottom:18px; left:max(12%,calc(50% - 160px)); transition:transform .32s cubic-bezier(.2,.8,.2,1),translate .28s cubic-bezier(.2,.8,.2,1),rotate .28s cubic-bezier(.2,.8,.2,1),opacity .2s; }
-.tp-study-panel .tp-patti.tp-active {position:relative; top:auto; bottom:auto; left:auto; min-height:0; }
+.tp-study-panel .tp-patti {box-sizing:border-box; width:min(76%, 270px); height:auto; min-height:360px; padding:14px; transform-origin:50% 95%; overflow:hidden; position:absolute; top:10px; bottom:18px; left:max(12%,calc(50% - 135px)); transition:transform .30s cubic-bezier(.22,1,.36,1),opacity .2s; }
+.tp-study-panel .tp-patti.tp-active {position:relative; top:auto; bottom:auto; left:auto; min-height:360px; }
 .tp-study-panel .tp-patti[data-tp-far="true"] {visibility:hidden; pointer-events:none;}
 .tp-study-panel .tp-patti.tp-dragging {transition:none!important; cursor:grabbing;}
-.tp-study-panel .tp-patti > div:last-child {height:auto!important; min-width:0; gap:8px;}
-.tp-study-panel .tp-center-opts {flex:0 0 auto; justify-content:flex-start; gap:5px;}
+.tp-study-panel .tp-patti > div:last-child {height:auto!important; flex:1; min-width:0; gap:8px;}
+.tp-study-panel .tp-center-opts {flex:1 0 auto; justify-content:center; gap:5px;}
 .tp-study-panel .tp-center-opts:empty {display:none;}
 .tp-study-panel .tp-center-stem {font-size:14px; line-height:1.4; overflow-wrap:anywhere; -webkit-line-clamp:8!important; }
 .tp-study-panel .tp-mini-opt {white-space:normal; align-items:flex-start; overflow-wrap:anywhere;}
@@ -3078,7 +3078,7 @@
 .tp-study-panel .tp-fan-controls button:disabled {opacity:.35; cursor:default;}
 .tp-study-panel .tp-patti:focus-visible {outline:3px solid #0ea5e9; outline-offset:3px;}
 .tp-exclusive > :not(.tp-study-panel):not(.ud-card-top):not(.ud-topic-dims-bar):not(.mpp-topic-dims-bar) {display:none!important;}
-@media(max-width:360px){.tp-study-panel .tp-patti{width:80%;left:10%;padding:10px}.tp-study-panel .tp-patti.tp-active{left:auto}}
+@media(max-width:360px){.tp-study-panel .tp-patti{width:80%;left:10%;padding:10px;min-height:340px}.tp-study-panel .tp-patti.tp-active{left:auto;min-height:340px}}
 @media(prefers-reduced-motion:reduce){.tp-study-panel .tp-patti{transition:none!important}}
 `;
                 document.head.append(style);
@@ -3140,45 +3140,81 @@
                 let suppressUntil=0;
                 const reset = () => {
                     if (!drag) return;
-                    const card=drag.card;
+                    const {card,baseTransform}=drag;
                     card.classList.remove('tp-dragging');
-                    card.style.removeProperty('translate');
-                    card.style.removeProperty('rotate');
+                    card.style.transform=baseTransform;
                     drag=null;
                 };
-                stage.addEventListener('pointerdown',e=>{
-                    if(!e.isPrimary || e.button!==0 || !e.target.closest('.tp-patti'))return;
-                    drag={id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now(),card:cards[pos],direction:null,dx:0};
-                });
-                stage.addEventListener('pointermove',e=>{
-                    if(!drag || e.pointerId!==drag.id)return;
-                    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-                    if(!drag.direction && Math.max(Math.abs(dx),Math.abs(dy))>8)
-                        drag.direction=Math.abs(dx)>Math.abs(dy)*1.2?'horizontal':'vertical';
+                const begin = (id,x,y,kind) => {
+                    reset();
+                    const card=cards[pos];
+                    drag={id,x,y,time:performance.now(),card,baseTransform:card.style.transform||'',direction:null,dx:0,kind};
+                };
+                const track = (x,y,e) => {
+                    if(!drag)return;
+                    const dx=x-drag.x,dy=y-drag.y;
+                    if(!drag.direction && Math.max(Math.abs(dx),Math.abs(dy))>7)
+                        drag.direction=Math.abs(dx)>Math.abs(dy)?'horizontal':'vertical';
                     if(drag.direction!=='horizontal')return;
-                    if(!stage.hasPointerCapture(e.pointerId))stage.setPointerCapture(e.pointerId);
                     drag.dx=dx;
                     const boundary=(dx>0&&pos===0)||(dx<0&&pos===cards.length-1);
-                    const shift=Math.max(-160,Math.min(160,dx*(boundary?.22:.78)));
+                    const shift=Math.max(-190,Math.min(190,dx*(boundary?.25:1)));
                     drag.card.classList.add('tp-dragging');
-                    drag.card.style.translate=shift+'px 0px';
-                    drag.card.style.rotate=(shift/18)+'deg';
+                    drag.card.style.transform='translate3d('+shift+'px,0,0) rotate('+(shift/17)+'deg)';
                     if(e.cancelable)e.preventDefault();
-                });
-                stage.addEventListener('pointerup',e=>{
-                    if(!drag||e.pointerId!==drag.id)return;
+                };
+                const finish = (x,y,e) => {
+                    if(!drag)return;
+                    // Process the release location too, even on a very fast flick.
+                    if(x!=null&&y!=null)track(x,y,e);
                     const {dx,direction,time}=drag;
-                    if(direction) suppressUntil=performance.now()+450;
+                    if(direction) suppressUntil=performance.now()+500;
                     reset();
                     if(direction==='horizontal'){
                         const speed=Math.abs(dx)/Math.max(1,performance.now()-time);
-                        if(Math.abs(dx)>=Math.min(70,stage.clientWidth*.22)||(Math.abs(dx)>=28&&speed>.45))
+                        if(Math.abs(dx)>=Math.min(48,stage.clientWidth*.16)||(Math.abs(dx)>=22&&speed>.35))
                             move(pos+(dx<0?1:-1));
+                        if(e.cancelable)e.preventDefault();
                     }
+                };
+                const cancel = () => {suppressUntil=performance.now()+500;reset();};
+                // Native touch listeners preserve the real finger target. Transferring
+                // implicit touch pointer capture to the stage can emit a bubbled
+                // lostpointercapture and cancel a swipe on mobile browsers.
+                stage.addEventListener('touchstart',e=>{
+                    if(e.touches.length!==1){cancel();return;}
+                    if(!e.target.closest('.tp-patti'))return;
+                    const t=e.touches[0];begin(t.identifier,t.clientX,t.clientY,'touch');
+                },{passive:true});
+                stage.addEventListener('touchmove',e=>{
+                    if(!drag||drag.kind!=='touch')return;
+                    if(e.touches.length!==1){cancel();return;}
+                    const t=Array.from(e.touches).find(t=>t.identifier===drag.id);
+                    if(t)track(t.clientX,t.clientY,e);
+                },{passive:false});
+                stage.addEventListener('touchend',e=>{
+                    if(!drag||drag.kind!=='touch')return;
+                    const t=Array.from(e.changedTouches).find(t=>t.identifier===drag.id);
+                    if(t)finish(t.clientX,t.clientY,e);
+                },{passive:false});
+                stage.addEventListener('touchcancel',()=>{if(drag?.kind==='touch')cancel();});
+                // Pointer handling remains for mouse and pen; do not duplicate touch.
+                stage.addEventListener('pointerdown',e=>{
+                    if(e.pointerType==='touch'||!e.isPrimary||e.button!==0||!e.target.closest('.tp-patti'))return;
+                    begin(e.pointerId,e.clientX,e.clientY,'pointer');
                 });
-                stage.addEventListener('pointercancel',()=>{suppressUntil=performance.now()+450;reset();});
-                stage.addEventListener('lostpointercapture',reset);
-                stage.addEventListener('pointerleave',()=>{if(drag&&!drag.direction)reset();});
+                stage.addEventListener('pointermove',e=>{
+                    if(!drag||drag.kind!=='pointer'||e.pointerId!==drag.id)return;
+                    track(e.clientX,e.clientY,e);
+                    if(drag.direction==='horizontal'&&!stage.hasPointerCapture(e.pointerId))
+                        stage.setPointerCapture(e.pointerId);
+                });
+                stage.addEventListener('pointerup',e=>{
+                    if(drag?.kind==='pointer'&&e.pointerId===drag.id)finish(e.clientX,e.clientY,e);
+                });
+                stage.addEventListener('pointercancel',()=>{if(drag?.kind==='pointer')cancel();});
+                stage.addEventListener('lostpointercapture',e=>{if(e.target===stage&&drag?.kind==='pointer')cancel();});
+                stage.addEventListener('pointerleave',()=>{if(drag?.kind==='pointer'&&!drag.direction)reset();});
                 stage.addEventListener('click',e=>{
                     if(performance.now()<suppressUntil || window.adminLongPressTriggered) { window.adminLongPressTriggered=false; e.preventDefault();return; }
                     const card=e.target.closest('.tp-patti');

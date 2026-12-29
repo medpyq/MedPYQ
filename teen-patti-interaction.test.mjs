@@ -19,13 +19,45 @@ return {stage,panel,state,updates,advance:()=>time+=500,get renders(){return ren
 }
 test(path+' swipe tracks, navigates, suppresses tap and respects boundaries',()=>{
  const x=setup(3),{stage,state}=x,card=stage.cards[0];
- stage.emit('pointerdown',{target:card});stage.emit('pointermove',{clientX:-95});assert.match(card.style.translate,/^-74/);stage.emit('pointerup',{clientX:-95});assert.deepEqual(x.updates,[1]);assert.equal(card.style.translate,undefined);stage.emit('click',{target:card});assert.equal(x.renders,0);
+ stage.emit('pointerdown',{target:card});stage.emit('pointermove',{clientX:-95});assert.match(card.style.transform,/translate3d\(-95px/);stage.emit('pointerup',{clientX:-95});assert.deepEqual(x.updates,[1]);assert.equal(card.style.transform,'');stage.emit('click',{target:card});assert.equal(x.renders,0);
  x.advance();stage.controls.children[2].emit('click');assert.deepEqual(x.updates,[1,2]);assert.equal(stage.controls.children[2].disabled,true);
- stage.emit('pointerdown',{target:stage.cards[2]});stage.emit('pointermove',{clientX:-120});stage.emit('pointerup');assert.deepEqual(x.updates,[1,2]);
+ stage.emit('pointerdown',{target:stage.cards[2]});stage.emit('pointermove',{clientX:-120});stage.emit('pointerup',{clientX:-120});assert.deepEqual(x.updates,[1,2]);
  x.advance();stage.emit('click',{target:stage.cards[2]});assert.equal(state.overrideQid,'Q2');assert.equal(state.fanViewOpen,false);assert.equal(x.renders,1);
 });
 test(path+' single card, vertical scroll, close and color preservation',()=>{
  const x=setup(1),{stage,panel,state}=x,card=stage.cards[0];assert.equal(stage.controls.children[0].disabled,true);assert.equal(stage.controls.children[2].disabled,true);
- stage.emit('pointerdown',{target:card});stage.emit('pointermove',{clientX:10,clientY:90});stage.emit('pointerup');stage.emit('click',{target:card});assert.equal(x.renders,0);assert.equal(card.dataset.cardColor,'blue');panel.head.lastElementChild.emit('click');assert.equal(state.fanViewOpen,false);
+ stage.emit('pointerdown',{target:card});stage.emit('pointermove',{clientX:10,clientY:90});stage.emit('pointerup',{clientX:10,clientY:90});stage.emit('click',{target:card});assert.equal(x.renders,0);assert.equal(card.dataset.cardColor,'blue');panel.head.lastElementChild.emit('click');assert.equal(state.fanViewOpen,false);
+});
+test(path+' native finger swipe survives child pointer-capture loss and switches cards',()=>{
+ const x=setup(3),{stage}=x,card=stage.cards[0];let prevented=0;
+ const t=(x,y)=>({identifier:9,clientX:x,clientY:y});
+ stage.emit('pointerdown',{target:card,pointerType:'touch'});
+ stage.emit('touchstart',{target:card,touches:[t(140,80)]});
+ stage.emit('touchmove',{target:card,touches:[t(65,85)],preventDefault(){prevented++}});
+ assert.match(card.style.transform,/translate3d\(-75px/);
+ stage.emit('lostpointercapture',{target:card,pointerType:'touch'});
+ stage.emit('touchend',{target:card,changedTouches:[t(40,85)],preventDefault(){prevented++}});
+ assert.deepEqual(x.updates,[1]);assert.ok(prevented>=2);
+ stage.emit('click',{target:card});assert.equal(x.renders,0);
+ x.advance();
+ stage.emit('touchstart',{target:stage.cards[1],touches:[t(40,80)]});
+ stage.emit('touchend',{target:stage.cards[1],changedTouches:[t(125,81)]});
+ assert.deepEqual(x.updates,[1,0]);
+});
+test(path+' vertical touch scroll and cancelled gestures never advance',()=>{
+ const x=setup(2),{stage}=x,card=stage.cards[0];let prevented=0;
+ const t=(x,y)=>({identifier:1,clientX:x,clientY:y});
+ stage.emit('touchstart',{target:card,touches:[t(100,100)]});
+ stage.emit('touchmove',{target:card,touches:[t(105,180)],preventDefault(){prevented++}});
+ stage.emit('touchend',{target:card,changedTouches:[t(105,190)],preventDefault(){prevented++}});
+ assert.equal(prevented,0);assert.deepEqual(x.updates,[]);
+ stage.emit('touchstart',{target:card,touches:[t(100,100)]});
+ stage.emit('touchmove',{target:card,touches:[t(30,100)]});
+ stage.emit('touchcancel');assert.equal(card.style.transform,'');assert.deepEqual(x.updates,[]);
+});
+test(path+' tall playing-card proportions and explicit touch movement retained',()=>{
+ assert.match(code,/min-height:360px/);
+ assert.match(code,/touchmove.*=>/);
+ assert.match(code,/passive:false/);
 });
 }
