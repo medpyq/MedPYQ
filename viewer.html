@@ -3056,7 +3056,7 @@
                 const style = document.createElement('style');
                 style.id = 'tp-study-panel-styles';
                 style.textContent = `
-.tp-parent-overlay.tp-study-panel {position:relative!important; margin:12px 0 0!important; width:100%; min-width:0; box-sizing:border-box; overflow:hidden!important; display:flex!important; gap:10px; z-index:1!important; animation:none!important;}
+.tp-parent-overlay.tp-study-panel {position:absolute!important; inset-inline:0; top:var(--tp-overlay-top,0px); margin:0!important; width:100%; min-width:0; box-sizing:border-box; overflow:hidden!important; display:flex!important; gap:10px; z-index:30!important; animation:none!important; background:transparent!important; border:none!important; box-shadow:none!important; }
 .tp-study-panel .tp-fan-stage {width:100%; max-width:480px; height:auto!important; min-height:0; margin:18px auto 12px; padding:10px 0 18px; overflow:visible!important; touch-action:pan-y; box-sizing:border-box;}
 .tp-study-panel .tp-patti {box-sizing:border-box; width:min(76%, 270px); height:auto; min-height:360px; padding:14px; transform-origin:50% 95%; overflow:hidden; position:absolute; top:10px; bottom:18px; left:max(12%,calc(50% - 135px)); transition:transform .30s cubic-bezier(.22,1,.36,1),opacity .2s; }
 .tp-study-panel .tp-patti.tp-active {position:relative; top:auto; bottom:auto; left:auto; min-height:360px; }
@@ -3070,25 +3070,51 @@
 .tp-study-panel .tp-exam-pill {white-space:normal; text-align:center; overflow-wrap:anywhere; line-height:1.35;}
 .tp-study-panel .tp-center-bottom {margin-top:3px;}
 .tp-study-panel .tp-empty-fan-box {min-height:0; padding:12px; height:auto;}
-.tp-study-panel .tp-admin-extended-section {box-sizing:border-box; min-width:0; overflow:hidden!important;}
+.tp-study-panel .tp-admin-extended-section {box-sizing:border-box; min-width:0; overflow:hidden!important; background:transparent!important; border:0!important; box-shadow:none!important;}
 .tp-study-panel .tp-fan-controls,.tp-study-panel .tp-panel-head {display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; max-width:480px; margin:auto; box-sizing:border-box; }
 .tp-study-panel .tp-fan-controls {padding:0 12px 10px; font-size:12px; font-weight:700;}
-.tp-study-panel .tp-panel-head {padding:0 8px; font-size:13px; font-weight:800;}
+.tp-study-panel .tp-panel-head {padding:0 12px; font-size:13px; font-weight:800; justify-content:flex-end;}
 .tp-study-panel .tp-fan-controls button,.tp-study-panel .tp-panel-head button {border:1px solid #a9b9cd; border-radius:9px; background:#fff; color:#0f2b52; font:inherit; padding:8px 12px; min-height:40px; cursor:pointer;}
 .tp-study-panel .tp-fan-controls button:disabled {opacity:.35; cursor:default;}
 .tp-study-panel .tp-patti:focus-visible {outline:3px solid #0ea5e9; outline-offset:3px;}
-.tp-exclusive > :not(.tp-study-panel):not(.ud-card-top):not(.ud-topic-dims-bar):not(.mpp-topic-dims-bar) {display:none!important;}
+.tp-overlay-host {position:relative!important;}
+.tp-overlay-host > :not(.tp-study-panel):not(.ud-card-top):not(.ud-topic-dims-bar):not(.mpp-topic-dims-bar) {pointer-events:none!important;}
+/* The original question stays in its normal layout and retains its color and opacity. */
 @media(max-width:360px){.tp-study-panel .tp-patti{width:80%;left:10%;padding:10px;min-height:340px}.tp-study-panel .tp-patti.tp-active{left:auto;min-height:340px}}
 @media(prefers-reduced-motion:reduce){.tp-study-panel .tp-patti{transition:none!important}}
 `;
                 document.head.append(style);
             }
-            const close = () => { window.deckState.fanViewOpen = false; window.UD_renderCard(false); };
+            // Anchor the transparent deck to the original question, without moving or
+            // hiding its stem, options, images, or explanation.
+            const host = panel.parentElement;
+            if (host) {
+                const anchor = Array.from(host.children).find(el =>
+                    el !== panel && !el.matches('.ud-card-top,.ud-topic-dims-bar,.mpp-topic-dims-bar'));
+                const hostRect = host.getBoundingClientRect();
+                const anchorRect = anchor?.getBoundingClientRect();
+                const top = anchorRect ? Math.max(0, anchorRect.top-hostRect.top+(host.scrollTop||0)-(host.clientTop||0)) : 0;
+                panel.style.setProperty('--tp-overlay-top', top+'px');
+                for(const child of host.children){
+                    if(child!==panel&&!child.matches('.ud-card-top,.ud-topic-dims-bar,.mpp-topic-dims-bar')&&!child.inert){
+                        child.inert=true;
+                        child.dataset.tpBackground='true';
+                    }
+                }
+            }
+            const restoreBackground = () => {
+                if(!host)return;
+                for(const child of host.children){
+                    if(child.dataset.tpBackground==='true'){child.inert=false;delete child.dataset.tpBackground;}
+                }
+            };
+            const close = () => { restoreBackground(); window.deckState.fanViewOpen = false; window.UD_renderCard(false); };
             const head = document.createElement('div');
             head.className = 'tp-panel-head';
-            head.innerHTML = '<span>Related questions</span><button type="button">Close ×</button>';
+            head.innerHTML = '<button type="button" aria-label="Close related questions">Close ×</button>';
             head.lastElementChild.addEventListener('click', close);
             panel.prepend(head);
+            panel.addEventListener('click', e => { if(e.target === panel) close(); });
             panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
             panel.querySelectorAll('.tp-fan-stage').forEach(stage => {
                 const cards = Array.from(stage.querySelectorAll('.tp-patti'));
@@ -3125,6 +3151,7 @@
                 };
                 const open = card => {
                     if (!card?.dataset.qid) return;
+                    restoreBackground();
                     window.deckState.overrideQid = card.dataset.qid;
                     window.deckState.fanViewOpen = false;
                     window.UD_renderCard(false);
@@ -3932,7 +3959,7 @@
             }
 
             area.innerHTML = `
-            <div class="ud-card ${window.deckState.fanViewOpen ? 'tp-exclusive' : ''} ${animateFade ? 'ud-card-fade' : ''}" style="position:relative;">
+            <div class="ud-card ${window.deckState.fanViewOpen ? 'tp-overlay-host' : ''} ${animateFade ? 'ud-card-fade' : ''}" style="position:relative;">
                 <div class="ud-card-top ud-compact-toolbar" role="group" aria-label="Question tools">
                    <div class="ud-toolbar-identity">
                        <div class="ud-question-number" aria-label="Question ${window.deckState.currentIndex + 1}">Q${window.deckState.currentIndex + 1}</div>
