@@ -10,6 +10,7 @@
     <meta content='black-translucent' name='apple-mobile-web-app-status-bar-style'/>
     <meta content='#0f2b52' name='theme-color'/>
 
+    <link rel="stylesheet" href="analysis-dashboard.css">
     <title>MedPYQ | NEET PG, INI-CET, FMGE &amp; UPSC CMS PYQs</title>
     <meta name="description" content="Prepare for medical exams with MedPYQ: subject-wise previous year questions, practice tests and revision tools for NEET PG, INI-CET, FMGE and UPSC CMS.">
     <link rel="canonical" href="https://medpyq.com/">
@@ -1442,6 +1443,8 @@ body.account-open{overflow:hidden}
         import {createTour} from './onboarding.mjs?v=3';
         import {buildFmgePaperCache,validateFmgeCache,buildFmgeCatalog,validFmgeCatalog} from './paper-cache.mjs?v=2';
         import {indexedQuiz} from './study-index.mjs';
+        import {mountAnalysis} from './analysis-dashboard.mjs';
+        import {EXAMS as ANALYSIS_EXAMS,summarize as summarizeAnalysis} from './analysis-core.mjs';
         import {questionRefId} from './fmge-ids.mjs';
         import {FMGE_SESSIONS, fmgePaperQuestions, dedupeFmgePool} from './fmge-live-test.mjs?v=13';
         import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
@@ -1877,42 +1880,25 @@ body.account-open{overflow:hidden}
                 const historyArr=recordsForExam(historySnap.val(),AVAILABLE_TESTS,exam);
                 window.renderTestsTab(historyArr);
                 if(!document.getElementById('view-performance').classList.contains('active'))return;
-                const solvedSnap=await cachedRead(uid,'users/'+uid+'/solved/'+exam.toLowerCase());
-                if(!current()||!document.getElementById('view-performance').classList.contains('active'))return;
-                const solved=solvedSnap.val()||{},subjects=[];
-                for(const [key,values] of Object.entries(solved)){
-                    if(!values||typeof values!=='object')continue;
-                    const records=Object.values(values).filter(q=>q&&typeof q.correct==='boolean');
-                    if(!records.length)continue;
-                    const correct=records.filter(q=>q.correct===true).length;
-                    subjects.push({key,name:subjectName(key),correct,total:records.length,wrong:records.length-correct,accuracy:Math.round(correct/records.length*100)});
-                }
-                subjects.sort((a,b)=>a.name.localeCompare(b.name));
-                const total=subjects.reduce((n,q)=>n+q.total,0),correct=subjects.reduce((n,q)=>n+q.correct,0);
-                if(window.accChartInstance){window.accChartInstance.destroy();window.accChartInstance=null;}
-                if(window.scoreChartInstance){window.scoreChartInstance.destroy();window.scoreChartInstance=null;}
-                container.innerHTML='<div class="analytics-tabs" role="group" aria-label="Analytics view"><button type="button" data-analytics-view="qbank">QBank</button><button type="button" data-analytics-view="tests">Tests</button></div><section id="analytics-qbank"></section><section id="analytics-tests"></section>';
-                const qbank=container.querySelector('#analytics-qbank'),tests=container.querySelector('#analytics-tests');
-                qbank.innerHTML='<div class="analytics-grid">'+metric('Accuracy',percent(correct,total))+metric('Questions attempted',total)+metric('Correct',correct)+metric('Incorrect',total-correct)+'</div><h3>Subject-wise accuracy</h3><p class="analytics-caption">Latest saved answer per subject; multi-tagged questions may appear in more than one subject. Accuracy is not syllabus completion.</p>';
-                if(!subjects.length)qbank.insertAdjacentHTML('beforeend','<div class="analytics-empty">No QBank attempts yet. Start practicing to see your progress.</div>');
-                for(const sub of subjects){
-                    const color=sub.accuracy>=75?'#16a34a':sub.accuracy>=50?'#ca931b':'#dc2626';
-                    const node=document.createElement('article');node.className='analytics-subject';
-                    node.innerHTML='<div class="analytics-subject-head"><strong>'+escapeHTML(sub.name)+'</strong><strong style="color:'+color+'">'+sub.accuracy+'%</strong></div><div class="analytics-bar"><span style="width:'+sub.accuracy+'%;background:'+color+'"></span></div><p class="analytics-caption">'+sub.correct+' / '+sub.total+' correct'+(sub.total<10?' · Limited practice data':'')+'</p>';
-                    qbank.append(node);
-                }
-                const focus=subjects.filter(q=>q.wrong>0).sort((a,b)=>b.wrong-a.wrong||a.accuracy-b.accuracy)[0];
-                if(focus){const rev=document.createElement('div');rev.className='analytics-revision';rev.innerHTML='<strong>Recommended revision</strong><p class="analytics-caption">'+escapeHTML(focus.name)+' · '+focus.wrong+' incorrect saved answers</p>';rev.append(testAction('Practice subject',()=>window.navigateToSubject(focus.key)));qbank.append(rev);}
-                const validTests=historyArr.filter(t=>finiteNumber(t.correct)!==null&&finiteNumber(t.wrong)!==null);
-                const tc=validTests.reduce((n,t)=>n+t.correct,0),tw=validTests.reduce((n,t)=>n+t.wrong,0);
-                tests.innerHTML='<div class="analytics-grid">'+metric('Test attempts',historyArr.length)+metric('Mock accuracy',percent(tc,tc+tw))+metric('Correct',validTests.length?tc:null)+metric('Incorrect',validTests.length?tw:null)+'</div>';
-                const recent=historyArr.filter(t=>finiteNumber(t.accuracy)!==null).slice(0,5).reverse();
-                if(recent.length){const trend=document.createElement('section');trend.className='analytics-panel';trend.style.marginTop='12px';trend.innerHTML='<strong>Recent test accuracy</strong>';for(const t of recent){const n=document.createElement('div');const a=Math.max(0,Math.min(100,t.accuracy));n.innerHTML='<div class="analytics-subject-head"><span class="analytics-caption">'+escapeHTML(t.title||'Test')+'</span><span class="analytics-caption">'+a+'%</span></div><div class="analytics-bar"><span style="width:'+a+'%;background:#102b50"></span></div>';trend.append(n);}tests.append(trend);}
-                tests.insertAdjacentHTML('beforeend','<h3>Test history</h3>');
-                if(!historyArr.length)tests.insertAdjacentHTML('beforeend','<div class="analytics-empty">No test attempts yet. Choose a paper from the Tests tab.</div>');
-                for(const record of historyArr)tests.append(historyCard(record,exam));
-                const choose=view=>{analyticsView=view;qbank.hidden=view!=='qbank';tests.hidden=view!=='tests';for(const btn of container.querySelectorAll('[data-analytics-view]'))btn.setAttribute('aria-pressed',String(btn.dataset.analyticsView===view));};
-                for(const btn of container.querySelectorAll('[data-analytics-view]'))btn.onclick=()=>choose(btn.dataset.analyticsView);choose(analyticsView);
+                const examKey=exam.toLowerCase(),privateRoot='users/'+uid+'/';
+                const safeRead=async path=>(await cachedRead(uid,path)).val();
+                const optional=path=>safeRead(path).catch(()=>null);
+                const [solved,bookmarks,index,tracking,preferences]=await Promise.all([
+                    safeRead(privateRoot+'solved/'+examKey),safeRead(privateRoot+'bookmarks'),
+                    window.isUserPro===true?optional('question_banks/'+examKey+'/__study_index'):null,
+                    optional(privateRoot+'preferences/analysisTracking/'+examKey),
+                    optional(privateRoot+'preferences/analysisGoals/'+examKey)
+                ]);
+                const visible=()=>current()&&document.getElementById('view-performance').classList.contains('active');
+                if(!visible())return;
+                mountAnalysis({container,uid,exam:examKey,solved,index,bookmarks,tracking,preferences,history:historyArr,current:visible,pro:window.isUserPro===true,historyCard,
+                    read:async path=>{if(!visible()||window.isUserPro!==true)throw Error('Study session changed');return safeRead(path);},
+                    write:async(path,value)=>{if(!visible())throw Error('Study session changed');await set(ref(db,privateRoot+path),value);reads.delete(uid+':'+privateRoot+path);reads.delete(uid+':'+privateRoot+'preferences/analysisTracking/'+examKey);},
+                    compareExams:async()=>{const all=await safeRead(privateRoot+'solved');if(!visible())throw Error('Session changed');return ANALYSIS_EXAMS.map(ex=>{const v=summarizeAnalysis({exam:ex,solved:all?.[ex]});return {exam:ex,accuracy:v.accuracy,attempted:v.attempted};});},
+                    openRecall:()=>window.openRecallFromHome(),
+                    openSubject:(sub,status,drill)=>{if(!visible())return;if(window.isUserPro!==true){window.navigateToSubject(sub);return;}location.href='viewer.html?'+new URLSearchParams({exam:examKey,subject:sub,analysisStatus:status,...(drill?{analysisDrill:'1'}:{})});},
+                    openQuiz:mode=>{window.openCustomQuizModal();const select=document.getElementById('cq-mode');if(select&&[...select.options].some(o=>o.value===mode)){select.value=mode;window.refreshMedpyqSelects?.();}}
+                });
             }catch(e){console.debug('Analytics unavailable',e);if(current())container.innerHTML='<div class="analytics-empty">Unable to load analytics. Reopen this tab to retry.</div>';}
         };
 

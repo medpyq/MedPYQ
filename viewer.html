@@ -816,10 +816,11 @@
         import {snapshotCorrectionPatch} from './free-access.mjs';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-        import { getDatabase, ref, get, set, update, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+        import { getDatabase, ref, get, set, update, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
         import {plusEmailKey,hasPlusGrant,isSharedStudyAdmin,advancedStudyAllowed,isAdminUser,studyMembership} from './roles.mjs';
         import {planAnswerUpdate,applyCorrection,correctionFor,indexConcepts,uniqueConceptMembers as nativeUniqueConceptMembers,examFromId,findConceptCandidates} from './question-sync.mjs';
         import {VIEWER_KEY,viewerPreview,hydratePreview} from './study-index.mjs';
+        import {trackAnswer} from './analysis-tracking.mjs';
         import {mapLimit} from './app-core.mjs';
         import {questionRefId,displayQuestionId,matchesQuestionId} from './fmge-ids.mjs';
         import {selectionFromURL,selectionURL,sameSelection,isProf} from './combined-selection.mjs';
@@ -907,6 +908,26 @@
         }
         function viewerAlert(message){if(combinedMode){combinedDialog('MedPYQ',message);return;}alert(message);}
         const activeExam = (urlParams.get('exam') || 'neet-pg').toLowerCase();
+        let analyticsIds=null,analyticsLaunchUsed=false;
+        function applyAnalysisLaunch(uid){
+            if(combinedMode||analyticsLaunchUsed)return false;
+            const status=urlParams.get('analysisStatus');
+            if(!['all','attempted','correct','incorrect','unseen','unattempted','read','left','saved'].includes(status))return false;
+            analyticsLaunchUsed=true;
+            window.filterState.attemptStatus=['saved','attempted'].includes(status)?'all':status;
+            window.filterState.savedOnly=status==='saved';
+            if(status==='attempted')analyticsIds=new Set(Object.keys(window.deckState.userStatus));
+            if(urlParams.get('analysisDrill')==='1'){
+                try{const payload=JSON.parse(sessionStorage.getItem('medpyq_analysis_drill')||'null');
+                    sessionStorage.removeItem('medpyq_analysis_drill');
+                    if(payload?.uid===uid&&payload.exam===activeExam&&payload.subject===activeSubject&&Date.now()-payload.createdAt<300000&&Array.isArray(payload.ids))
+                        analyticsIds=new Set(payload.ids.filter(id=>typeof id==='string'));
+                }catch{}
+                if(!analyticsIds)analyticsIds=new Set();
+            }
+            return true;
+        }
+
         let combinedAdapter=null,combinedNotes={},combinedOwner=null,combinedLoadRun=0;
         const combinedValid=()=>combinedMode&&window.viewerPro===true&&auth.currentUser?.uid===combinedOwner&&
           (window.isAdminUser===true||(window.isPlusUser===true&&window.plusExpiresAt>Date.now()));
@@ -924,6 +945,7 @@
           if(!q||!combinedValid()||pendingCombined.has(q.uid))return false;
           const owner=combinedOwner;pendingCombined.add(q.uid);
           try{const record=await combinedAdapter.mark(q,value);if(!combinedValid()||owner!==combinedOwner)return false;applyRecord(q,record);
+            if(!isProf(q)&&/^[A-F]$/.test(value?.ans||'')&&['correct','wrong'].includes(value.state))trackAnswer({uid:owner,exam:q.source,subject:q.subject,id:q.id,correct:value.state==='correct',transaction:(path,fn)=>{if(auth.currentUser?.uid!==owner)throw Error('Session changed');return runTransaction(ref(db,path),fn,{applyLocally:false});}}).catch(err=>console.warn('Analytics tracking unavailable',err));
             if(render&&window.UD_getAnchorAndDisplayedQ().displayedQ?.uid===q.uid)window.UD_renderCard(false);return true;
           }catch(e){if(combinedValid()){if(!quiet)viewerAlert('Progress not saved: '+e.message);else{const n=document.getElementById('combined-deck-notice');n.textContent='Progress not saved: '+e.message;n.hidden=false;}}return false;}finally{pendingCombined.delete(q.uid);}
         }
@@ -1610,7 +1632,7 @@
         onAuthStateChanged(auth, async (user) => {
             const epoch=++sessionEpoch;stopSessionWatch?.();stopSessionWatch=null;
             if(plusUnsubscribe){plusUnsubscribe();plusUnsubscribe=null;}
-            window.viewerPro=false;window.isAdminUser=false;clearBankReads();clearExtendedAccess();if(combinedMode)clearCombined();else{window.appData=[];window.deckState.activeDb=[];window.allExamLookup={};window.examBanks[activeExam]=[];window.userBookmarks=[];document.getElementById('ud-card-area').replaceChildren();document.getElementById('tableBody').replaceChildren();}
+            window.viewerPro=false;window.isAdminUser=false;analyticsIds=null;clearBankReads();clearExtendedAccess();if(combinedMode)clearCombined();else{window.appData=[];window.deckState.activeDb=[];window.allExamLookup={};window.examBanks[activeExam]=[];window.userBookmarks=[];document.getElementById('ud-card-area').replaceChildren();document.getElementById('tableBody').replaceChildren();}
             if (user) {
                 window.currentUserUid = user.uid;
                 let localSessionId = localStorage.getItem('medpyq_session_id');
@@ -1799,8 +1821,10 @@
 
                 
                 if (bank.rows) {
+                    const analyticsLaunch=applyAnalysisLaunch(user?.uid);
                     processData(bank.rows);
                     initializingBank=false;
+                    if(analyticsLaunch){if(window.deckState.activeDb.length&&!window.deckState.isOpen)window.UD_toggleMode();return;}
                     const requested=restoreId||urlParams.get('qid');
                     if(requested&&/^[A-Za-z0-9_-]+$/.test(requested)){
                         const i=window.deckState.activeDb.findIndex(q=>matchesQuestionId(q,requested)||q.uid===requested);
@@ -1957,7 +1981,7 @@
             buildSynchronizedFilters(window.nestedCurriculum, flatChapters, uniqueYears);
             
             initUniversalDeck(window.appData);
-            {document.querySelectorAll('[data-filter-type]').forEach(c=>{const k={unit:'units',chapter:'chapters',year:'years'}[c.dataset.filterType];if(k)c.checked=window.filterState[k].includes(c.value);});document.getElementById('deck-filter-attempt-status').value=window.filterState.attemptStatus;}
+            {document.querySelectorAll('[data-filter-type]').forEach(c=>{const k={unit:'units',chapter:'chapters',year:'years'}[c.dataset.filterType];if(k)c.checked=window.filterState[k].includes(c.value);});document.getElementById('deck-filter-attempt-status').value=window.filterState.attemptStatus;const main=document.getElementById('filter-attempt-status');if(main)main.value=window.filterState.attemptStatus;const saved=document.getElementById('deck-chk-saved');if(saved)saved.checked=window.filterState.savedOnly;window.refreshMedpyqSelects?.();}
             window.SYNC_applyFilters();
 
             // --- INDEPENDENT SPACED REPETITION ENGINE ---
@@ -2217,6 +2241,7 @@
         };
 
         window.SYNC_resetFilters = function() {
+            analyticsIds=null;
             window.filterState = { units: [], chapters: [], years: [], search: "", savedOnly: false, attemptStatus: "all" };
             const btnSaved = document.getElementById('btn-filter-saved');
             if(btnSaved) { btnSaved.style.background = 'white'; btnSaved.style.color = '#64748b'; btnSaved.style.borderColor = '#cbd5e1'; }
@@ -2297,7 +2322,7 @@
                     matchesStatus = userAns ? userAns === item.ans_key : window.deckState.studyStates[item.uid]==='correct';
                 }
 
-                return matchesSearch && matchesUnit && matchesChapter && matchesYear && matchesSaved && matchesStatus;
+                return (!analyticsIds||analyticsIds.has(item.uid)) && matchesSearch && matchesUnit && matchesChapter && matchesYear && matchesSaved && matchesStatus;
             });
 
             document.getElementById('q-count').innerText = `${filtered.length} Qs`;
@@ -3997,7 +4022,7 @@
                     ans: selectedOption,
                     correct: isCorrect,
                     timestamp: Date.now()
-                }).catch(err => console.error("Error recording attempt:", err));
+                }).then(()=>trackAnswer({uid:user.uid,exam:solvedExam,subject:activeSubject,id,correct:isCorrect,transaction:(path,fn)=>{if(auth.currentUser?.uid!==user.uid)throw Error('Session changed');return runTransaction(ref(db,path),fn,{applyLocally:false});}}).catch(err=>console.warn('Analytics tracking unavailable',err))).catch(err => console.error("Error recording attempt:", err));
             }
 
             window.UD_renderCard();

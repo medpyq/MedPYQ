@@ -222,12 +222,13 @@ body{height:auto;min-height:100vh;min-height:100dvh;overflow:visible;color:#3341
 
     <script type="module">
         import {indexedRecall} from './study-index.mjs';
+        import {trackRecall} from './analysis-tracking.mjs';
         import {canonicalSubject,readExamCorrections,refreshCorrections,examFromId,SUBJECT_KEYS} from './question-sync.mjs';
         import {mapLimit} from "./app-core.mjs";
         import {studyMembership} from "./roles.mjs";
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-        import { getDatabase, ref, get, update } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+        import { getDatabase, ref, get, update, runTransaction } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 
         const firebaseConfig = { 
             apiKey: "AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE", 
@@ -499,6 +500,7 @@ body{height:auto;min-height:100vh;min-height:100dvh;overflow:visible;color:#3341
                 await update(ref(db,`users/${user.uid}/bookmarks/${bookmark.q_id}`),{
                     current_step:step,next_review_date:nextReview,exam:bookmark.exam,subject:bookmark.subject
                 });
+                trackRecall({uid:user.uid,exam:bookmark.exam,grade:gradeCode,transaction:(path,fn)=>{if(auth.currentUser?.uid!==user.uid)throw Error('Session changed');return runTransaction(ref(db,path),fn,{applyLocally:false});}}).catch(err=>console.warn('Recall analytics unavailable',err));
                 if(request!==queueRequest||auth.currentUser?.uid!==user.uid) return;
                 Object.assign(allBookmarksData[bookmark.q_id],{current_step:step,next_review_date:nextReview,exam:bookmark.exam,subject:bookmark.subject});
                 sessionAttempts++;if(gradeCode!==0)sessionCorrect++;

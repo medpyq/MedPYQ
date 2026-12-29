@@ -1,0 +1,36 @@
+/* Scoped to the Analysis screen; no changes to home or deck layout. */
+#view-performance .an-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#102b52;margin:0 0 12px;font-size:.9rem}
+#view-performance .an-head span{color:#64748b;font-size:.75rem}
+#view-performance .an-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:#e7edf5;padding:4px;border-radius:12px;margin-bottom:14px}
+#view-performance .an-tabs button{border:0;border-radius:8px;min-height:44px;font:inherit;font-size:.82rem;font-weight:700;background:transparent;color:#475569;padding:6px;cursor:pointer}
+#view-performance .an-tabs button[aria-pressed=true]{background:#102b52;color:#fff}
+#view-performance .an-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}
+#view-performance .an-metric{font:inherit;text-align:left;display:grid;gap:6px;min-width:0;background:white;color:#102b52;border:1px solid #dce5f0;border-radius:12px;padding:13px}
+#view-performance button.an-metric{cursor:pointer;border-bottom:2px solid #a9bdd7}
+#view-performance .an-metric span{font-size:.76rem;color:#52647a}
+#view-performance .an-metric strong{font-size:1.48rem;overflow-wrap:anywhere}
+#view-performance .an-panel{margin:12px 0;background:#fff;border:1px solid #dce5f0;border-radius:13px;padding:14px;min-width:0}
+#view-performance .an-panel h3{margin:0 0 10px;font-size:1rem}
+#view-performance .an-panel h4{color:#102b52;margin:14px 0 6px;font-size:.85rem}
+#view-performance .an-note{font-size:.77rem;color:#64748b;line-height:1.5;margin:6px 0;overflow-wrap:anywhere}
+#view-performance .an-list{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #e9eef4;font-size:.85rem;color:#102b52}
+#view-performance .an-list:last-child{border-bottom:0}
+#view-performance .an-list>div:first-child{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
+#view-performance .an-btn{font:inherit;font-size:.8rem;font-weight:700;border-radius:8px;border:1px solid #102b52;background:#102b52;color:#fff;padding:9px 12px;min-height:44px;cursor:pointer}
+#view-performance .an-quiet{background:#eef4fb;color:#102b52;border-color:#d3e0f0}
+#view-performance .an-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#view-performance .an-panel>.an-btn{margin:5px 5px 5px 0}
+#view-performance .an-subject{padding:10px 0;border-bottom:1px solid #e7edf5}
+#view-performance .an-bar-row{margin:9px 0;font-size:.82rem}
+#view-performance .an-bar-row>div:first-child{display:flex;align-items:start;justify-content:space-between;gap:8px;color:#102b52}
+#view-performance .an-track{height:7px;background:#e6edf6;border-radius:99px;overflow:hidden;margin:9px 0}
+#view-performance .an-track i{display:block;background:#214d84;height:100%;border-radius:99px}
+#view-performance .an-field{display:grid;gap:5px;color:#102b52;font-size:.82rem;font-weight:650;margin-bottom:8px}
+#view-performance .an-field input,#view-performance .an-field select,#view-performance .an-reason select{font:inherit;min-height:44px;max-width:100%;border:1px solid #d0dce9;border-radius:8px;background:#fff;color:#102b52;padding:8px}
+#view-performance .an-goals{display:grid;gap:6px}
+#view-performance .an-heat{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin:12px 0}
+#view-performance .an-heat span{aspect-ratio:1;border-radius:3px;background:#e8edf4}
+#view-performance .an-heat [data-level="1"]{background:#bfd5ed}#view-performance .an-heat [data-level="2"]{background:#7ca6d4}#view-performance .an-heat [data-level="3"]{background:#386ba6}#view-performance .an-heat [data-level="4"]{background:#102b52}
+#view-performance button:focus-visible,#view-performance select:focus-visible,#view-performance input:focus-visible{outline:2px solid #3977b8;outline-offset:2px}
+@media(min-width:650px){#view-performance .an-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}#view-performance .an-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#view-performance .an-goals{grid-template-columns:1fr 1fr auto;align-items:end}}
+@media print{body:has(#view-performance.active) :is(header,.bottom-nav,.navbar,.an-tabs,.an-btn,.an-goals){display:none!important}body:has(#view-performance.active) #view-performance{display:block!important}#view-performance .an-panel,#view-performance .an-metric{break-inside:avoid}}

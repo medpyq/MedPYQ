@@ -409,6 +409,7 @@
         import {readExamCorrections,refreshCorrections,canonicalSubject,readHandoff,handoffKey} from './question-sync.mjs';
         import {questionRefId} from './fmge-ids.mjs';
         import {indexEntries} from './study-index.mjs';
+        import {makeTestTracking,summarizeTest} from './analysis-tracking.mjs';
         import {studyMembership} from "./roles.mjs";
         import {validDemo,demoTestId} from "./free-access.mjs";
         import {loadProtectedPaper} from './protected-papers.mjs';
@@ -423,7 +424,8 @@
 
 
         let questions = [];
-        let state = {}; 
+        let state = {};
+        let testTracking=makeTestTracking(),trackingActive=false; 
         let currentQIndex = 0;
         let timeRemaining = 0;
         let timerInterval = null;
@@ -617,6 +619,7 @@
                 if (saved && Number.isFinite(saved.endTime) &&
                     (saved.questionIds ? sameQuestionOrder(saved.questionIds,questions) : !window.isCustomTest)) {
                     state = restoreAnswers(saved.state,questions);
+                    testTracking=makeTestTracking(saved.analysisTracking||{});
                     currentQIndex = Math.max(0,Math.min(questions.length-1,Number(saved.currentQIndex)||0));
                     window.testEndTime = saved.endTime;
                     window.attemptId = saved.attemptId || ('TEST_'+Date.now()+'_'+Math.random().toString(36).slice(2,8));
@@ -646,6 +649,7 @@
 
         // --- ENGINE LOGIC (TEST MODE) ---
         window.startTest = function() {
+            trackingActive=true;
             document.getElementById('view-instructions').classList.add('hidden');
             document.getElementById('view-test').classList.remove('hidden');
             
@@ -766,6 +770,7 @@
             lastRenderedQuestionIndex=idx;
             if(changed)document.getElementById('bookmark-notice').hidden=true;
             currentQIndex = idx;
+            if(trackingActive&&!window.isReviewMode&&!window.submittingTest)testTracking.start(idx,!document.hidden);
             const q = questions[idx];
             document.getElementById('q-no-display').innerText = `Question ${idx+1}`;
             document.getElementById('q-stem').innerHTML = q.stem;
@@ -932,12 +937,14 @@
             if (window.isReviewMode) return; // Don't save state if just reviewing
             try {
                 localStorage.setItem(storageKey(window.currentUserUid,config.testId), JSON.stringify({
-                    state, currentQIndex, endTime:window.testEndTime, attemptId:window.attemptId, questionIds:questions.map(q=>q.uid)
+                    state, analysisTracking:testTracking.snapshot(), currentQIndex, endTime:window.testEndTime, attemptId:window.attemptId, questionIds:questions.map(q=>q.uid)
                 }));
             } catch(e) { console.warn('Unable to back up test on this device',e); }
         };
 
-        window.selectOption = function(char) { if(window.isReviewMode || window.submittingTest) return; state[currentQIndex].ans = char; renderQuestion(currentQIndex); window.saveTestState(); };
+        document.addEventListener('visibilitychange',()=>{if(!trackingActive||window.isReviewMode||window.submittingTest)return;if(document.hidden){testTracking.stop();window.saveTestState();}else testTracking.start(currentQIndex,true);});
+        window.addEventListener('pagehide',()=>{if(trackingActive&&!window.isReviewMode&&!window.submittingTest){testTracking.stop();window.saveTestState();}});
+        window.selectOption = function(char) { if(window.isReviewMode || window.submittingTest) return; testTracking.selected(currentQIndex,char,state[currentQIndex].ans); state[currentQIndex].ans = char; renderQuestion(currentQIndex); window.saveTestState(); };
         window.saveAndNext = function() { if(window.isReviewMode || window.submittingTest) return; if(state[currentQIndex].ans) state[currentQIndex].status = 'ans'; else state[currentQIndex].status = 'unans'; moveToNext(); window.saveTestState(); };
         window.markForReview = function() { if(window.isReviewMode || window.submittingTest) return; if(state[currentQIndex].ans) state[currentQIndex].status = 'ans-review'; else state[currentQIndex].status = 'review'; moveToNext(); window.saveTestState(); };
         window.clearResponse = function() { if(window.isReviewMode || window.submittingTest) return; state[currentQIndex].ans = null; state[currentQIndex].status = 'unans'; renderQuestion(currentQIndex); window.saveTestState(); };
@@ -1047,6 +1054,7 @@
                 
                 if (window.submittingTest) return;
                 window.submittingTest = true;
+                testTracking.stop();trackingActive=false;
                 window.saveTestState();
                 document.getElementById('view-test').classList.add('hidden');
                 document.getElementById('view-loading').classList.remove('hidden');
@@ -1121,7 +1129,8 @@
                     skipped: skipped,
                     date: formattedDate,
                     timestamp: Date.now(),
-                    answers: state 
+                    answers: state,
+                    analysis:summarizeTest(questions,state,testTracking.snapshot(),canonicalSubject)
                 };
 
                 const historyRef = ref(db, `users/${auth.currentUser.uid}/testHistory/${historyId}`);
