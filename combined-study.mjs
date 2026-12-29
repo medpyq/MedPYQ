@@ -1,3 +1,4 @@
+import {createCurriculum,pgChapterGroups,matchesCurriculum} from './curriculum-core.mjs';
 import {questionRefId} from './fmge-ids.mjs';
 export const EXAM_LABELS={'neet-pg':'NEET-PG',inicet:'INI-CET','upsc-cms':'UPSC CMS',fmge:'FMGE'};
 export const COLLEGES=['deoghar','delhi','patna','kalyani','bibinagar','awantipora','bathinda','bhopal','bhubaneswar','bilaspur','darbhanga','gorakhpur','guwahati','jodhpur','madurai','mangalagiri','nagpur','raebareli','raipur','rajkot','rishikesh','vijayawada'];
@@ -16,19 +17,19 @@ function decorate(q,source,subject,matchedKey,units){
  if(!q||typeof q.stem!=='string'||!q.stem.trim()||typeof q.q!=='string'||!q.q.trim())return null;
  const isProf=source.startsWith('prof:');
  const id=isProf?q.q:questionRefId(q);
- const chapters=isProf?strings(q.chapter):[...strings(q.topic),...strings(q.subject)].filter(t=>norm(t)!==norm(subject));
- const distinct=[...new Set(chapters.length?chapters:['Uncategorized'])];
- const unitNames=[...new Set(distinct.map(ch=>units.get(norm(ch))||'Other chapters'))];
+ const chapterGroups=isProf?units.classify(q.chapter||'General'):pgChapterGroups(q,units,subject);
+ const distinct=[...new Set(chapterGroups.map(p=>p.chapter))];
+ const unitNames=[...new Set(chapterGroups.map(p=>p.unit))];
  const options=Array.isArray(q.options)?q.options.map(String):[];
- return {...q,img:q.img||q.image||'',id,key:progressKey(source,id),source,subject,matchedKey,chapters:distinct,units:unitNames,options,kind:options.length>=2?'MCQ':'Theory',batch:strings(isProf?q.examBatch:q.year_paper||q.exam).join(' / ')};
+ return {...q,img:q.img||q.image||'',id,key:progressKey(source,id),source,subject,matchedKey,chapters:distinct,units:unitNames,chapterGroups,options,kind:options.length>=2?'MCQ':'Theory',batch:strings(isProf?q.examBatch:q.year_paper||q.exam).join(' / ')};
 }
-export function normalizeProf(bank,col,subject,key){const raw=Array.isArray(bank)?bank:bank?.qnaData,units=chapterUnits(bank?.curriculumData);return Object.entries(raw||{}).map(([bankRecordKey,q])=>{const decorated=decorate(q,'prof:'+col,subject,key,units);return decorated?{...decorated,bankRecordKey}:null;}).filter(Boolean);}
-export function normalizePG(bank,exam,subject,curriculum){const units=chapterUnits(curriculum);return arr(bank).map(q=>decorate(q,exam,subject,subject,units)).filter(Boolean);}
+export function normalizeProf(bank,col,subject,key,reference=[]){const raw=Array.isArray(bank)?bank:bank?.qnaData,units=createCurriculum(reference,bank?.curriculumData);return Object.entries(raw||{}).map(([bankRecordKey,q])=>{const decorated=decorate(q,'prof:'+col,subject,key,units);return decorated?{...decorated,bankRecordKey}:null;}).filter(Boolean);}
+export function normalizePG(bank,exam,subject,curriculum){const units=createCurriculum(curriculum);return arr(bank).map(q=>decorate(q,exam,subject,subject,units)).filter(Boolean);}
 export function dedupeQuestions(list){const seen=new Set();return list.filter(q=>q&&!seen.has(q.key)&&seen.add(q.key));}
 export function filterQuestions(list,{query='',sources=[],chapters=[],units=[],batches=[],kind='all',status='all'}={},progress={}){
  const needle=query.trim().toLowerCase();
  return list.filter(q=>(!needle||[q.id,q.stem,...q.chapters,q.batch,sourceLabel(q.source)].join(' ').toLowerCase().includes(needle))
- &&(kind==='all'||q.kind===kind)&&(!sources.length||sources.includes(q.source))&&(!chapters.length||q.chapters.some(c=>chapters.includes(c)))&&(!units.length||q.units.some(u=>units.includes(u)))&&(!batches.length||batches.includes(q.batch))
+ &&(kind==='all'||q.kind===kind)&&(!sources.length||sources.includes(q.source))&&matchesCurriculum(q,units,chapters)&&(!batches.length||batches.includes(q.batch))
  &&(status==='all'||status==='saved'||(status==='unattempted'?!['correct','wrong'].includes(progress[q.key]?.state):status==='unseen'?!progress[q.key]:progress[q.key]?.state===status)));
 }
 export function navigatorState(progress,elapsed,visible){return !progress&&visible&&elapsed>=2000?{state:'read'}:progress||null;}

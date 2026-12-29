@@ -2,6 +2,8 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,onValue} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 import {isAdminUser,isSharedStudyAdmin,loadPlusGrant,plusEmailKey,hasPlusGrant} from './roles.mjs';
+import {questionGroups,countPairs,migrateChapters,natural} from './curriculum-core.mjs';
+import {renderChapterPicker,syncParents,refreshCounts} from './curriculum-ui.mjs';
 import {COLLEGES,EXAM_LABELS,SUBJECT_LABELS,sourceLabel,filterQuestions} from './combined-study.mjs';
 import {selectionURL,validSelection,viewerId} from './combined-selection.mjs';
 import {createCombinedAdapter} from './combined-native-adapter.mjs?v=20261226-2';
@@ -9,7 +11,7 @@ const app=initializeApp({apiKey:'AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE',authDo
 const $=id=>document.getElementById(id),read=async(path)=>(await get(ref(db,path))).val();
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 let user=null,authorized=false,adapter=null,subject=null,questions=[],progress={},bookmarks={},resume=null,linkedConsent=false,linkedAccount=false,connectionMessage='',version=0,stopGrant=null,expiryTimer=null,loadedSources=[],currentCollegeKeys=[...COLLEGES];
-const selected=id=>[...$(id).querySelectorAll('input:checked')].map(x=>x.value);
+const selected=id=>[...$(id).querySelectorAll('input:checked:not(.curriculum-parent)')].map(x=>x.value);
 const checkList=(id,values,label,defaults=[])=>{const host=$(id);host.replaceChildren();for(const val of values){const input=el('input');input.type='checkbox';input.value=val;input.checked=defaults.includes(val);const l=el('label');l.append(input,el('span',label(val)));host.append(l);}};
 const valid=()=>authorized&&auth.currentUser?.uid===user?.uid;
 function lock(message){authorized=false;version++;clearTimeout(expiryTimer);stopGrant?.();stopGrant=null;adapter?.close();adapter=null;questions=[];progress={};bookmarks={};resume=null;linkedConsent=false;linkedAccount=false;connectionMessage='';loadedSources=[];$('app').hidden=true;$('status').textContent=message;$('status').setAttribute('aria-busy',String(message==='Checking Admin / Plus access…'));$('source-status').setAttribute('aria-busy','false');}
@@ -79,7 +81,7 @@ $('load').onclick=async()=>{
  loadedSources=selection.sources;
  const values=k=>[...new Set(questions.flatMap(q=>q[k]||[]))].filter(Boolean).sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
  // Batch filters are native viewer's source-labelled years.
- checkList('units',values('units'),x=>x);checkList('chapters',values('chapters'),x=>x);checkList('batches',values('batch'),x=>x);
+ const counts=countPairs(questions);checkList('units',values('units').sort(natural),x=>x+' ('+(counts.units.get(x)||0)+')');renderChapterPicker($('chapters'),questionGroups(questions),{questions,onChange:()=>{},onBatch:applyFilters});checkList('batches',values('batch'),x=>x);
  $('search').value='';$('status-filter').value='all';$('kind-filter').value='all';window.refreshMedpyqSelects?.();$('filters').hidden=false;$('source-panel').open=false;
  $('source-status').textContent=result.errors.join(' · ');
  if(selection.sources.some(s=>s.startsWith('prof:'))){linkedAccount=result.linked;linkedConsent=result.consented;connectionMessage=result.connectionError;renderConnection();}
@@ -93,9 +95,9 @@ function updateSourceSummary(){const n=selected('colleges').length,m=selected('e
 function filterColleges(){const query=$('college-search').value.trim().toLowerCase();for(const row of $('colleges').querySelectorAll('label'))row.hidden=!!query&&!row.textContent.toLowerCase().includes(query);}
 $('college-search').oninput=filterColleges;
 function applyFilters(){if(!valid())return;updateSourceSummary();if($('filters').hidden)return;const s=currentSelection();const validSources=s&&s.sources.join('|')===loadedSources.join('|');
- const matched=validSources?filterQuestions(questions,s,progress).filter(q=>s.status!=='saved'||bookmarks[viewerId(q)]):[];
+ const matched=validSources?filterQuestions(questions,s,progress).filter(q=>s.status!=='saved'||bookmarks[viewerId(q)]):[];if(validSources){const base=filterQuestions(questions,{...s,chapters:[],units:[]},progress).filter(q=>s.status!=='saved'||bookmarks[viewerId(q)]);refreshCounts($('chapters'),base);}syncParents($('chapters'));
  $('open-panel').hidden=false;$('open-qbank').disabled=!matched.length;$('selection-count').textContent=validSources?matched.length+' matching question'+(matched.length===1?'':'s'):'Sources changed. Load them again.';
 }
 for(const id of ['units','chapters','batches','status-filter','kind-filter','colleges','exams'])$(id).onchange=applyFilters;$('search').oninput=applyFilters;
-$('reset').onclick=()=>{$('search').value='';$('status-filter').value='all';$('kind-filter').value='all';window.refreshMedpyqSelects?.();for(const id of ['units','chapters','batches'])$(id).querySelectorAll('input').forEach(n=>n.checked=false);applyFilters();};
+$('reset').onclick=()=>{$('search').value='';$('status-filter').value='all';$('kind-filter').value='all';window.refreshMedpyqSelects?.();for(const id of ['units','chapters','batches'])$(id).querySelectorAll('input').forEach(n=>n.checked=false);syncParents($('chapters'));applyFilters();};
 $('open-qbank').onclick=()=>{if(valid()&&!$('open-qbank').disabled)location.href=selectionURL(currentSelection());};

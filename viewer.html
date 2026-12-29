@@ -695,10 +695,10 @@
             <div class='ud-panel'>
                 <div style='padding: max(20px, env(safe-area-inset-top, 20px)) 20px 20px; border-bottom:1px solid #eee; font-weight:800; color:#0f2b52; display:flex; justify-content:space-between;'><span>Filters</span><span onclick='window.UD_closeDrawers()' style='cursor:pointer; font-size:20px;'>&times;</span></div>
                 
-                <div id='deck-dynamic-filters' style='padding:0; overflow-y:auto; flex:1;'></div>
+                <div id='curriculum-active' style='padding:0 20px;color:#64748b;font-size:12px'></div><div id='deck-dynamic-filters' style='padding:0; overflow-y:auto; flex:1;'></div>
                 <div style='padding:15px; border-top:1px solid #eee; display:flex; gap:10px;'>
                     <button class='ud-btn' onclick='window.SYNC_resetFilters()' style='background:#f1f5f9; color:#64748b;'>Reset All</button>
-                    <button class='ud-btn' onclick='window.UD_closeDrawers()' style='background:#0f2b52; color:white;'>Done</button>
+                    <button id='curriculum-done' class='ud-btn' onclick='window.UD_closeDrawers()' style='background:#0f2b52; color:white;'>Show Questions</button>
                 </div>
             </div>
         </div>
@@ -823,9 +823,11 @@
         import {trackAnswer} from './analysis-tracking.mjs';
         import {mapLimit} from './app-core.mjs';
         import {questionRefId,displayQuestionId,matchesQuestionId} from './fmge-ids.mjs';
+        import {createCurriculum,pgChapterGroups,questionGroups,matchesCurriculum,migrateChapters,natural,countPairs} from './curriculum-core.mjs';
+        import {renderChapterPicker,syncParents,refreshCounts} from './curriculum-ui.mjs';
         import {tagClusters} from './global-tag-core.mjs';
         import {selectionFromURL,selectionURL,sameSelection,isProf} from './combined-selection.mjs';
-        import {createCombinedAdapter} from './combined-native-adapter.mjs?v=20261226-3';
+        import {createCombinedAdapter} from './combined-native-adapter.mjs?v=20261229-curriculum';
         
         // GLOBAL APPLICATION STATE
         window.appData = [];
@@ -1792,7 +1794,7 @@
             const promise=(async()=>{
                 const raw=await hydratePreview(q,async key=>(await get(ref(db,'question_banks/'+activeExam+'/'+activeSubject+'/'+key))).val());
                 if(run!==bankRequest||!viewerAccess(uid))throw Error('Study session changed.');
-                const normalized={topic:q.topic,units:q.units,year:q.year,uid:q.uid,examKey:q.examKey,_bankKey:key,_preview:false};
+                const normalized={topic:q.topic,chapters:q.chapters,chapterGroups:q.chapterGroups,units:q.units,year:q.year,uid:q.uid,examKey:q.examKey,_bankKey:key,_preview:false};
                 Object.assign(q,raw,normalized);
                 for(const [id,edit] of Object.entries(window.questionEditsMap||{}))applyMemoryCorrection(q,id,edit);
                 return q;
@@ -1876,106 +1878,18 @@
         }
 
        function processData(rawData) {
-            const curriculumForSubject = combinedMode?[...new Set(rawData.flatMap(q=>q.chapters||[]))]:masterCurriculum[activeSubject] || [];
-            
-            let isNested = curriculumForSubject.length > 0 && typeof curriculumForSubject[0] === 'object';
-            window.nestedCurriculum = isNested ? curriculumForSubject : null;
-            
-            let flatChapters = [];
-            if (isNested) {
-                curriculumForSubject.forEach(u => flatChapters.push(...u.chapters));
-            } else {
-                flatChapters = curriculumForSubject;
-            }
-            
-            const rawArr = Array.isArray(rawData) ? rawData : Object.values(rawData);
-            window.appData = combinedMode?rawArr:rawArr.filter(item => item && typeof item === 'object' && typeof item.q === 'string' && typeof item.stem === 'string' && Array.isArray(item.options)).map((item, i) => {
-                let chapterMatch = "Uncategorized";
-                
-                let topicStr = Array.isArray(item.topic) ? item.topic.join(', ') : (item.topic || "");
-                let subjectStr = Array.isArray(item.subject) ? item.subject.join(', ') : (item.subject || "");
-                let targetText = (topicStr + " " + subjectStr);
-
-                const explicitTags = Array.isArray(item.subject) ? item.subject : (Array.isArray(item.topic) ? item.topic : []);
-                const exactTags = [...new Set(explicitTags.filter(t => typeof t === 'string').map(t => flatChapters.find(c => c.toLowerCase() === t.trim().toLowerCase())).filter(Boolean))];
-                if (exactTags.length && exactTags.length === new Set(explicitTags).size) {
-                    // Canonical chapter arrays from the importer: a single question matches every assigned chapter.
-                    chapterMatch = exactTags;
-                    item.units = window.nestedCurriculum
-                        ? curriculumForSubject.filter(u => u.chapters.some(c => exactTags.includes(c))).map(u => u.unit)
-                        : ["Uncategorized"];
-                } else if (activeSubject === "medicine") {
-                    // === MASSIVE EXCELLENT TAGGING SYSTEM (MEDICINE ONLY) ===
-                    let matchedTopics = [];
-                    let matchedUnits = [];
-                    
-                    let rawTags = [];
-                    if (Array.isArray(item.subject)) rawTags.push(...item.subject);
-                    else if (typeof item.subject === 'string' && item.subject) rawTags.push(...item.subject.split(',').map(s=>s.trim()));
-                    
-                    if (Array.isArray(item.topic)) rawTags.push(...item.topic);
-                    else if (typeof item.topic === 'string' && item.topic) rawTags.push(...item.topic.split(',').map(s=>s.trim()));
-
-                    rawTags.forEach(tag => {
-                        let exactMatch = flatChapters.find(c => c.toLowerCase() === tag.toLowerCase());
-                        if (exactMatch && !matchedTopics.includes(exactMatch)) {
-                            matchedTopics.push(exactMatch);
-                        } else {
-                            for(let c of flatChapters) {
-                                let coreName = c.includes(".") ? c.split(".")[1].trim() : c;
-                                let escapedCoreName = coreName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                                let regex = new RegExp(`\\b${escapedCoreName}\\b`, "i");
-                                
-                                if(regex.test(tag)) {
-                                    if(!matchedTopics.includes(c)) matchedTopics.push(c);
-                                }
-                            }
-                        }
-                    });
-                    
-                    if(matchedTopics.length === 0) matchedTopics.push("Uncategorized");
-                    
-                    matchedTopics.forEach(t => {
-                        curriculumForSubject.forEach(u => {
-                            if (u.chapters.includes(t) && !matchedUnits.includes(u.unit)) {
-                                matchedUnits.push(u.unit);
-                            }
-                        });
-                    });
-                    if(matchedUnits.length === 0) matchedUnits.push("Uncategorized");
-
-                    chapterMatch = matchedTopics;
-                    item.units = matchedUnits;
-                } else {
-                    // === LEGACY LOGIC (ALL OTHER SUBJECTS: SAFE & UNTOUCHED) ===
-                    targetText = targetText.toLowerCase();
-                    for(let c of flatChapters) {
-                        let coreName = c.includes(".") ? c.split(".")[1].trim().toLowerCase() : c.toLowerCase();
-                        if(targetText.includes(coreName)) {
-                            chapterMatch = c; break;
-                        }
-                    }
-                    if (chapterMatch === "Uncategorized") {
-                        chapterMatch = (topicStr || subjectStr ? (topicStr || subjectStr).split(',')[0].trim() : "General");
-                    }
-                    
-                    let unitMatch = "Uncategorized";
-                    if (window.nestedCurriculum) {
-                        for (let u of window.nestedCurriculum) {
-                            if (u.chapters.includes(chapterMatch)) {
-                                unitMatch = u.unit; break;
-                            }
-                        }
-                    }
-                    item.units = [unitMatch];
-                }
-                
+            const classification=createCurriculum(masterCurriculum[activeSubject]||[]);
+            const rawArr=Array.isArray(rawData)?rawData:Object.values(rawData||{});
+            window.appData=combinedMode?rawArr:rawArr.filter(item=>item&&typeof item.q==='string'&&typeof item.stem==='string'&&Array.isArray(item.options)).map((item,i)=>{
+                const chapterGroups=pgChapterGroups(item,classification,activeSubject);
+                const chapterMatch=[...new Set(chapterGroups.map(p=>p.chapter))];
+                const units=[...new Set(chapterGroups.map(p=>p.unit))];
                 let fullYear = item.exam || "Exam";
                 if(item.year_paper) fullYear += " " + item.year_paper;
 
                 const processedItem = { 
                     ...item, 
-                    topic: chapterMatch, 
+                    topic: chapterMatch, chapters:chapterMatch, chapterGroups, units,
                     year: fullYear,
                     uid: String(questionRefId(item,"Q" + i)).trim(),
                     examKey: activeExam
@@ -1991,7 +1905,9 @@
             }else window.examBanks[activeExam] = window.appData;
             Object.entries(window.questionEditsMap||{}).forEach(([id,edit])=>window.applyQuestionOverrideToMemory(id,edit));
 
-            if(combinedMode){const units=new Map();for(const q of window.appData)for(const u of q.units||[]){if(!units.has(u))units.set(u,new Set());for(const c of q.chapters||[])units.get(u).add(c);}window.nestedCurriculum=[...units].map(([unit,chapters])=>({unit,chapters:[...chapters]}));}
+            window.nestedCurriculum=combinedMode?questionGroups(window.appData):classification.catalog(window.appData.flatMap(q=>q.chapterGroups||[]));
+            const flatChapters=window.nestedCurriculum.flatMap(g=>g.chapters);
+            window.filterState.chapters=migrateChapters(window.filterState.chapters,window.nestedCurriculum);
             const uniqueYears = [...new Set(window.appData.map(i => i.year))]
                 .filter(y => y && y !== "Unknown")
                 .sort((a, b) => a.localeCompare(b));
@@ -2124,7 +2040,7 @@
                 
                 curriculum.forEach(u => {
                     const cleanVal = escapeText(u.unit);
-                    const row = `<label class="ms-label sync-chk-row"><input type="checkbox" data-filter-type="unit" value="${cleanVal}" onchange="window.SYNC_updateState('unit', this.value, this.checked)"> <span style="font-weight:bold; color:#0f2b52;">${escapeText(u.unit)}</span></label>`;
+                    const row = `<label class="ms-label sync-chk-row"><input type="checkbox" data-filter-type="unit" value="${cleanVal}" onchange="window.SYNC_updateState('unit', this.value, this.checked)"> <span style="font-weight:bold; color:#0f2b52;">${escapeText(u.unit)}</span><small class="curriculum-count" data-unit-total="${cleanVal}"></small></label>`;
                     tableUnitHtml += row;
                     deckHtml += row;
                 });
@@ -2133,36 +2049,8 @@
             }
             tableUnitDiv.innerHTML = tableUnitHtml;
 
-            // 3. Chapters
-            let tableChapHtml = '';
-            deckHtml += `<div style="padding: 15px 20px 5px; font-size:12px; font-weight:800; color:#94a3b8; text-transform:uppercase; border-top:1px solid #eee; margin-top:10px;">Chapters</div>`;
-            
-            if (curriculum && typeof curriculum[0] === 'object') {
-                curriculum.forEach(unitObj => {
-                    const unitHeader = `<div style="padding: 8px 15px; font-size:11px; font-weight:800; color:#0f2b52; background:#f1f5f9; text-transform:uppercase; margin-top:5px;">${escapeText(unitObj.unit)}</div>`;
-                    tableChapHtml += unitHeader;
-                    deckHtml += unitHeader;
-                    combinedChapterHtml+=`<details class="combined-filter-subsection"><summary>${escapeText(unitObj.unit)}</summary><div class="combined-filter-list">`;
-
-                    unitObj.chapters.forEach(c => {
-                        const cleanVal = escapeText(c);
-                        const row = `<label class="ms-label sync-chk-row" style="padding-left: 25px;"><input type="checkbox" data-filter-type="chapter" value="${cleanVal}" onchange="window.SYNC_updateState('chapter', this.value, this.checked)"> <span>${escapeText(c)}</span></label>`;
-                        tableChapHtml += row;
-                        deckHtml += row;
-                        combinedChapterHtml+=row;
-                    });
-                    combinedChapterHtml+='</div></details>';
-                });
-            } else {
-                chapters.forEach(c => {
-                    const cleanVal = escapeText(c);
-                    const row = `<label class="ms-label sync-chk-row"><input type="checkbox" data-filter-type="chapter" value="${cleanVal}" onchange="window.SYNC_updateState('chapter', this.value, this.checked)"> <span>${escapeText(c)}</span></label>`;
-                    tableChapHtml += row;
-                    deckHtml += row;
-                });
-            }
-            tableChapDiv.innerHTML = tableChapHtml;
-
+            let tableChapHtml='',chapterGroups=curriculum?.length?curriculum:[{unit:'Chapters',chapters:[...chapters].sort(natural)}];
+            combinedChapterHtml='<div id="approved-curriculum-deck"></div>';
             // 4. Exams
             let tableYearHtml = '';
             deckHtml += `<div style="padding: 15px 20px 5px; font-size:12px; font-weight:800; color:#94a3b8; text-transform:uppercase; border-top:1px solid #eee; margin-top:10px;">Exams</div>`;
@@ -2178,6 +2066,9 @@
                 deckFilterDiv.innerHTML=section('Quick Filters',quick,true)+
                     (tableUnitHtml?section('Units',tableUnitHtml):'')+
                     section('Chapters',combinedChapterHtml||tableChapHtml)+section('Exams',tableYearHtml);
+                const selectBatch=(ids,checked)=>{const old=new Set(window.filterState.chapters);for(const id of ids)checked?old.add(id):old.delete(id);window.filterState.chapters=[...old];syncChapterControls();window.SYNC_applyFilters();};
+                for(const host of [tableChapDiv,document.getElementById('approved-curriculum-deck')])renderChapterPicker(host,chapterGroups,{questions:window.appData,selected:window.filterState.chapters,configure:box=>box.dataset.filterType='chapter',onChange:(id,checked)=>window.SYNC_updateState('chapter',id,checked),onBatch:selectBatch});
+
             }
         }
 
@@ -2192,6 +2083,7 @@
             }
         };
 
+        function syncChapterControls(){document.querySelectorAll('input[data-filter-type="chapter"]').forEach(cb=>cb.checked=window.filterState.chapters.includes(cb.value));syncParents();const b=document.getElementById('chap-btn-text');if(b)b.textContent=window.filterState.chapters.length?window.filterState.chapters.length+' Selected':'All Chapters';}
         window.SYNC_updateState = function(type, value, isChecked) {
             if (type === 'unit') {
                 if(isChecked) window.filterState.units.push(value);
@@ -2227,7 +2119,7 @@
             document.getElementById('chap-btn-text').innerText = chapText;
             document.getElementById('year-btn-text').innerText = yearText;
 
-            window.SYNC_applyFilters();
+            syncChapterControls();window.SYNC_applyFilters();
         };
 
         window.SYNC_toggleSaved = function() {
@@ -2314,17 +2206,10 @@
         };
 
         window.SYNC_applyFilters = function() {
-            const filtered = window.appData.filter(item => {
+            const countBase=[];const filtered = window.appData.filter(item => {
                 const matchesSearch = ((item.stem || "") + (item.q || "")+(combinedMode?(" "+item.year+" "+(item.chapters||[]).join(" ")):"")).toLowerCase().includes(window.filterState.search);
                 
-                const matchesUnit = window.filterState.units.length === 0 || 
-                    (item.units && window.filterState.units.some(u => item.units.includes(u)));
-
-                const matchesChapter = window.filterState.chapters.length === 0 || 
-                    (Array.isArray(item.topic) 
-                        ? window.filterState.chapters.some(selectedChap => item.topic.includes(selectedChap))
-                        : window.filterState.chapters.includes(item.topic));
-
+                const matchesChapter=matchesCurriculum(item,window.filterState.units,window.filterState.chapters);
                 const matchesYear = window.filterState.years.length === 0 || window.filterState.years.includes(item.year);
                 const matchesSaved = !window.filterState.savedOnly || window.userBookmarks.includes(item.uid);
                 
@@ -2342,10 +2227,13 @@
                     matchesStatus = userAns ? userAns === item.ans_key : window.deckState.studyStates[item.uid]==='correct';
                 }
 
-                return (!window.filterState.approvedTag||globalTagClusters[window.filterState.approvedTag]?.qids.includes(item.uid)) && (!analyticsIds||analyticsIds.has(item.uid)) && matchesSearch && matchesUnit && matchesChapter && matchesYear && matchesSaved && matchesStatus;
+                const base=(!window.filterState.approvedTag||globalTagClusters[window.filterState.approvedTag]?.qids.includes(item.uid)) && (!analyticsIds||analyticsIds.has(item.uid)) && matchesSearch && matchesYear && matchesSaved && matchesStatus;if(base)countBase.push(item);return base&&matchesChapter;
             });
 
             document.getElementById('q-count').innerText = `${filtered.length} Qs`;
+            refreshCounts(document,countBase);const counts=countPairs(countBase);document.querySelectorAll('[data-unit-total]').forEach(n=>n.textContent=String(counts.units.get(n.dataset.unitTotal)||0));syncChapterControls();
+            const footer=document.getElementById('curriculum-done');if(footer)footer.textContent='Show '+filtered.length+' Questions';
+            const active=document.getElementById('curriculum-active');if(active){const f=window.filterState,n=f.units.length+f.chapters.length+f.years.length+Number(!!f.search)+Number(f.savedOnly)+Number(f.attemptStatus!=='all')+Number(!!f.approvedTag);active.textContent=n?n+' selected':'';}
             
             tablePage=0;
             window.renderTable(filtered);
