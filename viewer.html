@@ -2394,15 +2394,17 @@
             return result.count;
         };
 
-        window.ADMIN_toggleInlineEditor = async function() {
+        window.ADMIN_toggleInlineEditor = async function(mode) {
             const box = document.getElementById('admin-inline-editor-box');
             if (!box || !adminAuthorized()) return;
-            const open=box.style.display==='none';
+            const open=mode==='on-screen'||box.style.display==='none';
             box.style.display=open?'block':'none';
-            if(!open)return;
+            if(!open){document.getElementById('admin-edit-expl-input')?.answerStudio?.returnToEditor();return;}
             const q=window.UD_getAnchorAndDisplayedQ().displayedQ;
             const textarea=document.getElementById('admin-edit-expl-input'),save=document.getElementById('btn-admin-save-qe');
-            if(!q||!textarea||textarea.answerStudio)return;
+            if(!q||!textarea)return;
+            if(textarea.answerStudio){if(mode==='on-screen')textarea.answerStudio.showOnScreen();return;}
+            const owner=auth.currentUser?.uid; if(!owner)return;
             save.disabled=true;
             try{
                 const {mountAnswerStudio}=await import('./admin-answer-studio.mjs');
@@ -2415,8 +2417,9 @@
                     context={platform:'prof',college:q.source.slice(5),subject:profSubject(q.subject,q.matchedKey),matchedKey:q.matchedKey,id:q.id,recordKey:q.bankRecordKey,chapter,topic};
                     textarea.value=await combinedAdapter.explanation(q,true);
                 }else context={platform:'med',exam:q.examKey||activeExam,subject:activeSubject,id:q.id||q.uid,chapter,topic};
-                if(!textarea.isConnected||!adminAuthorized())return;
-                mountAnswerStudio({textarea,saveButton:save,context,token:()=>auth.currentUser.getIdToken(),base:prof?'https://mbbsprofsprep.github.io/MBBS-PROFS-PREP/':location.href});
+                if(!textarea.isConnected||!adminAuthorized()||auth.currentUser?.uid!==owner)return;
+                const studio=mountAnswerStudio({textarea,saveButton:save,context,token:(force=false)=>auth.currentUser.getIdToken(force),draftOwner:owner,canEdit:()=>adminAuthorized()&&auth.currentUser?.uid===owner,inlineHost:()=>document.getElementById('ud-expl-box'),base:prof?'https://mbbsprofsprep.github.io/MBBS-PROFS-PREP/':location.href});
+                if(mode==='on-screen')studio?.showOnScreen();
             }catch(e){if(textarea.isConnected)alert('Answer editor unavailable: '+e.message);}
             finally{if(save.isConnected)save.disabled=false;}
         };
@@ -3803,7 +3806,17 @@
             const area = document.getElementById('ud-card-area');
             if(!window.deckState.activeDb || window.deckState.activeDb.length === 0) { 
                 area.innerHTML = '<div style="text-align:center;margin-top:50px;color:#64748b; font-weight:bold;">No questions match filters.</div>'; 
-                document.getElementById('ud-counter').innerText = '0/0'; 
+                const answerHost=document.getElementById('ud-expl-box');
+            if(adminAuthorized()&&answerHost){
+                let press=null,x=0,y=0;
+                const cancel=()=>{clearTimeout(press);press=null;};
+                const eligible=e=>!e.target.closest('a,button,input,textarea,.answer-studio')&&!getSelection()?.toString();
+                answerHost.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!eligible(e))return;x=e.clientX;y=e.clientY;cancel();press=setTimeout(()=>{press=null;window.ADMIN_toggleInlineEditor('on-screen');},650);});
+                answerHost.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>12)cancel();});
+                for(const event of ['pointerup','pointercancel','pointerleave'])answerHost.addEventListener(event,cancel);
+                answerHost.addEventListener('contextmenu',e=>{if(eligible(e)){e.preventDefault();cancel();window.ADMIN_toggleInlineEditor('on-screen');}});
+            }
+            document.getElementById('ud-counter').innerText = '0/0'; 
                 return; 
             }
             
@@ -3961,7 +3974,8 @@
                         <button onclick="window.ADMIN_toggleInlineEditor()" class="admin-rt-btn-toggle">
                             <i class="fas fa-pen-to-square"></i> Edit Key &amp; Expl (${displayQuestionId(q)}: Option ${curKey})
                         </button>
-                        <div style="display:flex; gap:6px;">
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <button type="button" onclick="window.ADMIN_toggleInlineEditor('on-screen')" class="admin-rt-btn-hist">Edit on screen</button>
                             <button id="btn-admin-qe-undo" onclick="window.ADMIN_undoQuestionEdit()" class="admin-rt-btn-hist" ${uCount === 0 ? 'disabled' : ''}>
                                 <i class="fas fa-rotate-left"></i> Undo (${uCount}/10)
                             </button>
@@ -4066,7 +4080,7 @@
             }
         };
 
-        window.UD_showProfAnswer=async()=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(!combinedValid()||!isProf(q))return;try{const html=await combinedAdapter.explanation(q);if(!combinedValid()||window.UD_getAnchorAndDisplayedQ().displayedQ?.uid!==q.uid)return;q.explanation=html;const box=document.getElementById('ud-expl-box');box.innerHTML='<b>Explanation:</b><br>'+html;box.style.display='block';}catch(e){viewerAlert('Answer unavailable: '+e.message);}};
+        window.UD_showProfAnswer=async()=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(!combinedValid()||!isProf(q))return;try{const html=await combinedAdapter.explanation(q);if(!combinedValid()||window.UD_getAnchorAndDisplayedQ().displayedQ?.uid!==q.uid)return;q.explanation=html;const box=document.getElementById('ud-expl-box');if(!box||box.querySelector('.answer-studio'))return;box.innerHTML='<b>Explanation:</b><br>'+html;box.style.display='block';}catch(e){viewerAlert('Answer unavailable: '+e.message);}};
         window.UD_editCombinedNote=async()=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(!combinedValid()||!q)return;const text=await combinedDialog('Personal note','Maximum 500 characters.',combinedNotes[q.uid]||'');if(text===null)return;try{combinedNotes[q.uid]=await combinedAdapter.note(q,text);if(combinedValid()&&window.UD_getAnchorAndDisplayedQ().displayedQ?.uid===q.uid)window.UD_renderCard();}catch(e){viewerAlert('Note not saved: '+e.message);}};
         window.UD_checkAns = async function(el, selectedOption, correctOption, id) {
             const current=window.resolveQuestionByQid(id);
