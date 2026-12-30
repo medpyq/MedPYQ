@@ -5,7 +5,7 @@ const prof=identity({platform:'prof',college:'deoghar',subject:'SURGERY',id:'DGT
 test('two distinct repositories and safe subject/chapter/topic paths',()=>{
 const a=planAsset(med,'64. Hernia','Inguinal hernia'),b=planAsset(prof,'Hernia','Inguinal hernia');
 assert.equal(a.repo,'medpyq/assets');assert.match(a.path,/^surgery\/64-hernia\/inguinal-hernia\//);
-assert.equal(b.repo,'mbbsprofsprep/MBBS-PROFS-PREP');assert.match(b.path,/^assets\/surgery\/hernia\/inguinal-hernia\//);
+assert.equal(b.repo,'mbbsprofsprep/MBBS-PROFS-PREP-assets');assert.match(b.path,/^surgery\/hernia\/inguinal-hernia\//);
 assert.throws(()=>identity({platform:'med',exam:'../../',subject:'surgery',id:'F12'}));
 });
 test('same stable replacement URL, across Med subject copies, cannot replace another question or repo',()=>{

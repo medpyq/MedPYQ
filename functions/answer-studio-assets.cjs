@@ -1,6 +1,6 @@
 'use strict';
 const {createHash,randomUUID}=require('node:crypto');
-const REPOS=Object.freeze({med:{repo:'medpyq/assets',prefix:''},prof:{repo:'mbbsprofsprep/MBBS-PROFS-PREP',prefix:'assets/'}});
+const REPOS=Object.freeze({med:{repo:'medpyq/assets',prefix:''},prof:{repo:'mbbsprofsprep/MBBS-PROFS-PREP-assets',prefix:''}});
 const EXAMS=new Set(['neet-pg','inicet','fmge','upsc-cms']);
 const safe=(v)=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(v)&&!['__proto__','constructor','prototype'].includes(v.toLowerCase());
 const slug=(v,fallback='general')=>String(Array.isArray(v)?v[0]||'':v||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80).replace(/-+$/,'')||fallback;
