@@ -9,6 +9,7 @@ const {randomBytes}=require('node:crypto');
 const {planFor,verifyHmac,orderIdValid,paymentIdValid,checkCaptured,applyPayment,ADMIN_EMAILS,isPaymentAdmin,pendingRequest,customerDetails,cleanText,lockReview,rejectReview,completeReview,releaseReview,orderMatchesRequest}=require('./payment-core.cjs');
 initializeApp();
 const db=getDatabase();
+const {checkAttestation}=require('./app-check-policy.cjs');
 const apiKey=defineSecret('RAZORPAY_KEY_ID');
 const apiSecret=defineSecret('RAZORPAY_KEY_SECRET');
 const hookSecret=defineSecret('RAZORPAY_WEBHOOK_SECRET');
@@ -23,6 +24,7 @@ async function razorpay(path,body){
 }
 const orderRef=id=>db.ref('payment_orders/'+id);
 exports.createPaymentOrder=onCall(options,async request=>{
+ checkAttestation(request);
  if(!request.auth)throw new HttpsError('unauthenticated','Sign in first.');
  const planId=request.data?.planId,plan=planFor(planId);
  if(!plan)throw new HttpsError('invalid-argument','Invalid plan.');
@@ -72,6 +74,7 @@ async function queuePayment(record,paymentId){
  return {status:saved.status==='approved'?'approved':saved.status==='rejected'?'rejected':'pending_approval'};
 }
 exports.verifyPaymentOrder=onCall(options,async request=>{
+ checkAttestation(request);
  if(!request.auth)throw new HttpsError('unauthenticated','Sign in first.');
  const {orderId,paymentId,signature}=request.data||{};
  if(!orderIdValid(orderId)||!paymentIdValid(paymentId))throw new HttpsError('invalid-argument','Invalid payment details.');
@@ -98,6 +101,7 @@ exports.razorpayWebhook=onRequest({...options,secrets:[apiKey,apiSecret,hookSecr
 
 // Only a signed-in, email-verified administrator can initiate approval.
 exports.reviewPaymentOrder=onCall({...options,timeoutSeconds:60},async request=>{
+ checkAttestation(request);
  if(!isPaymentAdmin(request.auth))throw new HttpsError('permission-denied','Administrator access required.');
  const {orderId,action}=request.data||{};
  if(!orderIdValid(orderId)||!['approve','reject','details'].includes(action))throw new HttpsError('invalid-argument','Invalid review.');
@@ -183,6 +187,7 @@ const bridgeRuntime=defineString('PROFS_BRIDGE_RUNTIME',{description:'Dedicated 
 const {targetConfig}=require('./profs-target.cjs');
 let profApp;
 exports.openProfsBridge=onCall({region:'us-central1',minInstances:0,maxInstances:2,memory:'256MiB',timeoutSeconds:20,serviceAccount:bridgeRuntime},async request=>{
+ checkAttestation(request);
  if(!request.auth||request.auth.token.email_verified!==true)throw new HttpsError('permission-denied','Verified MedPYQ Admin or Plus required.');
  try{
   const key=bridgeEmailKey(request.auth.token.email);
@@ -213,6 +218,7 @@ const studyRuntime=defineString('PROFS_STUDY_RUNTIME',{description:'Dedicated Me
 let studyApp;
 const {safe:studyKey,validBank,bookmarkKey,questionFromBank,bookmarkPayload,nativeCollections,validStudyIds,nativeCollectionsForIds,readNativeQuestion}=require('./profs-study-core.cjs');
 exports.syncProfsStudy=onCall({region:'us-central1',minInstances:0,maxInstances:2,memory:'256MiB',timeoutSeconds:30,serviceAccount:studyRuntime},async request=>{
+ checkAttestation(request);
  const email=request.auth?.token?.email,key=bridgeEmailKey(email);
  if(!key||request.auth.token.email_verified!==true)throw new HttpsError('permission-denied','Verified MedPYQ account required.');
  const admin=isPaymentAdmin(request.auth);

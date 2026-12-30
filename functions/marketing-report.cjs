@@ -6,6 +6,7 @@ const {getAuth}=require('firebase-admin/auth');
 const {getMessaging}=require('firebase-admin/messaging');
 const {ADMIN_EMAILS,isPaymentAdmin}=require('./payment-core.cjs');
 const {validate,verifySignature,recommendations}=require('./marketing-report-core.cjs');
+const {checkAttestation}=require('./app-check-policy.cjs');
 const signingKey=defineSecret('MARKETING_REPORT_SIGNING_KEY');
 const gaProperty=defineString('MARKETING_GA_PROPERTY_ID',{default:'',description:'Optional numeric GA4 property ID (not G- measurement ID)'});
 const base={region:'us-central1',minInstances:0,maxInstances:2,memory:'256MiB',timeoutSeconds:60};
@@ -50,6 +51,7 @@ exports.ingestMarketingReport=onRequest({...base,secrets:[signingKey]},async(req
  return res.json({exists:true});
 });
 exports.getMarketingReports=onCall({...base,timeoutSeconds:20},async request=>{
+ checkAttestation(request);
  if(!isPaymentAdmin(request.auth))throw new HttpsError('permission-denied','Administrator access required.');
  const snap=await root().orderByKey().limitToLast(12).get();
  return {reports:Object.values(snap.val()||{}).sort((a,b)=>b.period.start.localeCompare(a.period.start))};
