@@ -1,3 +1,4 @@
+import {copySafeFormatting} from './admin-answer-studio.mjs';
 import {buildUnifiedRegistry,projectUnified} from './unified-curriculum.mjs';
 import {initializeApp,deleteApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,signInWithCustomToken,signOut,setPersistence,inMemoryPersistence} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
@@ -12,7 +13,7 @@ import {isProf,viewerId} from './combined-selection.mjs';
 const profConfig={apiKey:'AIzaSyDvPdEhkK1VDkuAqIhlSXPL2MXxlv7Mo9c',authDomain:'mbbs-profs-prep48c.firebaseapp.com',projectId:'mbbs-profs-prep48c',databaseURL:'https://mbbs-profs-prep48c-default-rtdb.firebaseio.com'};
 const read=async(db,path)=>(await get(ref(db,path))).val();
 const baseFor=q=>isProf(q)?'https://mbbsprofsprep.github.io/MBBS-PROFS-PREP/':location.href;
-const allowed=new Set(['P','BR','B','STRONG','I','EM','U','SUB','SUP','UL','OL','LI','TABLE','TBODY','THEAD','TR','TH','TD','H1','H2','H3','H4','H5','H6','TFOOT','CAPTION','COLGROUP','COL','FIGURE','FIGCAPTION','S','DEL','BLOCKQUOTE','PRE','CODE','DIV','SPAN','IMG','HR','A']);
+const allowed=new Set(['P','BR','B','STRONG','I','EM','U','SUB','SUP','UL','OL','LI','TABLE','TBODY','THEAD','TR','TH','TD','H1','H2','H3','H4','H5','H6','TFOOT','CAPTION','COLGROUP','COL','FIGURE','FIGCAPTION','S','DEL','BLOCKQUOTE','PRE','CODE','DIV','SPAN','MARK','FONT','IMG','HR','A']);
 const denied=new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','SVG','MATH','FORM','INPUT','BUTTON','LINK','META','TEXTAREA']);
 const safeURL=(value,base)=>{if(!value)return '';try{const u=new URL(String(value||''),base);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}};
 export function safeMarkup(raw,q){
@@ -23,7 +24,7 @@ export function safeMarkup(raw,q){
   if(n.nodeType===3){parent.append(document.createTextNode(n.textContent));return;}
   if(n.nodeType!==1||denied.has(n.tagName))return;
   if(!allowed.has(n.tagName)){for(const c of n.childNodes)visit(c,parent);return;}
-  const tag=n.tagName.toLowerCase(),e=document.createElement(tag);
+  const tag=n.tagName==='FONT'?'span':n.tagName.toLowerCase(),e=document.createElement(tag);copySafeFormatting(n,e);
   if(tag==='img'){const u=safeURL(n.getAttribute('src'),baseFor(q));if(!u)return;e.src=u;e.alt=n.getAttribute('alt')||'Question figure';e.loading='lazy';}
   if(tag==='a'){const u=safeURL(n.getAttribute('href'),baseFor(q));if(u){e.href=u;e.target='_blank';e.rel='noopener noreferrer';}}
   if(tag==='td'||tag==='th')for(const k of ['colspan','rowspan']){const v=Number(n.getAttribute(k));if(Number.isInteger(v)&&v>0&&v<=30)e.setAttribute(k,String(v));}
@@ -119,4 +120,5 @@ export function createCombinedAdapter({app,auth,db,user,valid}){
  async function resume(selection,qid){session();await set(ref(db,owner+'combined_progress/resume'),{selection,qid,updatedAt:Date.now()});}
  return {load,close,colleges,connection,mark,bookmark,note,explanation,edit,resume};
 }
+
 
