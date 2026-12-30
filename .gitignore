@@ -1,1 +1,9 @@
 /hosting-dist/
+
+# Never commit local credentials or service-account keys
+.env*
+.secret.local
+*.pem
+*.key
+*-service-account.json
+*serviceAccountKey*.json

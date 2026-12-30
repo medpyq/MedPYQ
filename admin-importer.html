@@ -25,7 +25,7 @@
 </details><details><summary>Validation and formatting warnings</summary><ul id="warnings"></ul></details><div class="actions"><button id="backup" class="secondary">Download pre-import exam backup</button><button id="export" class="secondary">Download validated JSON</button></div></section>
 <section id="commitPanel" class="panel" hidden><h2>3. Confirm database import</h2><p>One confirmation for this entire validated batch. New subject copies and additional chapter tags are permitted; existing question content is never overwritten. A fresh database check is required before writing.</p><label><input type="checkbox" id="rights">I reviewed this batch and confirm that the questions, explanations and images are authorized for redistribution. I understand that editing alone does not establish permission.</label><div class="actions"><button id="commit" disabled>Download backup &amp; import batch</button></div><p class="muted">The importer starts an exam-only backup download before writing. Keep the file private. To save it separately, use the backup button above.</p></section>
 </div><div id="result" class="status" role="status" hidden></div></main><script type="module">
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import {initializeApp} from './firebase-secure-app.mjs';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,onValue,runTransaction,update} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 import {SUBJECTS,allowedSubjects,validateImport,makePlan,stable,uniqueQuestions,replaceDraftQuestion,commitReviewedImport} from './import-core.mjs?v=6';

@@ -1,5 +1,5 @@
 import {buildUnifiedRegistry,projectUnified} from './unified-curriculum.mjs';
-import {initializeApp,deleteApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import {initializeApp,deleteApp} from './firebase-secure-app.mjs';
 import {getAuth,signInWithCustomToken,signOut,setPersistence,inMemoryPersistence} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,runTransaction} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js';

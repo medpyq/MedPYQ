@@ -42,7 +42,8 @@ await page.route('**/*',async route=>{
  // fixture clickable without downloading any third-party assets.
  if(u.pathname.includes('/font-awesome/')&&u.pathname.endsWith('.css'))return route.fulfill({body:'.fas,.far,.fa-solid,.fa-regular{display:inline-block;width:1em;height:1em;text-align:center}',contentType:'text/css'});
  let body='';
- if(u.pathname.endsWith('firebase-app.js'))body='export const initializeApp=()=>({});export const getApps=()=>[];export const deleteApp=async()=>{};';
+ if(u.pathname.endsWith('firebase-app.js'))body='export const initializeApp=(options)=>({options});export const getApps=()=>[];export const deleteApp=async()=>{};';
+ else if(u.pathname.endsWith('firebase-app-check.js'))body='export class ReCaptchaEnterpriseProvider {constructor(key){this.key=key;}} export const initializeAppCheck=()=>({});';
  else if(u.pathname.endsWith('firebase-auth.js'))body=authStub;
  else if(u.pathname.endsWith('firebase-database.js'))body=dbStub;
  else if(u.pathname.endsWith('firebase-analytics.js'))body='export const isSupported=async()=>false;';
@@ -207,10 +208,12 @@ await page.locator('.nav-item').filter({hasText:'Tests'}).click();
 await page.getByRole('button',{name:'Start test',exact:true}).first().waitFor();
 assert.equal(await page.getByRole('button',{name:'Unlock with Pro',exact:true}).count(),0);
 await page.locator('.nav-item').filter({hasText:'Analysis'}).click();
-await page.getByRole('heading',{name:'Subject-wise accuracy'}).waitFor();
-assert.match(await page.locator('#analytics-qbank').innerText(),/Questions attempted\s*3/); 
-assert.match(await page.locator('#analytics-qbank').innerText(),/Limited practice data/);
-await page.getByRole('button',{name:'Tests',exact:true}).click();
+await page.getByRole('heading',{name:'Recommended next steps'}).waitFor();
+assert.match(await page.locator('.an-metric').filter({hasText:'Unique attempted'}).innerText(),/Unique attempted\s*3/);
+await page.getByRole('navigation',{name:'Analysis views'}).getByRole('button',{name:'QBank',exact:true}).click();
+await page.getByRole('heading',{name:'Subjects',exact:true}).waitFor();
+assert.match(await page.locator('.an-body').innerText(),/Limited data/);
+await page.getByRole('navigation',{name:'Analysis views'}).getByRole('button',{name:'Tests',exact:true}).click();
 await page.getByRole('heading',{name:'Test history'}).waitFor();
 assert.match(await page.locator('.analytics-history').innerText(),/3 \/ 800/);
 assert.equal(await page.getByRole('button',{name:'Review answers'}).isVisible(),true);

@@ -1,5 +1,5 @@
 import {withDeadline,checkStudyAccess} from './combined-startup.mjs?v=20261229-startup2';
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import {initializeApp} from './firebase-secure-app.mjs';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,set,onValue} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 import {isAdminUser,isSharedStudyAdmin,loadPlusGrant,plusEmailKey,hasPlusGrant} from './roles.mjs';

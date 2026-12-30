@@ -1,4 +1,4 @@
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import {initializeApp} from './firebase-secure-app.mjs';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,get,onValue,runTransaction} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 import {SUBJECT_LABELS,EXAM_LABELS,COLLEGES,sourceLabel} from './combined-study.mjs';

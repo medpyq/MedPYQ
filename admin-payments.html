@@ -18,7 +18,7 @@
 <div class="row" style="margin-top:22px"><h2>Reviewed payments <span id="history-count"></span></h2></div><div id="history"></div>
 </section>
 </main><script type="module">
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import {initializeApp} from './firebase-secure-app.mjs';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {getDatabase,ref,onValue} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js';

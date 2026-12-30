@@ -221,12 +221,14 @@ body{height:auto;min-height:100vh;min-height:100dvh;overflow:visible;color:#3341
     </div>
 
     <script type="module">
+import {safeContent,safeImageAttr,escapeHTML as safeText} from './safe-content.mjs';
+
         import {indexedRecall} from './study-index.mjs';
         import {trackRecall} from './analysis-tracking.mjs';
         import {canonicalSubject,readExamCorrections,refreshCorrections,examFromId,SUBJECT_KEYS} from './question-sync.mjs';
         import {mapLimit} from "./app-core.mjs";
         import {studyMembership} from "./roles.mjs";
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { initializeApp } from "./firebase-secure-app.mjs";
         import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, update, runTransaction } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 
@@ -438,17 +440,17 @@ body{height:auto;min-height:100vh;min-height:100dvh;overflow:visible;color:#3341
                 optsHtml += `
                     <button type="button" class="opt-row" data-letter="${letter}" onclick="window.selectAnswer('${letter}')">
                         <span class="opt-letter">${letter}</span>
-                        <span class="opt-content">${opt}</span>
+                        <span class="opt-content">${safeContent(opt)}</span>
                     </button>`;
             });
 
             document.getElementById('front-content').innerHTML = `
                 <div class="q-meta">
-                    <span>${currentQData.year || currentBookmark.exam}</span>
-                    <span class="synapse-level">Review stage ${currentBookmark.current_step||1}</span>
+                    <span>${safeText(currentQData.year || currentBookmark.exam)}</span>
+                    <span class="synapse-level">Review stage ${safeText(currentBookmark.current_step||1)}</span>
                 </div>
-                <div class="q-stem">${currentQData.stem}</div>
-                ${currentQData.img ? `<img src="${currentQData.img}" class="q-img">` : ''}
+                <div class="q-stem">${safeContent(currentQData.stem)}</div>
+                ${currentQData.img ? `<img src="${safeImageAttr(currentQData.img)}" class="q-img">` : ''}
                 <div>${optsHtml}</div>
             `;
 
@@ -474,7 +476,7 @@ body{height:auto;min-height:100vh;min-height:100dvh;overflow:visible;color:#3341
             }
             const result=document.createElement('div');result.className='result-banner '+(isCorrect?'result-correct':'result-wrong');result.setAttribute('role','status');result.textContent=isCorrect?'Correct answer!':'Incorrect. Correct answer: '+currentQData.ans_key;
             front.append(result);
-            const expl=document.createElement('section');expl.className='expl-box';expl.innerHTML='<strong>Explanation</strong><br>'+(currentQData.explanation||'No explanation available.');front.append(expl);
+            const expl=document.createElement('section');expl.className='expl-box';expl.innerHTML='<strong>Explanation</strong><br>'+safeContent(currentQData.explanation||'No explanation available.');front.append(expl);
             document.querySelectorAll('.btn-state').forEach(el => el.classList.remove('active'));
             if (isCorrect) {
                 document.getElementById('state-correct').classList.add('active');

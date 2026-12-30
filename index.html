@@ -1436,6 +1436,8 @@ body.account-open{overflow:hidden}
     </script>
     
     <script type="module">
+import {safeContent,safeImageAttr,escapeHTML as safeText} from './safe-content.mjs';
+
         import {fmgeTestId, storageKey, recordsForExam, mapLimit, shuffle, escapeHTML} from './app-core.mjs';
         import {COUNTRIES,STUDY_STAGES,EXAMS,accountDetailsPath,normalizeAccountDetails,validProfilePhone} from './account-profile.mjs';
         import {storeHandoff,applyCorrection,correctionFor} from './question-sync.mjs';
@@ -1448,7 +1450,7 @@ body.account-open{overflow:hidden}
         import {EXAMS as ANALYSIS_EXAMS,summarize as summarizeAnalysis} from './analysis-core.mjs';
         import {questionRefId} from './fmge-ids.mjs';
         import {FMGE_SESSIONS, fmgePaperQuestions, dedupeFmgePool} from './fmge-live-test.mjs?v=13';
-        import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { initializeApp, getApps } from "./firebase-secure-app.mjs";
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, update, onValue, query, orderByKey, orderByChild, equalTo, startAt, limitToFirst } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
         
@@ -2430,7 +2432,7 @@ body.account-open{overflow:hidden}
                 if(window.qotdData){
                     window.qotdData.uid = window.qotdData.q || ("QOTD" + dayKey());
                     
-                    document.getElementById('qotd-stem').innerHTML = window.qotdData.stem;
+                    document.getElementById('qotd-stem').innerHTML = safeContent(window.qotdData.stem);
                     if(window.qotdData.img) {
                         document.getElementById('qotd-img').src = window.qotdData.img;
                         document.getElementById('qotd-img-container').style.display = 'block';
@@ -2442,12 +2444,12 @@ body.account-open{overflow:hidden}
                         optsHtml += `
                         <div id="qotd-opt-${letter}" onclick="window.selectQOTD('${letter}')" style="padding: 14px 15px; border: 2px solid #e2e8f0; border-radius: 10px; margin-bottom: 10px; font-size: 0.95rem; color: #334155; cursor: pointer; transition: 0.2s; display: flex; align-items: center; background: white;">
                             <span style="font-weight: 800; margin-right: 12px; color: #94a3b8; background: #f1f5f9; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.8rem;">${letter}</span> 
-                            <div style="line-height: 1.4;">${opt}</div>
+                            <div style="line-height: 1.4;">${safeContent(opt)}</div>
                         </div>`;
                     });
                     document.getElementById('qotd-options').innerHTML = optsHtml;
                     
-                    document.getElementById('qotd-expl-text').innerHTML = window.qotdData.explanation || "No explanation provided for this question.";
+                    document.getElementById('qotd-expl-text').innerHTML = safeContent(window.qotdData.explanation || "No explanation provided for this question.");
                     
                     document.getElementById('qotd-loading').style.display = 'none';
                     document.getElementById('qotd-content').style.display = 'block';
