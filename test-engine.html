@@ -405,6 +405,8 @@
     </div>
 
     <script type="module">
+import {safeContent,safeImageAttr,escapeHTML as safeText} from './safe-content.mjs';
+
         import {fmgeTestId, storageKey, remainingSeconds, validExam, sameQuestionOrder, restoreAnswers} from './app-core.mjs';
         import {readExamCorrections,refreshCorrections,canonicalSubject,readHandoff,handoffKey} from './question-sync.mjs';
         import {questionRefId} from './fmge-ids.mjs';
@@ -413,7 +415,7 @@
         import {studyMembership} from "./roles.mjs";
         import {validDemo,demoTestId} from "./free-access.mjs";
         import {loadProtectedPaper} from './protected-papers.mjs';
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { initializeApp } from "./firebase-secure-app.mjs";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 
@@ -773,7 +775,7 @@
             if(trackingActive&&!window.isReviewMode&&!window.submittingTest)testTracking.start(idx,!document.hidden);
             const q = questions[idx];
             document.getElementById('q-no-display').innerText = `Question ${idx+1}`;
-            document.getElementById('q-stem').innerHTML = q.stem;
+            document.getElementById('q-stem').innerHTML = safeContent(q.stem);
             
             // --- REVIEW MODE TOOLS INJECTION ---
             if (window.isReviewMode) {
@@ -808,7 +810,7 @@
             // -----------------------------------
             
             const imgCont = document.getElementById('q-img-container');
-            imgCont.innerHTML = q.img ? `<img src="${q.img}" class="q-img">` : '';
+            imgCont.innerHTML = q.img ? `<img src="${safeImageAttr(q.img)}" class="q-img">` : '';
 
             let optsHtml = '';
             q.options.forEach((opt, i) => {
@@ -831,7 +833,7 @@
 
                     optsHtml += `<label class="option-lbl ${extraClass}" style="cursor:default;">
                         <span class="option-key" style="${iconColor}">${char}.</span>
-                        <span class="option-content">${opt}${isCorrectOpt||isSel?'<span class="review-option-status">'+(isCorrectOpt?(isSel?'Your answer · Correct':'Correct answer'):'Your answer · Incorrect')+'</span>':''}</span>
+                        <span class="option-content">${safeContent(opt)}${isCorrectOpt||isSel?'<span class="review-option-status">'+(isCorrectOpt?(isSel?'Your answer · Correct':'Correct answer'):'Your answer · Incorrect')+'</span>':''}</span>
                         ${isSel && !isCorrectOpt ? '<i class="fas fa-times" style="color:var(--red); font-size:1.2rem;"></i>' : ''}
                         ${isCorrectOpt ? '<i class="fas fa-check" style="color:var(--green); font-size:1.2rem;"></i>' : ''}
                     </label>`;
@@ -840,14 +842,14 @@
                     optsHtml += `<label id="opt-lbl-${char}" class="option-lbl ${isSel?'selected':''}" oncontextmenu="window.toggleStrike(event, '${char}')">
                         <input type="radio" name="opt" value="${char}" ${isSel?'checked':''} onchange="window.selectOption('${char}')">
                         <span class="option-key">${char}.</span>
-                        <span class="option-content">${opt}</span>
+                        <span class="option-content">${safeContent(opt)}</span>
                     </label>`;
                 }
             });
             
             let explHtml = '';
             if (window.isReviewMode) {
-                explHtml = `<div class="expl-container" id="review-explanation"><strong>Explanation</strong><br>${q.explanation || 'No detailed explanation provided.'}</div>`;
+                explHtml = `<div class="expl-container" id="review-explanation"><strong>Explanation</strong><br>${safeContent(q.explanation || 'No detailed explanation provided.')}</div>`;
             }
 
             document.getElementById('q-options').innerHTML = optsHtml + explHtml;
@@ -1218,7 +1220,7 @@
                     icon = `<div style="width:26px; height:26px; background:#ef4444; color:white; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:bold; margin-right:10px; flex-shrink:0;">${char}</div>`;
                 }
 
-                return `<div style="${stl} display:flex; align-items:center;">${icon} <div class="option-content">${opt}</div></div>`;
+                return `<div style="${stl} display:flex; align-items:center;">${icon} <div class="option-content">${safeContent(opt)}</div></div>`;
             }).join('');
 
             area.innerHTML = `
@@ -1227,11 +1229,11 @@
                         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${badge}${isBookmarked(q)?'<span class="review-bookmark-badge"><i class="fas fa-bookmark" aria-hidden="true"></i> Bookmarked</span>':''}</div>
                         <strong style="color:#94a3b8;">Q${q.originalIndex}</strong>
                     </div>
-                    <div style="font-weight:600; font-size:1.15rem; margin-bottom:20px; color:#0f172a; line-height:1.6;">${q.stem}</div>
-                    ${q.img ? `<img src="${q.img}" style="max-width:100%; border-radius:8px; margin-bottom:20px; border:1px solid #e2e8f0; cursor:zoom-in;" onclick="window.open(this.src)">` : ''}
+                    <div style="font-weight:600; font-size:1.15rem; margin-bottom:20px; color:#0f172a; line-height:1.6;">${safeContent(q.stem)}</div>
+                    ${q.img ? `<img src="${safeImageAttr(q.img)}" style="max-width:100%; border-radius:8px; margin-bottom:20px; border:1px solid #e2e8f0; cursor:zoom-in;" onclick="window.open(this.src)">` : ''}
                     <div>${optsHtml}</div>
                     <div class="expl-container" style="margin-top:25px;">
-                        <strong style="color:var(--blue);">Explanation:</strong><br>${q.explanation || 'No detailed explanation provided.'}
+                        <strong style="color:var(--blue);">Explanation:</strong><br>${safeContent(q.explanation || 'No detailed explanation provided.')}
                     </div>
                 </div>
             `;

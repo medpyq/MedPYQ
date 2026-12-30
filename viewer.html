@@ -813,8 +813,10 @@
 
     <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
     <script type="module">
+import {safeContent,safeImageAttr,escapeHTML as safeText} from './safe-content.mjs';
+
         import {snapshotCorrectionPatch} from './free-access.mjs';
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { initializeApp } from "./firebase-secure-app.mjs";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, update, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
         import {plusEmailKey,hasPlusGrant,isSharedStudyAdmin,advancedStudyAllowed,isAdminUser,studyMembership} from './roles.mjs';
@@ -2258,7 +2260,7 @@
             data.forEach((item, index) => {
                 let opts = item.options.map((opt, i) => {
                     const char = String.fromCharCode(65 + i);
-                    return `<div class="opt-row ${char === item.ans_key ? 'is-correct' : ''}"><strong>${char}.</strong> ${opt}</div>`;
+                    return `<div class="opt-row ${char === item.ans_key ? 'is-correct' : ''}"><strong>${char}.</strong> ${safeContent(opt)}</div>`;
                 }).join('');
 
                 const cleanItem = escapeText(JSON.stringify(item));
@@ -2277,7 +2279,7 @@
                 html += `<tr>
                     <td><strong style="color:#64748b;">${displayQuestionId(item)}</strong></td>
                     <td>
-                        <div style="font-weight:600; margin-bottom:10px; font-size: 1rem; color:#1e293b;">${item.stem}</div>
+                        <div style="font-weight:600; margin-bottom:10px; font-size: 1rem; color:#1e293b;">${safeContent(item.stem)}</div>
                         ${renderQuestionImages(item.img,"q-img")}
                         <div class="opt-grid">${opts}</div>
                     </td>
@@ -2821,7 +2823,7 @@
         window.TP_stripHtml = function(htmlStr) {
             if (!htmlStr) return "";
             const tmp = document.createElement("div");
-            tmp.innerHTML = htmlStr;
+            tmp.innerHTML = safeContent(htmlStr);
             return (tmp.textContent || tmp.innerText || "").trim();
         };
 
@@ -3873,7 +3875,7 @@
                     else statusClass = 'disabled';
                 }
 
-                return `<div class="ud-option ${statusClass}" onclick="window.UD_checkAns(this,'${c}','${q.ans_key}','${q.uid}')"><div class="opt-char">${c}</div><div${combinedMode?' class="ud-option-content"':''}>${o}</div></div>`;
+                return `<div class="ud-option ${statusClass}" onclick="window.UD_checkAns(this,'${c}','${q.ans_key}','${q.uid}')"><div class="opt-char">${c}</div><div${combinedMode?' class="ud-option-content"':''}>${safeContent(o)}</div></div>`;
             }).join('');
             
             if(combinedMode&&isProf(q)&&q.kind==='Theory'){
@@ -4018,7 +4020,7 @@
 
                 ${topicDimensionBarHtml}
                 ${teenPattiOverlayOnOptionsHtml}
-                <div class="ud-stem">${q.stem}</div>${imgHtml}
+                <div class="ud-stem">${safeContent(q.stem)}</div>${imgHtml}
 
                 <!-- Parent Options Container with Main Teen Patti Fan + Admin 4-Exam Decks Directly Underneath -->
                 <div class="ud-opts-stage-wrap" style="position:relative;">
@@ -4036,7 +4038,7 @@
 
                 ${adminEditorHtml}
                 ${combinedMode?`<div style="margin-top:12px"><button class="ud-ai-btn" onclick="window.UD_editCombinedNote()">Personal note${combinedNotes[q.uid]?' · Saved':''}</button></div>`:''}
-                <div id="ud-expl-box"  style="display:${window.deckState.userStatus[q.uid] ? 'block' : 'none'}; margin-top:15px; background:#f8fafc; padding:15px; border-radius:10px; border:1px solid #dce3ed; color:#334155; font-size:14px; line-height:1.6;"><b>Explanation:</b><br>${q.explanation}</div>
+                <div id="ud-expl-box"  style="display:${window.deckState.userStatus[q.uid] ? 'block' : 'none'}; margin-top:15px; background:#f8fafc; padding:15px; border-radius:10px; border:1px solid #dce3ed; color:#334155; font-size:14px; line-height:1.6;"><b>Explanation:</b><br>${safeContent(q.explanation)}</div>
                 
                 <div style="margin-top: 15px; display:${window.deckState.userStatus[q.uid]&&!(combinedMode&&isProf(q)) ? 'block' : 'none'};">
                     <button onclick="window.UD_toggleComments('${q.uid}')" style="background:#f8fafc; color:#0f2b52; border:1px solid #e2e8f0; padding:12px 15px; border-radius:8px; font-weight:bold; font-size:0.9rem; cursor:pointer; width:100%; display:flex; justify-content:space-between; align-items:center; transition:0.2s;">
@@ -4066,7 +4068,7 @@
             }
         };
 
-        window.UD_showProfAnswer=async()=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(!combinedValid()||!isProf(q))return;try{const html=await combinedAdapter.explanation(q);if(!combinedValid()||window.UD_getAnchorAndDisplayedQ().displayedQ?.uid!==q.uid)return;q.explanation=html;const box=document.getElementById('ud-expl-box');box.innerHTML='<b>Explanation:</b><br>'+html;box.style.display='block';}catch(e){viewerAlert('Answer unavailable: '+e.message);}};
+        window.UD_showProfAnswer=async()=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(!combinedValid()||!isProf(q))return;try{const html=await combinedAdapter.explanation(q);if(!combinedValid()||window.UD_getAnchorAndDisplayedQ().displayedQ?.uid!==q.uid)return;q.explanation=html;const box=document.getElementById('ud-expl-box');box.innerHTML='<b>Explanation:</b><br>'+safeContent(html);box.style.display='block';}catch(e){viewerAlert('Answer unavailable: '+e.message);}};
         window.UD_editCombinedNote=async()=>{const q=window.UD_getAnchorAndDisplayedQ().displayedQ;if(!combinedValid()||!q)return;const text=await combinedDialog('Personal note','Maximum 500 characters.',combinedNotes[q.uid]||'');if(text===null)return;try{combinedNotes[q.uid]=await combinedAdapter.note(q,text);if(combinedValid()&&window.UD_getAnchorAndDisplayedQ().displayedQ?.uid===q.uid)window.UD_renderCard();}catch(e){viewerAlert('Note not saved: '+e.message);}};
         window.UD_checkAns = async function(el, selectedOption, correctOption, id) {
             const current=window.resolveQuestionByQid(id);
@@ -4316,7 +4318,7 @@
         window.UD_askAI_Global = function(item) {
             if(!item) return;
             const optionsText = item.options.map((opt, i) => `${String.fromCharCode(65+i)}. ${opt}`).join('\n');
-            let prompt = `Act as an expert Medical Professor. Analyze this question from ${item.year || window.medpyqExam}:\n\n**Question:** ${item.stem}\n\n`;
+            let prompt = `Act as an expert Medical Professor. Analyze this question from ${item.year || window.medpyqExam}:\n\n**Question:** ${safeContent(item.stem)}\n\n`;
             if(item.img) prompt += `**Image Reference:** ${item.img}\n\n`;
             prompt += `**Options:**\n${optionsText}\n\n**Correct Answer:** Option ${item.ans_key}\n\n**Task:**\n1. Explain the correct answer clearly.\n2. Briefly explain why other options are incorrect.\n3. Provide a mnemonic if applicable.`;
 

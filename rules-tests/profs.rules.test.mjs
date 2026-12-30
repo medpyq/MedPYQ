@@ -24,7 +24,7 @@ test('Profs native user cannot self-activate subscription but keeps progress wri
  await assertFails(update(ref(native),{'users/free/profile/name':'Another','users/free/subscription/status':'active'}));
  await assertSucceeds(set(ref(native,'users/free/profile/name'),'Another'));
  await assertFails(get(ref(native,'question_banks/deoghar/anatomy')));
- await assertSucceeds(get(ref(db('native',{email:'paid@example.com',email_verified:true}),'question_banks/deoghar/anatomy')));
+ await assertSucceeds(get(ref(db('newpaid',{email:'paid@example.com',email_verified:true}),'question_banks/deoghar/anatomy')));
  await assertSucceeds(set(ref(db('admin',{email:'pankajmahto109@gmail.com',email_verified:true}),'users/free/subscription/status'),'active'));
 });
 test('bridge reads only scoped banks and text plus metadata; cannot edit shared or personal data',async()=>{
@@ -72,4 +72,20 @@ test('study service can access only native study collections and cannot modify r
  for(const fake of [db('native',{profsStudyService:true}),db('medpyq_bridge_study_service',{}),db('medpyq_bridge_fake',{medpyqBridge:true,bridgeUntil:future})]){
   await assertFails(get(ref(fake,'users/free/notes')));await assertFails(set(ref(fake,'users/free/bookmarks/A1'),true));
  }
+});
+
+// Fail closed for legacy and expired entitlements; keep previews and known public flags available.
+test('security hardening denies premium answers, data, and corrections to free/expired/legacy users',async()=>{
+ for(const uid of ['free','expired','native']){
+  const d=db(uid);
+  for(const path of ['question_banks/deoghar/anatomy','answers/deoghar/anatomy/A1/text','clinical_data/one','question_edits/deoghar/anatomy','cross_links/one'])await assertFails(get(ref(d,path)));
+ }
+ for(const path of ['question_banks/deoghar/anatomy','answers/deoghar/anatomy/A1/text','clinical_data/one','cross_links/one'])await assertSucceeds(get(ref(db('newpaid'),path)));
+});
+test('unknown settings remain private; known feature flags are public',async()=>{
+ const adminDb=db('admin',{email:'pankajmahto109@gmail.com',email_verified:true});
+ await assertSucceeds(set(ref(adminDb,'settings/internal_fixture'),{value:'private'}));
+ await assertSucceeds(set(ref(adminDb,'settings/global/showNeuroRecall'),true));
+ await assertFails(get(ref(db('free'),'settings/internal_fixture')));
+ await assertSucceeds(get(ref(db('free'),'settings/global/showNeuroRecall')));
 });

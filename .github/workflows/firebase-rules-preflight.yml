@@ -1,19 +1,8 @@
 name: Firebase rules preflight
 on:
   pull_request:
-    paths:
-      - 'database.rules.json'
-      - 'index.html'
-      - 'onboarding*'
-      - 'protected-papers*'
-      - 'prepare-protected-papers.mjs'
-      - 'test-engine.html'
-      - 'admin-free-access.html'
-      - 'hosting-prepare.mjs'
-      - 'functions/payment-core*'
-      - 'rules-tests/**'
-      - 'firebase.json'
-      - '.github/workflows/firebase-rules-preflight.yml'
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -31,7 +20,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - run: node --test onboarding.test.mjs functions/payment-core.test.cjs protected-papers.test.mjs
+      - run: node --test onboarding.test.mjs functions/payment-core.test.cjs protected-papers.test.mjs security-content.test.mjs
       - run: npm install --prefix rules-tests --no-audit --no-fund
       - run: npx --yes --package firebase-tools@14 firebase emulators:exec --project demo-medpyq --only database "npm --prefix rules-tests test"
 
