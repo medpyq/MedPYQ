@@ -2394,10 +2394,31 @@
             return result.count;
         };
 
-        window.ADMIN_toggleInlineEditor = function() {
+        window.ADMIN_toggleInlineEditor = async function() {
             const box = document.getElementById('admin-inline-editor-box');
-            if (!box) return;
-            box.style.display = box.style.display === 'none' ? 'block' : 'none';
+            if (!box || !adminAuthorized()) return;
+            const open=box.style.display==='none';
+            box.style.display=open?'block':'none';
+            if(!open)return;
+            const q=window.UD_getAnchorAndDisplayedQ().displayedQ;
+            const textarea=document.getElementById('admin-edit-expl-input'),save=document.getElementById('btn-admin-save-qe');
+            if(!q||!textarea||textarea.answerStudio)return;
+            save.disabled=true;
+            try{
+                const {mountAnswerStudio}=await import('./admin-answer-studio.mjs');
+                const prof=combinedMode&&isProf(q);
+                const chapter=q.nativeChapterGroups?.[0]?.chapter||q.chapters?.[0]||q.chapter||q.topic;
+                const topic=q.approvedTags?.[0]?.title||q.tag||'explanations';
+                let context;
+                if(prof){
+                    const {profSubject}=await import('./study-progress.mjs');
+                    context={platform:'prof',college:q.source.slice(5),subject:profSubject(q.subject,q.matchedKey),matchedKey:q.matchedKey,id:q.id,recordKey:q.bankRecordKey,chapter,topic};
+                    textarea.value=await combinedAdapter.explanation(q,true);
+                }else context={platform:'med',exam:q.examKey||activeExam,subject:activeSubject,id:q.id||q.uid,chapter,topic};
+                if(!textarea.isConnected||!adminAuthorized())return;
+                mountAnswerStudio({textarea,saveButton:save,context,token:()=>auth.currentUser.getIdToken(),base:prof?'https://mbbsprofsprep.github.io/MBBS-PROFS-PREP/':location.href});
+            }catch(e){if(textarea.isConnected)alert('Answer editor unavailable: '+e.message);}
+            finally{if(save.isConnected)save.disabled=false;}
         };
 
         window.ADMIN_selectEditKey = function(letter) {
@@ -2414,12 +2435,13 @@
             const qObj = window.resolveQuestionByQid(qid);
             if (!qObj) return;
 
+            if(document.getElementById('admin-edit-expl-input')?.answerStudio?.prepare()===false) return;
             const newAnsKey = (document.getElementById('admin-edit-ans-input')?.value || qObj.ans_key || 'A').trim().toUpperCase();
             const newExpl = document.getElementById('admin-edit-expl-input')?.value ?? (qObj.explanation || '');
 
             if(combinedMode&&isProf(qObj)){
                 if(qObj.kind!=='Theory'&&(!/^[A-F]$/.test(newAnsKey)||newAnsKey.charCodeAt(0)-65>=qObj.options.length)){alert('Select a valid correct option.');return;}
-                try{await combinedAdapter.edit(qObj,newAnsKey,newExpl);await fetchCombined();viewerAlert('Saved in original Profs bank.');}catch(e){viewerAlert('Correction not saved: '+e.message);}return;
+                editBusy=true;const save=document.getElementById('btn-admin-save-qe');if(save)save.disabled=true;try{await combinedAdapter.edit(qObj,newAnsKey,newExpl);document.getElementById('admin-edit-expl-input')?.answerStudio?.markSaved();await fetchCombined();viewerAlert('Saved in original Profs bank.');}catch(e){viewerAlert('Correction not saved: '+e.message);}finally{editBusy=false;if(save)save.disabled=false;}return;
             }
             const prevAnsKey = qObj.ans_key || 'A';
             const prevExpl = qObj.explanation || '';
@@ -2455,7 +2477,7 @@
             const newRedoStack = [];
 
             try {
-                const count=await commitQuestionCorrection(qid,examKey,newAnsKey,newExpl,newUndoStack,newRedoStack,actionRecord.newOptionText);
+                const editor=document.getElementById('admin-edit-expl-input')?.answerStudio;const count=await commitQuestionCorrection(qid,examKey,newAnsKey,newExpl,newUndoStack,newRedoStack,actionRecord.newOptionText);editor?.markSaved();
                 alert(`Saved in ${count} question-bank copy/copies. Tests and recall will use the correction.`);
             } catch (err) {
                 console.error("Failed to save real-time edit:",err);
@@ -3931,7 +3953,7 @@
                 const uCount = (window.adminEditUndoStack || []).length;
                 const rCount = (window.adminEditRedoStack || []).length;
                 const curKey = (q.ans_key || 'A').trim().toUpperCase();
-                const safeExpl = (q.explanation || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const safeExpl = (q.explanation || '').replace(/&/g,'&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
                 adminEditorHtml = `
                 <div class="admin-rt-toolbar">

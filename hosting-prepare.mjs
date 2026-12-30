@@ -15,6 +15,7 @@ const clientFiles = [
   "admin-importer.html",
   "admin-tags.html",
   "admin-tags.mjs",
+  "admin-answer-studio.mjs",
   "global-tag-core.mjs",
   "admin-marketing.html",
   "admin-payments.html",
@@ -102,7 +103,7 @@ await mkdir(dist,{recursive:true});
 for(const file of clientFiles)await copyFile(resolve(root,file),resolve(dist,file));
 // Pin the entire local Combined Study module graph to a single content-derived release.
 // Existing Firebase SDK URLs, data paths and unrelated pages are left unchanged.
-const combinedModules=new Set(['combined-study-page.mjs','combined-startup.mjs','combined-native-adapter.mjs','combined-selection.mjs','combined-study.mjs','curriculum-core.mjs','curriculum-ui.mjs','unified-curriculum.mjs','roles.mjs','global-tag-core.mjs','study-progress.mjs','question-sync.mjs','app-core.mjs','fmge-ids.mjs']);
+const combinedModules=new Set(['admin-answer-studio.mjs','combined-study-page.mjs','combined-startup.mjs','combined-native-adapter.mjs','combined-selection.mjs','combined-study.mjs','curriculum-core.mjs','curriculum-ui.mjs','unified-curriculum.mjs','roles.mjs','global-tag-core.mjs','study-progress.mjs','question-sync.mjs','app-core.mjs','fmge-ids.mjs']);
 const releaseHash=createHash('sha256');
 for(const name of [...combinedModules].sort())releaseHash.update(name).update(await readFile(resolve(root,name)));
 const release=releaseHash.digest('hex').slice(0,16);

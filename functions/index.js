@@ -323,3 +323,38 @@ exports.refreshPublicQotd=require('./qotd-job.cjs').refreshPublicQotd;
 const marketingReports=require('./marketing-report.cjs');
 exports.ingestMarketingReport=marketingReports.ingestMarketingReport;
 exports.getMarketingReports=marketingReports.getMarketingReports;
+
+// Answer Studio: GitHub credentials stay in Secret Manager, never in the browser.
+// Verified admin identity and a real native source question are required for every image.
+const answerAssets=require('./answer-studio-assets.cjs');
+const medAssetsToken=defineSecret('MEDPYQ_ASSETS_TOKEN');
+const profAssetsToken=defineSecret('PROFS_ASSETS_TOKEN');
+exports.uploadAnswerAsset=onRequest({region:'us-central1',minInstances:0,maxInstances:2,memory:'256MiB',timeoutSeconds:60,serviceAccount:studyRuntime,secrets:[medAssetsToken,profAssetsToken],cors:['https://medpyq.com','https://www.medpyq.com','https://medpyq-elearning.web.app','https://medpyq-elearning.firebaseapp.com','https://medpyq.github.io','https://mbbsprofsprep.github.io']},async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ if(req.method!=='POST')return res.status(405).json({error:'POST required.'});
+ const bearer=(req.get('Authorization')||'').match(/^Bearer ([^ ]+)$/)?.[1];
+ if(!bearer)return res.status(401).json({error:'Sign in first.'});
+ let decoded,fromProf=false;
+ try{decoded=await getAuth().verifyIdToken(bearer,true);}catch{
+  try{studyApp ||= initializeApp({...targetConfig(),databaseAuthVariableOverride:{uid:'medpyq_bridge_study_service',token:{profsStudyService:true}}},'profs-study-target');decoded=await getAuth(studyApp).verifyIdToken(bearer,true);fromProf=true;}catch{return res.status(401).json({error:'Sign in again.'});}
+ }
+ const permitted=fromProf?decoded.email_verified===true&&['pankajmahto109@gmail.com','educateindiainstitute@gmail.com','pankajkumarmahto1009@gmail.com'].includes(decoded.email)&&!decoded.uid.startsWith('medpyq_bridge_'):isPaymentAdmin({token:decoded});
+ if(!permitted)return res.status(403).json({error:'Verified admin access required.'});
+ try{
+  const d=req.body||{},q=answerAssets.identity(d);answerAssets.validateImage(d.content);
+  let record;
+  if(q.platform==='med'){
+   record=answerAssets.findMedQuestion((await db.ref('question_banks/'+q.origin+'/'+q.subject).get()).val(),q.id);
+   if(record)q.id=record.legacy_qid||record.q;
+  }else{
+   if(!validBank(d))throw Error('Invalid Profs source bank.');
+   studyApp ||= initializeApp({...targetConfig(),databaseAuthVariableOverride:{uid:'medpyq_bridge_study_service',token:{profsStudyService:true}}},'profs-study-target');
+   const target=getDatabase(studyApp);
+   ({q:record}=await readNativeQuestion(async path=>(await target.ref(path).get()).val(),d,q.id,d.recordKey));
+  }
+  if(!record)return res.status(404).json({error:'Original question not found. No image uploaded.'});
+  const plan=answerAssets.planAsset(q,d.chapter||record.chapter||record.topic,d.topic,d.replaceUrl);
+  const result=await answerAssets.uploadAsset(plan,d.content,q.platform==='med'?medAssetsToken.value():profAssetsToken.value());
+  return res.json(result);
+ }catch(e){console.warn('Answer asset operation failed:',e.message);return res.status(400).json({error:e.message||'Image upload failed.'});}
+});

@@ -12,7 +12,7 @@ import {isProf,viewerId} from './combined-selection.mjs';
 const profConfig={apiKey:'AIzaSyDvPdEhkK1VDkuAqIhlSXPL2MXxlv7Mo9c',authDomain:'mbbs-profs-prep48c.firebaseapp.com',projectId:'mbbs-profs-prep48c',databaseURL:'https://mbbs-profs-prep48c-default-rtdb.firebaseio.com'};
 const read=async(db,path)=>(await get(ref(db,path))).val();
 const baseFor=q=>isProf(q)?'https://mbbsprofsprep.github.io/MBBS-PROFS-PREP/':location.href;
-const allowed=new Set(['P','BR','B','STRONG','I','EM','U','SUB','SUP','UL','OL','LI','TABLE','TBODY','THEAD','TR','TH','TD','H1','H2','H3','H4','BLOCKQUOTE','PRE','CODE','DIV','SPAN','IMG','HR','A']);
+const allowed=new Set(['P','BR','B','STRONG','I','EM','U','SUB','SUP','UL','OL','LI','TABLE','TBODY','THEAD','TR','TH','TD','H1','H2','H3','H4','H5','H6','TFOOT','CAPTION','COLGROUP','COL','FIGURE','FIGCAPTION','S','DEL','BLOCKQUOTE','PRE','CODE','DIV','SPAN','IMG','HR','A']);
 const denied=new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','SVG','MATH','FORM','INPUT','BUTTON','LINK','META','TEXTAREA']);
 const safeURL=(value,base)=>{if(!value)return '';try{const u=new URL(String(value||''),base);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}};
 export function safeMarkup(raw,q){
@@ -27,6 +27,7 @@ export function safeMarkup(raw,q){
   if(tag==='img'){const u=safeURL(n.getAttribute('src'),baseFor(q));if(!u)return;e.src=u;e.alt=n.getAttribute('alt')||'Question figure';e.loading='lazy';}
   if(tag==='a'){const u=safeURL(n.getAttribute('href'),baseFor(q));if(u){e.href=u;e.target='_blank';e.rel='noopener noreferrer';}}
   if(tag==='td'||tag==='th')for(const k of ['colspan','rowspan']){const v=Number(n.getAttribute(k));if(Number.isInteger(v)&&v>0&&v<=30)e.setAttribute(k,String(v));}
+  if(tag==='ol'||tag==='li'||tag==='col')for(const k of ['start','value','span']){const v=Number(n.getAttribute(k));if(Number.isInteger(v)&&v>0&&v<=1000)e.setAttribute(k,String(v));}
   for(const c of n.childNodes)visit(c,e);parent.append(e);
  }
  for(const n of doc.body.childNodes)visit(n,out);return out.innerHTML;
@@ -113,7 +114,7 @@ export function createCombinedAdapter({app,auth,db,user,valid}){
   if(isProf(q)){if(!linked)throw Error('Link the verified accounts first.');const r=await call({action:'note',...nativeKey(q),text});if(!r.linked)throw Error('Link unavailable.');}
   else await set(ref(db,owner+'preferences/questionNotes/'+q.source+'/'+q.id),text?{text,updatedAt:Date.now()}:null);session();return text;
  }
- async function explanation(q){session();if(!isProf(q))return q.explanation;await bridge();const b=bankFor(q);const result=await read(profDB,'answers/'+b.college+'/'+b.subject+'/'+q.id+'/text').catch(()=>null);session();return result?safeMarkup(result,q):q.explanation||'<em>No answer uploaded.</em>';}
+ async function explanation(q,raw=false){session();if(!isProf(q))return q.explanation;await bridge();const b=bankFor(q);const pending=read(profDB,'answers/'+b.college+'/'+b.subject+'/'+q.id+'/text');const result=await (raw?pending:pending.catch(()=>null));session();return raw?(result??q.explanation??''):(result?safeMarkup(result,q):q.explanation||'<em>No answer uploaded.</em>');}
  async function edit(q,ans,explanation){const result=await call({action:'edit',...nativeKey(q),ans,explanation});if(result.status!=='saved')throw Error('Correction failed.');}
  async function resume(selection,qid){session();await set(ref(db,owner+'combined_progress/resume'),{selection,qid,updatedAt:Date.now()});}
  return {load,close,colleges,connection,mark,bookmark,note,explanation,edit,resume};
