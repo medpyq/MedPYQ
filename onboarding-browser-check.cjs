@@ -42,7 +42,8 @@ await page.route('**/*',async route=>{
  // fixture clickable without downloading any third-party assets.
  if(u.pathname.includes('/font-awesome/')&&u.pathname.endsWith('.css'))return route.fulfill({body:'.fas,.far,.fa-solid,.fa-regular{display:inline-block;width:1em;height:1em;text-align:center}',contentType:'text/css'});
  let body='';
- if(u.pathname.endsWith('firebase-app.js'))body='export const initializeApp=()=>({});export const getApps=()=>[];export const deleteApp=async()=>{};';
+ if(u.pathname.endsWith('firebase-app.js'))body='export const initializeApp=(options)=>({options});export const getApps=()=>[];export const deleteApp=async()=>{};';
+ else if(u.pathname.endsWith('firebase-app-check.js'))body='export class ReCaptchaEnterpriseProvider {constructor(key){this.key=key;}} export const initializeAppCheck=()=>({});';
  else if(u.pathname.endsWith('firebase-auth.js'))body=authStub;
  else if(u.pathname.endsWith('firebase-database.js'))body=dbStub;
  else if(u.pathname.endsWith('firebase-analytics.js'))body='export const isSupported=async()=>false;';
