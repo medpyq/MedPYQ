@@ -11,3 +11,9 @@
  max-width:100%;height:auto;object-fit:contain;display:block;margin:1em auto;
 }
 :is(.expl-box,.expl-container,#ud-expl-box,.question-content,.ud-stem,.q-stem,#q-stem) table { max-width:100%; display:block; overflow-x:auto; }
+/* Semantic HTML pasted by Answer Studio: keep table rows and columns readable on phones. */
+:is(.expl-box,.expl-container,#ud-expl-box) table {border-collapse:collapse;margin: .8em 0;}
+:is(.expl-box,.expl-container,#ud-expl-box) :is(th,td) {border:1px solid #aebdce;padding:.5em .65em;text-align:start;vertical-align:top;min-width:4em;}
+:is(.expl-box,.expl-container,#ud-expl-box) th {font-weight:750;background:rgba(100,140,185,.13);}
+:is(.expl-box,.expl-container,#ud-expl-box) :is(ol,ul) :is(ol,ul) {margin:.25em 0;}
+:is(.expl-box,.expl-container,#ud-expl-box) :is(h1,h2,h3,h4,h5,h6) {font-weight:750;line-height:1.35;margin:.85em 0 .35em;}

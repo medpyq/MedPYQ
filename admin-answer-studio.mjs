@@ -27,8 +27,27 @@ export function sanitizeAnswer(raw,base=location.href){
  for(const n of doc.body.childNodes)copy(n,out);
  return out.innerHTML;
 }
+// Handle mobile clipboard fallbacks: Unicode list markers and rectangular TSV tables.
+export function normalizePlainClipboard(text){
+ const lines=String(text).replace(/\r\n?/g,'\n').split('\n'),out=[];
+ const row=s=>s.split('\t').map(x=>x.trim().replace(/\|/g,'\\|'));
+ const tableRow=cols=>'| '+cols.join(' | ')+' |';
+ let fenced=false;
+ for(let i=0;i<lines.length;i++){
+  if(/^\s*(?:```|~~~)/.test(lines[i])){fenced=!fenced;out.push(lines[i]);continue;}
+  if(fenced){out.push(lines[i]);continue;}
+  if(lines[i].includes('\t')&&!/^\s*[-*+•●▪◦‣]/.test(lines[i])){
+   const cols=row(lines[i]);let j=i+1;
+   while(j<lines.length&&lines[j].includes('\t')&&row(lines[j]).length===cols.length)j++;
+   if(cols.length>=2&&j-i>=2&&cols.every(Boolean)){out.push('',tableRow(cols),tableRow(cols.map(()=> '---')),...lines.slice(i+1,j).map(x=>tableRow(row(x))),'');i=j-1;continue;}
+  }
+  out.push(lines[i].replace(/^(\s*)([•●▪◦‣])\s+/,(_,space)=>space+'- '));
+ }
+ return out.join('\n');
+}
 function fromText(text){
  if(/^\s*<(?:div|p|table|ul|ol|h[1-6]|section|figure|b|strong|img)\b/i.test(text))return text;
+ text=normalizePlainClipboard(text);
  if(window.marked?.parse)return window.marked.parse(text,{gfm:true,breaks:true});
  if(/(?:^|\n)\s*(?:[-*+] |\d+\. |\| |#{1,6} )|\*\*/.test(text))throw Error('Markdown formatter is still loading. Retry paste in a moment.');
  return '<p>'+esc(text).replace(/\n/g,'<br>')+'</p>';
@@ -37,7 +56,7 @@ export function clipboardAnswer(html,text){
  // Rich clipboard HTML preserves actual nested lists and table cells; plain-text
  // Markdown is preferred only when the clipboard contains no rich structure.
  if(html&&/<(?:table|ul|ol|li|h[1-6]|strong|b|em|img|blockquote|pre)\b/i.test(html))return html;
- if(text&&/(?:^|\n)\s*(?:[-*+] |\d+\. |\| |#{1,6} )|\*\*/.test(text))return fromText(text);
+ if(text&&(/(?:^|\n)\s*(?:[-*+•●▪◦‣] |\d+\. |\| |#{1,6} )|\*\*/.test(text)||text.includes('\t')))return fromText(text);
  return html||fromText(text);
 }
 async function toWebp(file){
