@@ -660,7 +660,7 @@
             </div>
         </div>
 
-        <div class="combined-admin-export" data-export-scope="filtered" hidden ><button type="button" data-export-command="777pankaj">Copy for AI · 777pankaj</button><button type="button" data-export-command="777calm">JSON · 777Calm</button><small>Exports all questions matching your current filters.</small></div>
+        <div class="combined-admin-export" data-export-scope="filtered" hidden ><button type="button" data-export-command="777pankaj">Copy for AI · 777pankaj</button><button type="button" data-export-command="777calm">JSON · 777Calm</button><button type="button" data-export-command="777print">Print · 777Print</button><small>Exports all questions matching your current filters.</small></div>
         <div id="qbank-pagination" hidden style="align-items:center;justify-content:center;gap:12px;padding:12px;flex-wrap:wrap"><button type="button" class="ms-btn" id="qbank-prev" onclick="window.changeQbankPage(-1)">Previous</button><span id="qbank-page-label" role="status"></span><button type="button" class="ms-btn" id="qbank-next" onclick="window.changeQbankPage(1)">Next</button></div>
         <div id="table-container" class="post-table-container">
             <table class="post-table" id="cfmTable">
@@ -697,7 +697,7 @@
             <div class='ud-panel'>
                 <div style='padding: max(20px, env(safe-area-inset-top, 20px)) 20px 20px; border-bottom:1px solid #eee; font-weight:800; color:#0f2b52; display:flex; justify-content:space-between;'><span>Filters</span><span onclick='window.UD_closeDrawers()' style='cursor:pointer; font-size:20px;'>&times;</span></div>
                 
-                <div class="combined-admin-export" data-export-scope="filtered" hidden style="padding:10px 20px"><button type="button" data-export-command="777pankaj">Copy for AI · 777pankaj</button><button type="button" data-export-command="777calm">JSON · 777Calm</button><small>Exports all questions matching your current filters.</small></div>
+                <div class="combined-admin-export" data-export-scope="filtered" hidden style="padding:10px 20px"><button type="button" data-export-command="777pankaj">Copy for AI · 777pankaj</button><button type="button" data-export-command="777calm">JSON · 777Calm</button><button type="button" data-export-command="777print">Print · 777Print</button><small>Exports all questions matching your current filters.</small></div>
                 <div id='curriculum-active' style='padding:0 20px;color:#64748b;font-size:12px'></div><div id='deck-dynamic-filters' style='padding:0; overflow-y:auto; flex:1;'></div>
                 <div style='padding:15px; border-top:1px solid #eee; display:flex; gap:10px;'>
                     <button class='ud-btn' onclick='window.SYNC_resetFilters()' style='background:#f1f5f9; color:#64748b;'>Reset All</button>
@@ -763,7 +763,7 @@
             <div style="font-size:0.74rem; color:#64748b; margin-bottom:14px; line-height:1.4;">
                 <i class="fas fa-bolt" style="color:#eab308;"></i> Preserves your exact typed sequence. Automatically updates all QIDs in the list bidirectionally across exams.
             </div>
-            <div class="combined-admin-export" data-export-scope="linked" hidden ><button type="button" data-export-command="777pankaj">Copy for AI · 777pankaj</button><button type="button" data-export-command="777calm">JSON · 777Calm</button><small>Linker questions + options only; no explanations.</small></div>
+            <div class="combined-admin-export" data-export-scope="linked" hidden ><button type="button" data-export-command="777pankaj">Copy for AI · 777pankaj</button><button type="button" data-export-command="777calm">JSON · 777Calm</button><button type="button" data-export-command="777print">Print · 777Print</button><small>Linker questions + options only; no explanations.</small></div>
             <div style="display:flex; gap:10px; margin-bottom:18px;">
                 <button onclick="document.getElementById('admin-link-modal').style.display='none'" class="ud-btn" style="background:#f1f5f9; color:#64748b; padding:10px;">Cancel</button>
                 <button onclick="window.ADMIN_saveCrossLinks()" id="btn-save-crosslinks" class="ud-btn" style="background:#0f2b52; color:white; padding:10px;">Apply & Sync All</button>
@@ -832,7 +832,7 @@
         import {tagClusters} from './global-tag-core.mjs';
         import {selectionFromURL,selectionURL,sameSelection,isProf} from './combined-selection.mjs';
         import {createCombinedAdapter} from './combined-native-adapter.mjs?v=20261229-curriculum';
-        import {canExportCombined,normalizeExportCommand,linkedExportGroups,buildExport,htmlToExportText} from './combined-admin-export.mjs';
+        import {canExportCombined,normalizeExportCommand,linkedExportGroups,buildExport,htmlToExportText,openCombinedPrint} from './combined-admin-export.mjs';
         
         // GLOBAL APPLICATION STATE
         window.appData = [];
@@ -957,10 +957,10 @@
         let combinedAdapter=null,combinedNotes={},combinedOwner=null,combinedLoadRun=0;
         const combinedValid=()=>combinedMode&&window.viewerPro===true&&auth.currentUser?.uid===combinedOwner&&
           (window.isAdminUser===true||(window.isPlusUser===true&&window.plusExpiresAt>Date.now()));
-        let combinedExportReady=false;
+        let combinedExportReady=false,combinedPrintWindow=null;
         const refreshCombinedExports=()=>{for(const bar of document.querySelectorAll('[data-export-scope]'))bar.hidden=!exportAuthorized();};
         const exportAuthorized=()=>canExportCombined({user:auth.currentUser,admin:window.isAdminUser,combined:combinedMode&&combinedValid(),owner:combinedOwner,ready:combinedExportReady});
-        const clearCombined=()=>{combinedExportReady=false;refreshCombinedExports();combinedLoadRun++;combinedAdapter?.close();combinedAdapter=null;combinedOwner=null;combinedNotes={};window.appData=[];window.deckState.activeDb=[];window.deckState.userStatus={};window.deckState.studyStates={};window.userBookmarks=[];window.allExamLookup={};for(const ex of Object.keys(window.examBanks||{}))window.examBanks[ex]=[];document.getElementById('tableBody').replaceChildren();document.getElementById('ud-card-area').replaceChildren();document.getElementById('universal-deck-layer').style.display='none';window.deckState.isOpen=false;};
+        const clearCombined=()=>{combinedPrintWindow?.close();combinedPrintWindow=null;combinedExportReady=false;refreshCombinedExports();combinedLoadRun++;combinedAdapter?.close();combinedAdapter=null;combinedOwner=null;combinedNotes={};window.appData=[];window.deckState.activeDb=[];window.deckState.userStatus={};window.deckState.studyStates={};window.userBookmarks=[];window.allExamLookup={};for(const ex of Object.keys(window.examBanks||{}))window.examBanks[ex]=[];document.getElementById('tableBody').replaceChildren();document.getElementById('ud-card-area').replaceChildren();document.getElementById('universal-deck-layer').style.display='none';window.deckState.isOpen=false;};
         function currentCombinedSelection(){
           if(!combinedSelection)return null;
           const f=window.filterState;
@@ -980,7 +980,7 @@
         }
         async function fetchCombined(){
           const owner=auth.currentUser?.uid,run=++combinedLoadRun;
-          combinedExportReady=false;refreshCombinedExports();combinedOwner=owner;if(!combinedSelection||!combinedValid()){denyAccess('Shared study unavailable','Choose your banks on the Combined Study page.');return;}
+          combinedPrintWindow?.close();combinedPrintWindow=null;combinedExportReady=false;refreshCombinedExports();combinedOwner=owner;if(!combinedSelection||!combinedValid()){denyAccess('Shared study unavailable','Choose your banks on the Combined Study page.');return;}
           combinedAdapter?.close();const adapter=createCombinedAdapter({app,auth,db,user:auth.currentUser,valid:combinedValid});combinedAdapter=adapter;
           try{
             const result=await adapter.load(combinedSelection);if(!combinedValid()||run!==combinedLoadRun||adapter!==combinedAdapter)return;
@@ -1557,6 +1557,11 @@
                         return matches[0]||window.resolveQuestionByQid(id);
                     });
                 }else groups=[{title:'Filtered questions',questions:window.deckState.activeDb}];
+                if(command==='print'){
+                    if(!valid())return;
+                    combinedPrintWindow?.close();
+                    combinedPrintWindow=openCombinedPrint(groups,{subject:formattedTitle,valid});return;
+                }
                 const {text,payload}=buildExport(groups,{subject:activeSubject,linked:scope==='linked',stripHtml:htmlToExportText});
                 if(!valid())return;
                 if(command==='copy'){
