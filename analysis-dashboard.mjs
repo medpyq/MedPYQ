@@ -13,8 +13,9 @@ const empty=s=>'<div class="analytics-empty">'+e(s)+'</div>';
 const fmtExam=x=>({'neet-pg':'NEET-PG',inicet:'INI-CET',fmge:'FMGE','upsc-cms':'UPSC-CMS'}[x]||x);
 const tabs=['Overview','QBank','Tests','Revision','High Yield','Activity'];
 let rememberedTab='Overview';
-export function mountAnalysis({container,uid,exam,solved,index,bookmarks,tracking,history,preferences,read,write,current,pro,historyCard,openRecall,openSubject,openQuiz,compareExams}){
+export function mountAnalysis({container,uid,exam,solved,index,bookmarks,tracking,history,preferences,read,write,current,pro,historyCard,openRecall,openSubject,openQuiz,compareExams,onSummary}){
  const now=Date.now(),model=summarize({exam,solved,index,bookmarks,tracked:tracking?.questions,now}),a=activity(tracking?.daily,history,now),tm=testMetrics(history);
+ if(current())onSummary?.({wrong:model.wrong});
  const focus=priority(model.subjects), actions=new Map();let seq=0,tab=rememberedTab,filter='all',selectedSubject=focus[0]?.key||model.subjects[0]?.key,goal={daily:20,...preferences},detail=null,high=null,loading=false,request=0;
  const action=(fn)=>{const id='a'+(++seq);actions.set(id,fn);return id;};
  const go=(t,f='all')=>{tab=t;rememberedTab=t;filter=f;detail=null;high=null;loading=false;request++;render();};

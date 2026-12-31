@@ -22,6 +22,7 @@ const clientFiles = [
   "quiz.html",
   "account-profile.mjs",
   "auth-feedback.mjs",
+  "hero-mentor.mjs",
   "auth-action.html",
   "admin-free-access.html",
   "admin-importer.html",

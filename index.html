@@ -671,7 +671,8 @@ body.account-open{overflow:hidden}
 
             <div style="font-size: 2.5rem; margin-bottom: 10px; color: #eebb4d;"><i class="fa-solid fa-user-doctor"></i></div>
             <h1 style="font-size: 1.8rem; margin: 0 0 10px 0; font-weight: 800;">Welcome to MedPYQ</h1>
-            <p style="font-size: 0.95rem; opacity: 0.9; margin: 0 auto 20px auto; max-width: 400px; line-height: 1.5;">Practise previous-year questions, learn from your mistakes and revise for NEET PG, INI-CET, FMGE and UPSC CMS.</p>
+            <p id="hero-mentor-line" style="font-size: 1rem; color: #eebb4d; opacity: 1; font-weight: 600; margin: 0 auto 10px; max-width: 400px; line-height: 1.5;">Your greatest rival is who you were yesterday.</p>
+            <p style="font-size: .8rem; color: #e2eaf5; opacity: 1; margin: 0 auto 20px; max-width: 400px; line-height: 1.5;">NEET PG · INI-CET · FMGE · UPSC CMS</p>
             
             <button onclick="switchTab('qbank')" style="background-color: #eebb4d; color: #0f2b52; padding: 12px 35px; font-weight: 800; border: none; border-radius: 50px; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); cursor:pointer; font-size: 0.95rem;">Start Practicing</button>
             
@@ -1352,6 +1353,7 @@ body.account-open{overflow:hidden}
         function filterExam(examName) {
             if (!navigator.onLine) { showOfflineScreen(); return; }
             selectedExam = examName;
+            window.refreshHeroMentor?.();
             localStorage.setItem('selectedExam', examName);
             updateExamUI();
             
@@ -1434,7 +1436,7 @@ body.account-open{overflow:hidden}
             window.scrollTo(0,0);
             if (['performance','tests'].includes(screenName) && window.currentUserUid && window.renderPerformance) window.renderPerformance(window.currentUserUid);
             else if(screenName==='tests'&&window.renderTestsTab)window.renderTestsTab([]);
-            if(screenName==='home'&&window.loadInlineQOTD)window.loadInlineQOTD();
+            if(screenName==='home'){window.refreshHeroMentor?.();window.loadInlineQOTD?.();}
             document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
             if(element) {
                 element.classList.add('active');
@@ -1478,6 +1480,7 @@ body.account-open{overflow:hidden}
         import {studioEntries} from './studio-catalog.mjs';
         import {FMGE_SESSIONS, fmgePaperQuestions, dedupeQuestionPool} from './fmge-live-test.mjs?v=13';
         import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import {heroMentorMessage} from './hero-mentor.mjs?v=1';
         import {authErrorMessage,setAuthFeedback,RESET_SENT_MESSAGE,RESET_RETURN_URL} from './auth-feedback.mjs?v=1';
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, update, onValue, query, orderByKey, orderByChild, equalTo, startAt, limitToFirst } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
@@ -1491,6 +1494,20 @@ body.account-open{overflow:hidden}
         };
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
+        let mentorState={uid:null,signedIn:false,name:'',due:null,streak:null,wrong:null,wrongExam:null,latestResult:null,resultExam:null};
+        function refreshHeroMentor(){
+            const line=document.getElementById('hero-mentor-line');if(!line)return;
+            const message=heroMentorMessage({...mentorState,wrong:mentorState.wrongExam===selectedExam?mentorState.wrong:null,latestResult:mentorState.resultExam===selectedExam?mentorState.latestResult:null});
+            if(line.textContent!==message)line.textContent=message;
+        }
+        function updateHeroMentor(uid,patch){
+            if(!uid||mentorState.uid!==uid||auth.currentUser?.uid!==uid)return;
+            Object.assign(mentorState,patch);refreshHeroMentor();
+        }
+        window.refreshHeroMentor=refreshHeroMentor;
+        document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshHeroMentor();});
+        window.addEventListener('focus',refreshHeroMentor);
+        setInterval(()=>{if(!document.hidden&&document.getElementById('view-home')?.classList.contains('active'))refreshHeroMentor();},60000);
         async function requestPasswordReset(email){
             try{return await sendPasswordResetEmail(auth,email,{url:RESET_RETURN_URL});}
             catch(error){if(['auth/unauthorized-continue-uri','auth/invalid-continue-uri'].includes(error.code))return sendPasswordResetEmail(auth,email);throw error;}
@@ -1935,6 +1952,7 @@ body.account-open{overflow:hidden}
                 const visible=()=>current()&&document.getElementById('view-performance').classList.contains('active');
                 if(!visible())return;
                 mountAnalysis({container,uid,exam:examKey,solved,index,bookmarks,tracking,preferences,history:historyArr,current:visible,pro:window.isUserPro===true,historyCard,
+                    onSummary:summary=>{if(visible())updateHeroMentor(uid,{wrong:summary.wrong,wrongExam:exam});},
                     read:async path=>{if(!visible()||window.isUserPro!==true)throw Error('Study session changed');return safeRead(path);},
                     write:async(path,value)=>{if(!visible())throw Error('Study session changed');await set(ref(db,privateRoot+path),value);reads.delete(uid+':'+privateRoot+path);reads.delete(uid+':'+privateRoot+'preferences/analysisTracking/'+examKey);},
                     compareExams:async()=>{const all=await safeRead(privateRoot+'solved');if(!visible())throw Error('Session changed');return ANALYSIS_EXAMS.map(ex=>{const v=summarizeAnalysis({exam:ex,solved:all?.[ex]});return {exam:ex,accuracy:v.accuracy,attempted:v.attempted};});},
@@ -1946,9 +1964,11 @@ body.account-open{overflow:hidden}
         };
 
         window.loadDueFlashcards = async function() {
-            if (!window.currentUserUid) return;
+            const uid=window.currentUserUid;
+            if(!uid)return;
             try {
-                const snap = await get(ref(db, `users/${window.currentUserUid}/bookmarks`));
+                const snap = await get(ref(db, `users/${uid}/bookmarks`));
+                if(auth.currentUser?.uid!==uid||window.currentUserUid!==uid)return;
                 const bookmarks = snap.val() || {};
                 const now = Date.now();
                 
@@ -1957,6 +1977,7 @@ body.account-open{overflow:hidden}
                     if (now >= bookmarks[key].next_review_date) strictlyDueCount++;
                 }
                 
+                updateHeroMentor(uid,{due:strictlyDueCount});
                 const inlineBadge = document.getElementById('inline-due-badge');
                 if (inlineBadge) {
                     if (strictlyDueCount > 0) {
@@ -2012,6 +2033,8 @@ body.account-open{overflow:hidden}
         let stopSessionWatch=null,sessionEpoch=0;
         onAuthStateChanged(auth, async (user) => {
             const epoch=++sessionEpoch;stopSessionWatch?.();stopSessionWatch=null;accountMembership=null;clearAccountPage();
+            mentorState={uid:user?.uid||null,signedIn:!!user,name:user?.displayName||'',due:null,streak:null,wrong:null,wrongExam:null,latestResult:null,resultExam:null};
+            refreshHeroMentor();
             if(!user&&document.getElementById('account-dashboard')){window.authApp.mode='login';window.authApp.renderUI();}
             if(user&&!user.email){await signOut(auth);return;}
             tour.invalidate();
@@ -2363,6 +2386,7 @@ body.account-open{overflow:hidden}
             try {
                 const streakRef = ref(db, `users/${uid}/habit_tracker`);
                 const snap = await get(streakRef);
+                if(auth.currentUser?.uid!==uid)return;
                 let tracker = snap.val() || { currentStreak: 0, lastLoginDate: null };
                 
                 const today = new Date().toLocaleDateString('en-CA'); 
@@ -2381,6 +2405,8 @@ body.account-open{overflow:hidden}
                     await set(streakRef, tracker);
                 }
                 
+                if(auth.currentUser?.uid!==uid)return;
+                updateHeroMentor(uid,{streak:Number(tracker.currentStreak)});
                 const badge = document.getElementById('user-streak-badge');
                 const text = document.getElementById('streak-count-text');
                 if (badge && text && tracker.currentStreak > 0) {
@@ -2411,6 +2437,7 @@ body.account-open{overflow:hidden}
             const current = () => request === qotdRequest && exam === selectedExam && auth.currentUser?.uid === uid;
             const loading = document.getElementById('qotd-loading');
             window.qotdData = null; window.qotdAnswered = false;
+            updateHeroMentor(uid,{latestResult:null,resultExam:null});
             const cardRoot=document.getElementById('qotd-content');
             delete cardRoot.dataset.cardAnswer;delete cardRoot.dataset.cardExam;delete cardRoot.dataset.cardDate;
             cardRoot.querySelector('[data-growth-download]').textContent='Save card';
@@ -2510,6 +2537,7 @@ body.account-open{overflow:hidden}
             window.qotdAnswered = true;
             
             const correctLetter = window.qotdData.ans_key;
+            updateHeroMentor(auth.currentUser.uid,{latestResult:selectedLetter===correctLetter?'correct':'wrong',resultExam:selectedExam});
             
             const selectedEl = document.getElementById(`qotd-opt-${selectedLetter}`);
             const correctEl = document.getElementById(`qotd-opt-${correctLetter}`);
