@@ -113,7 +113,11 @@
         #payment-history-list p {padding:12px;border:1px solid #e2e8f0;border-radius:10px}
         @media(max-width:600px){body{background:white}#premium-wrapper{margin:0 auto;max-width:100%;border-radius:0;box-shadow:none;padding: max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}.back-btn{top:max(16px,env(safe-area-inset-top));right:16px}.checkout-benefits{padding:16px}.plan-card{padding:11px}}
         @media(prefers-reduced-motion:reduce){.fade-in{animation:none}}
-    </style>
+    .medpyq-auth-feedback{display:none;align-items:flex-start;gap:10px;text-align:left;background:#fff5f5;border:1px solid #f2d6d6;border-radius:12px;padding:12px 14px;color:#8f3030;font-size:.875rem;font-weight:500;line-height:1.45;margin:0 0 16px;overflow-wrap:anywhere}
+.medpyq-auth-feedback::before{content:"!";display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:#f6dede;color:#963838;font:bold 13px system-ui;margin-top:0}
+.medpyq-auth-link{background:none;border:0;color:#0f2b52;font:inherit;font-weight:700;cursor:pointer;padding:8px 0;text-decoration:underline;text-underline-offset:3px}
+.medpyq-auth-link:focus-visible{outline:2px solid #eebb4d;outline-offset:3px;border-radius:4px}
+</style>
 <link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
 </head>
 <body>
@@ -145,7 +149,7 @@
             <h1 style="margin-bottom: 8px;">Sign In Required</h1>
             <p class="subtext" style="margin-bottom: 24px;">Please log in to your MedPYQ account to proceed with the Pro upgrade.</p>
 
-            <div id="premium-auth-error" style="color: #ef4444; font-size: 0.85rem; margin-bottom: 15px; display: none; background: #fef2f2; padding: 10px; border-radius: 8px; border: 1px solid #fee2e2; text-align: left;"></div>
+            <div id="premium-auth-error" class="medpyq-auth-feedback" role="alert" aria-live="polite"></div>
 
             <div class="input-group">
                 <label class="floating-label">Email</label>
@@ -162,7 +166,7 @@
             </button>
             
             <div style="margin-top:20px; font-size:0.85rem; color:#64748b;">
-                Don't have an account? <a href="index.html?signup=1" style="color:var(--app-blue); font-weight:700;">Create a free account</a>
+                <a href="index.html?reset=1" class="medpyq-auth-link">Forgot password?</a><br>Don't have an account? <a href="index.html?signup=1" style="color:var(--app-blue); font-weight:700;">Create a free account</a>
             </div>
         </div>
 
@@ -243,6 +247,7 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import {authErrorMessage,setAuthFeedback} from './auth-feedback.mjs?v=1';
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, update, onValue, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
         import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js";
@@ -290,18 +295,17 @@
 
         // --- INLINE AUTHENTICATION LOGIC ---
         window.handlePremiumLogin = function() {
-            const email = document.getElementById('auth-login-email').value;
+            const email = document.getElementById('auth-login-email').value.trim();
             const pass = document.getElementById('auth-login-pass').value;
             const errorDiv = document.getElementById('premium-auth-error');
             const btn = document.getElementById('btn-premium-login');
 
             if (!email || !pass) {
-                errorDiv.innerText = "Please enter both email and password.";
-                errorDiv.style.display = "block";
+                setAuthFeedback(errorDiv,"Enter your email and password.");
                 return;
             }
 
-            errorDiv.style.display = "none";
+            setAuthFeedback(errorDiv,"");
             btn.disabled = true;
             btn.innerText = "Signing in...";
 
@@ -310,8 +314,7 @@
                     // Success is automatically handled by onAuthStateChanged
                 })
                 .catch((error) => {
-                    errorDiv.innerText = error.code.replace('auth/', '').replace(/-/g, ' ');
-                    errorDiv.style.display = "block";
+                    setAuthFeedback(errorDiv,authErrorMessage(error.code,'login'));
                     btn.disabled = false;
                     btn.innerHTML = 'Sign In to Continue <i class="fa-solid fa-arrow-right"></i>';
                 });

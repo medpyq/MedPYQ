@@ -271,6 +271,16 @@
     
     .auth-toggle-link { color: #0ea5e9; cursor: pointer; font-weight: 700; text-decoration: underline; }
     .auth-error { color: #ef4444; font-size: 0.8rem; margin-bottom: 15px; background: #fef2f2; padding: 10px; border-radius: 8px; border: 1px solid #fee2e2; display: none; text-align: left; }
+.medpyq-auth-feedback{display:none;align-items:flex-start;gap:10px;text-align:left;background:#fff5f5;border:1px solid #f2d6d6;border-radius:12px;padding:12px 14px;color:#8f3030;font-size:.875rem;font-weight:500;line-height:1.45;margin:0 0 16px;overflow-wrap:anywhere}
+.medpyq-auth-feedback::before{content:"!";display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:#f6dede;color:#963838;font:bold 13px system-ui;margin-top:0}
+.medpyq-auth-link{background:none;border:0;color:#0f2b52;font:inherit;font-weight:700;cursor:pointer;padding:8px 0;text-decoration:underline;text-underline-offset:3px}
+.medpyq-auth-link:focus-visible{outline:2px solid #eebb4d;outline-offset:3px;border-radius:4px}
+    #auth-overlay:not(.account-page) .modal-card{max-height:calc(100dvh - 24px);overflow-y:auto;padding:24px;box-sizing:border-box}
+    #auth-overlay:not(.account-page) .auth-brand{display:flex;justify-content:center;align-items:center;gap:8px;color:#0f2b52;font-size:1.3rem;font-weight:800;margin-bottom:14px}
+    #auth-overlay:not(.account-page) .auth-brand img{width:28px;height:28px;object-fit:contain}
+    #auth-overlay:not(.account-page) .modal-icon{width:48px;height:48px;font-size:20px;margin-bottom:14px;background:#edf2fa}
+    #auth-overlay:not(.account-page) .btn-primary:disabled{opacity:.65;cursor:wait}
+    #auth-overlay .reset-hint{padding:12px;background:#f3f6fb;border-radius:10px;text-align:left;line-height:1.5;color:#475569;font-size:.82rem;margin-bottom:16px}
     .auth-status-active { color: #22c55e !important; font-weight: bold !important; font-size: 0.8rem !important; }
     .auth-status-expired { color: #ef4444 !important; font-weight: bold !important; font-size: 0.8rem !important; }
     .admin-select { width: 100%; padding: 12px; border-radius: 8px; border: 2px solid #e2e8f0; font-family: inherit; font-size: 1rem; margin-bottom: 15px; outline: none;}
@@ -1467,6 +1477,7 @@ body.account-open{overflow:hidden}
         import {studioEntries} from './studio-catalog.mjs';
         import {FMGE_SESSIONS, fmgePaperQuestions, dedupeQuestionPool} from './fmge-live-test.mjs?v=13';
         import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import {authErrorMessage,setAuthFeedback,RESET_SENT_MESSAGE,RESET_RETURN_URL} from './auth-feedback.mjs?v=1';
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, update, onValue, query, orderByKey, orderByChild, equalTo, startAt, limitToFirst } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
         
@@ -1479,6 +1490,10 @@ body.account-open{overflow:hidden}
         };
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
+        async function requestPasswordReset(email){
+            try{return await sendPasswordResetEmail(auth,email,{url:RESET_RETURN_URL});}
+            catch(error){if(['auth/unauthorized-continue-uri','auth/invalid-continue-uri'].includes(error.code))return sendPasswordResetEmail(auth,email);throw error;}
+        }
         const db = getDatabase(app);
         const gateOverlay=document.getElementById('auth-overlay');
         function withDeadline(p,ms=10000){let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Request timed out')),ms);})]).finally(()=>clearTimeout(timer));}
@@ -1632,7 +1647,7 @@ body.account-open{overflow:hidden}
                     finally{if(active())save.disabled=false;}
                 };
             }
-            document.getElementById('account-security').onclick=()=>{openSheet('Account security',`<div class="account-sheet-content"><p class="account-note">${escapeHTML(user.email||'')}</p>${user.emailVerified?'<p class="account-note">Your email is verified.</p>':'<button type="button" class="account-security-action" id="account-verify">Verify email</button>'}<button type="button" class="account-security-action" id="account-reset">Send password reset email</button><p class="account-status" id="account-security-status" role="status"></p></div>`);document.getElementById('account-verify')?.addEventListener('click',()=>window.authApp.verifyEmail());document.getElementById('account-reset').onclick=async()=>{const status=document.getElementById('account-security-status'),token=sheetSerial;try{await sendPasswordResetEmail(auth,user.email);if(current()&&token===sheetSerial)status.textContent='Password reset email sent.';}catch{if(current()&&token===sheetSerial)status.textContent='Could not send reset email. Please try again.';}};};
+            document.getElementById('account-security').onclick=()=>{openSheet('Account security',`<div class="account-sheet-content"><p class="account-note">${escapeHTML(user.email||'')}</p>${user.emailVerified?'<p class="account-note">Your email is verified.</p>':'<button type="button" class="account-security-action" id="account-verify">Verify email</button>'}<button type="button" class="account-security-action" id="account-reset">Send password reset email</button><p class="account-status" id="account-security-status" role="status"></p></div>`);document.getElementById('account-verify')?.addEventListener('click',()=>window.authApp.verifyEmail());document.getElementById('account-reset').onclick=async()=>{const status=document.getElementById('account-security-status'),token=sheetSerial;try{await requestPasswordReset(user.email);if(current()&&token===sheetSerial)status.textContent='Check your inbox, Spam or Junk folder for the password reset link.';}catch{if(current()&&token===sheetSerial)status.textContent='Could not send reset email. Please try again.';}};};
             document.getElementById('account-signout').onclick=()=>{openSheet('Sign out?',`<div class="account-sheet-content"><p class="account-note">You can sign in again at any time. Your progress and profile will be saved.</p></div>`,`<div class="account-sheet-footer"><button type="button" class="btn-primary" id="confirm-signout">Sign out</button></div>`);document.getElementById('confirm-signout').onclick=()=>window.authApp.logout();};
             refreshSummary();
             try{profile=normalizeAccountDetails((await get(ref(db,accountDetailsPath(user.uid)))).val(),user);}
@@ -1643,46 +1658,41 @@ body.account-open{overflow:hidden}
         }
         window.authApp = {
             mode: 'login',
+            emailDraft: '',
             open: function() { if(window.membershipPending?.())return; document.getElementById('auth-overlay').style.display = 'flex'; this.renderUI(); },
-            close: function() { if(document.body.hasAttribute('data-auth-gate'))return; clearAccountPage();document.getElementById('auth-overlay').style.display = 'none';this.mode = 'login'; },
-            toggleMode: function(newMode) { this.mode = newMode; this.renderUI(); },
-            showError: function(msg) { const el = document.getElementById('auth-error-msg'); if(el) { el.innerText = msg; el.style.display = 'block'; } else { alert(msg); } },
-            cleanError: function(code) { return code.replace('auth/', '').replace(/-/g, ' '); },
-            login: function() {
-                const e = document.getElementById('auth-email').value, p = document.getElementById('auth-pass').value;
-                if(!e || !p) { this.showError("Please fill all fields"); return; }
-                document.getElementById('btn-action-primary').innerText = "Signing in...";
-                signInWithEmailAndPassword(auth, e, p).then(() => { this.close(); }).catch((error) => { this.showError(this.cleanError(error.code)); const button=document.getElementById('btn-action-primary');if(button)button.innerText = "Sign In"; });
+            close: function() { if(document.body.hasAttribute('data-auth-gate'))return; clearAccountPage();document.getElementById('auth-overlay').style.display = 'none';this.mode = 'login';this.emailDraft=''; },
+            toggleMode: function(newMode) { const email=document.getElementById('auth-email');if(email)this.emailDraft=email.value.trim();this.mode=newMode;this.renderUI(); },
+            showError: function(msg) { setAuthFeedback(document.getElementById('auth-error-msg'),msg); },
+            cleanError: function(code) { return authErrorMessage(code,this.mode); },
+            login: async function() {
+                const email=document.getElementById('auth-email'),password=document.getElementById('auth-pass'),button=document.getElementById('btn-action-primary');
+                if(!email||!password||!button||button.disabled)return;
+                if(!email.value.trim()||!email.validity.valid){this.showError('Enter a valid email address.');email.focus();return;}
+                if(!password.value){this.showError('Enter your password.');password.focus();return;}
+                this.showError('');button.disabled=true;button.textContent='Signing in…';
+                try{await signInWithEmailAndPassword(auth,email.value.trim(),password.value);this.close();}
+                catch(error){if(button.isConnected)this.showError(authErrorMessage(error.code,'login'));}
+                finally{if(button.isConnected){button.disabled=false;button.textContent='Sign In';}}
             },
-            signup: function() {
-                const n = document.getElementById('auth-name').value;
-                const e = document.getElementById('auth-email').value;
-                const p = document.getElementById('auth-pass').value;
-                
-                if(!n || !e || !p) { this.showError("Please fill all fields"); return; }
-                if(p.length < 6) { this.showError("Password min 6 chars"); return; }
-                
-                document.getElementById('btn-action-primary').innerText = "Creating...";
-                createUserWithEmailAndPassword(auth, e, p).then(async userCredential => {
-                    try{window.gtag?.('event','sign_up',{method:'email'});}catch{}
-                    try{await updateProfile(userCredential.user,{displayName:n});}finally{location.reload();}
-                }).catch(error=>{this.showError(this.cleanError(error.code||'auth/registration-failed'));const button=document.getElementById('btn-action-primary');if(button)button.innerText='Sign Up';});
+            signup: async function() {
+                const name=document.getElementById('auth-name'),email=document.getElementById('auth-email'),password=document.getElementById('auth-pass'),button=document.getElementById('btn-action-primary');
+                if(!name||!email||!password||!button||button.disabled)return;
+                if(!name.value.trim()){this.showError('Enter your full name.');name.focus();return;}
+                if(!email.value.trim()||!email.validity.valid){this.showError('Enter a valid email address.');email.focus();return;}
+                if(password.value.length<6){this.showError('Choose a password with at least 6 characters.');password.focus();return;}
+                this.showError('');button.disabled=true;button.textContent='Creating account…';
+                try{const credential=await createUserWithEmailAndPassword(auth,email.value.trim(),password.value);try{window.gtag?.('event','sign_up',{method:'email'});}catch{}try{await updateProfile(credential.user,{displayName:name.value.trim()});}finally{location.reload();}}
+                catch(error){if(button.isConnected)this.showError(authErrorMessage(error.code,'signup'));}
+                finally{if(button.isConnected){button.disabled=false;button.textContent='Sign Up';}}
             },
-            resetPass: function() {
-                const e = document.getElementById('auth-email').value;
-                if(!e) { this.showError("Enter email first"); return; }
-                document.getElementById('btn-action-primary').innerText = "Sending...";
-                sendPasswordResetEmail(auth, e).then(() => { 
-                    document.getElementById('reset-success-overlay').style.display = 'flex'; 
-                    this.toggleMode('login'); 
-                }).catch((error) => { 
-                    if (error.code === 'auth/user-not-found') {
-                        this.showError("Your email is not registered with us, please register.");
-                    } else {
-                        this.showError(this.cleanError(error.code)); 
-                    }
-                    document.getElementById('btn-action-primary').innerText = "Send Link"; 
-                });
+            resetPass: async function() {
+                const email=document.getElementById('auth-email'),button=document.getElementById('btn-action-primary');
+                if(!email||!button||button.disabled)return;
+                if(!email.value.trim()||!email.validity.valid){this.showError('Enter a valid email address.');email.focus();return;}
+                this.emailDraft=email.value.trim();this.showError('');button.disabled=true;button.textContent='Sending link…';
+                try{await requestPasswordReset(this.emailDraft);if(button.isConnected){this.mode='reset-sent';this.renderUI();}}
+                catch(error){if(button.isConnected){if(error.code==='auth/user-not-found'){this.mode='reset-sent';this.renderUI();}else this.showError(authErrorMessage(error.code,'reset'));}}
+                finally{if(button.isConnected){button.disabled=false;button.textContent='Send reset link';}}
             },
             logout: function() { signOut(auth).then(() => location.reload()); },
             verifyEmail: async function() {
@@ -1703,14 +1713,14 @@ body.account-open{overflow:hidden}
                     void renderAccountProfile(container,user);
                 } else {
                     clearAccountPage();
-                    let html = '<div class="auth-brand">MedPYQ</div><div class="modal-icon"><i class="fas fa-lock"></i></div>';
+                    let html = '<div class="auth-brand"><img src="/favicon.png" alt="">MedPYQ</div><div class="modal-icon"><i class="fas '+(this.mode==='reset-sent'?'fa-envelope-circle-check':this.mode==='reset'?'fa-key':'fa-lock')+'" aria-hidden="true"></i></div>';
                     
                     if (this.mode === 'signup') {
-                        html += `<h2>Create a free account</h2><p>Registration is free. Upgrade whenever you need the full Pro features.</p><div id="auth-error-msg" class="auth-error"></div>
+                        html += `<h2>Create a free account</h2><p>Registration is free. Upgrade whenever you need the full Pro features.</p><div id="auth-error-msg" class="medpyq-auth-feedback" role="alert" aria-live="polite"></div>
                         <div class="auth-input-group"><label class="auth-label">Full Name</label><input type="text" id="auth-name" autocomplete="name" class="auth-input" placeholder="Enter full name"/></div>
-                        <div class="auth-input-group"><label class="auth-label">Email</label><input type="email" id="auth-email" autocomplete="email" class="auth-input" placeholder="Enter email"/></div>
+                        <div class="auth-input-group"><label class="auth-label" for="auth-email">Email</label><input type="email" id="auth-email" autocomplete="email" class="auth-input" placeholder="Enter email"/></div>
                         <div class="auth-input-group" style="position:relative;">
-                            <label class="auth-label">Password</label>
+                            <label class="auth-label" for="auth-pass">Password</label>
                             <input type="password" id="auth-pass" autocomplete="new-password" class="auth-input" placeholder="Create password" style="padding-right: 40px;"/>
                             <i class="fas fa-eye" style="position:absolute; right:15px; top:36px; cursor:pointer; color:#64748b;" onclick="const p = this.previousElementSibling; if(p.type === 'password') { p.type = 'text'; this.classList.replace('fa-eye', 'fa-eye-slash'); } else { p.type = 'password'; this.classList.replace('fa-eye-slash', 'fa-eye'); }"></i>
                         </div>
@@ -1718,22 +1728,27 @@ body.account-open{overflow:hidden}
                         <div style="margin-top:15px; font-size:0.85rem; color:#64748b;">Already have an account? <span class="auth-toggle-link" onclick="window.authApp.toggleMode('login')">Sign In</span></div>`;
                     } 
                     else if (this.mode === 'login') {
-                        html += `<h2>Sign in to continue</h2><p>Please log in with your registered credentials. New here? Create a free account to get started.</p><div id="auth-error-msg" class="auth-error"></div>
-                        <div class="auth-input-group"><label class="auth-label">Email</label><input type="email" id="auth-email" autocomplete="email" class="auth-input" placeholder="Enter email"/></div>
+                        html += `<h2>Welcome back</h2><p>Sign in to continue your preparation.</p><div id="auth-error-msg" class="medpyq-auth-feedback" role="alert" aria-live="polite"></div>
+                        <div class="auth-input-group"><label class="auth-label" for="auth-email">Email</label><input type="email" id="auth-email" autocomplete="email" class="auth-input" placeholder="Enter email"/></div>
                         <div class="auth-input-group" style="position:relative;">
-                            <label class="auth-label">Password</label>
+                            <label class="auth-label" for="auth-pass">Password</label>
                             <input type="password" id="auth-pass" autocomplete="current-password" class="auth-input" placeholder="Enter password" style="padding-right: 40px;"/>
                             <i class="fas fa-eye" style="position:absolute; right:15px; top:36px; cursor:pointer; color:#64748b;" onclick="const p = this.previousElementSibling; if(p.type === 'password') { p.type = 'text'; this.classList.replace('fa-eye', 'fa-eye-slash'); } else { p.type = 'password'; this.classList.replace('fa-eye-slash', 'fa-eye'); }"></i>
                         </div>
                         <button id="btn-action-primary" class="btn-primary" onclick="window.authApp.login()">Sign In</button>
-                        <div style="margin-top:15px; font-size:0.85rem; color:#64748b;">New user? <span class="auth-toggle-link" onclick="window.authApp.toggleMode('signup')">Create Account</span><br/><span style="font-size:0.8rem; cursor:pointer; margin-top:5px; display:inline-block;" onclick="window.authApp.toggleMode('reset')">Forgot Password?</span></div>`;
+                        <div style="margin-top:15px; font-size:0.85rem; color:#64748b;">New user? <span class="auth-toggle-link" onclick="window.authApp.toggleMode('signup')">Create Account</span><br/><button type="button" class="medpyq-auth-link" onclick="window.authApp.toggleMode('reset')">Forgot password?</button></div>`;
                     } 
                     else if (this.mode === 'reset') {
-                        html += `<h2>Reset Password</h2><p>Receive reset link via email</p><div id="auth-error-msg" class="auth-error"></div><div class="auth-input-group"><label class="auth-label">Email</label><input type="email" id="auth-email" autocomplete="email" class="auth-input" placeholder="Enter email"/></div><button id="btn-action-primary" class="btn-primary" onclick="window.authApp.resetPass()">Send Link</button><div style="margin-top:15px; font-size:0.85rem; color:#64748b;"><span class="auth-toggle-link" onclick="window.authApp.toggleMode('login')">Back to Login</span></div>`;
+                        html += `<h2>Forgot your password?</h2><p>Enter your email to receive a secure reset link.</p><div id="auth-error-msg" class="medpyq-auth-feedback" role="alert" aria-live="polite"></div><div class="auth-input-group"><label class="auth-label" for="auth-email">Email</label><input type="email" id="auth-email" autocomplete="email" class="auth-input" placeholder="Enter email"/></div><button id="btn-action-primary" class="btn-primary" onclick="window.authApp.resetPass()">Send reset link</button><div style="margin-top:15px; font-size:0.85rem; color:#64748b;"><button type="button" class="medpyq-auth-link" onclick="window.authApp.toggleMode('login')">Back to sign in</button></div>`;
+                    }
+                    else if(this.mode==='reset-sent'){
+                        html += '<h2>Check your email</h2><p role="status">'+RESET_SENT_MESSAGE+'</p><div class="reset-hint">The link may take a few minutes to arrive. If needed, mark MedPYQ’s email as not spam.</div><button class="btn-primary" onclick="window.authApp.toggleMode(\'login\')">Back to sign in</button><button class="medpyq-auth-link" onclick="window.authApp.toggleMode(\'reset\')">Use a different email</button>';
                     }
                     if(this.mode==='login'||this.mode==='signup')html += '<p style="margin:12px 0 0;font-size:0.85rem">NEET PG, INI-CET, FMGE and UPSC CMS preparation. <a href="about.html" style="color:#0f2b52;text-decoration:underline;font-size:0.85rem;display:inline-block;margin-top:12px">Explore medical exam preparation guides</a></p>';
                     if(!document.body.hasAttribute('data-auth-gate'))html += '<button class="btn-secondary" onclick="window.authApp.close()">Cancel</button>';
                     container.innerHTML = html;
+                    const email=container.querySelector('#auth-email');if(email)email.value=this.emailDraft;
+                    container.querySelectorAll('input').forEach(input=>input.addEventListener('input',()=>this.showError('')));
                 }
             }
         };
@@ -2116,7 +2131,7 @@ body.account-open{overflow:hidden}
                 document.getElementById('performance-list').innerHTML = '<div style="text-align:center; padding:40px; color:#94a3b8; background:white; border-radius:12px; box-shadow: 0 2px 10px rgba(0,0,0,0.02);"><i class="fas fa-lock" style="font-size:3rem; margin-bottom:15px; opacity:0.5;"></i><br>Sign in to track your test results and progress.<button type="button" class="btn-primary" onclick="window.authApp.open()">Sign in / create free account</button><button type="button" class="btn-secondary" onclick="window.replayMedpyqTour()">Preview app features</button></div>';
                 
                 if(loginBtn) loginBtn.style.display = 'block'; if(payBtn) payBtn.style.display = 'block';
-                if(new URLSearchParams(location.search).get('signup')==='1'){window.authApp.mode='signup';window.authApp.open();}
+                if(new URLSearchParams(location.search).get('signup')==='1'){window.authApp.mode='signup';window.authApp.open();}else if(new URLSearchParams(location.search).get('reset')==='1'){window.authApp.mode='reset';window.authApp.open();}else if(new URLSearchParams(location.search).get('account')==='1'){window.authApp.mode='login';window.authApp.open();}
             }
         });
         

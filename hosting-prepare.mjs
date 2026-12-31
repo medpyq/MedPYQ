@@ -21,6 +21,8 @@ const clientFiles = [
   "approved-quizzes.json",
   "quiz.html",
   "account-profile.mjs",
+  "auth-feedback.mjs",
+  "auth-action.html",
   "admin-free-access.html",
   "admin-importer.html",
   "paper-studio-ui.mjs",
