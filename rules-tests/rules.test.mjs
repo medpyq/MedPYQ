@@ -130,3 +130,23 @@ test('FMGE public catalog exposes only validated counts and remains administrato
  await assertFails(set(ref(admin,'public_fmge_catalog/papers/fmge-january-2026-part-1'),1.5));
  await assertFails(set(ref(admin,'public_fmge_catalog/questions'),{foo:'private'}));
 });
+
+test('Paper Studio catalog exposes metadata only; paper payload is entitlement-gated and server-written',async()=>{
+ const id='studio-fmge-2027-january-part-1',path='studio_papers/'+id,publicPath='public_studio_catalog/'+id;
+ const meta={id,exam:'fmge',year:2027,title:'FMGE January 2027 Part 1',count:1,time:150,year_paper:'2027 January'};
+ const record={meta,questions:[{q:'F2401',uid:'F2401',stem:'private question',options:['A','B'],ans_key:'A'}]};
+ await env.withSecurityRulesDisabled(async ctx=>update(ref(ctx.database()),{[path]:record,[publicPath]:meta,['studio_publication_audit/'+id]:{publishedBy:'admin'}}));
+ const guest=env.unauthenticatedContext().database();
+ const allowed=[db('paid','paid@example.com'),db('friend',plusEmail),db('admin','educateindiainstitute@gmail.com'),db('profsAdmin','pankajmahto109@gmail.com')];
+ const denied=[guest,db('free','free@example.com'),db('expired','expired@example.com'),db('friend',plusEmail,false),db('unverified','educateindiainstitute@gmail.com',false)];
+ for(const client of [...allowed,...denied]){
+  const snap=await assertSucceeds(get(ref(client,publicPath)));
+  if(snap.val()?.questions!==undefined)throw Error('Question leaked in catalog.');
+  await assertFails(set(ref(client,publicPath),meta));
+  await assertFails(set(ref(client,path),record));
+  await assertFails(get(ref(client,'studio_papers')));
+  await assertFails(get(ref(client,'studio_publication_audit/'+id)));
+ }
+ for(const client of allowed)await assertSucceeds(get(ref(client,path)));
+ for(const client of denied){await assertFails(get(ref(client,path)));await assertFails(get(ref(client,path+'/questions/0/ans_key')));}
+});

@@ -1,15 +1,34 @@
-<!doctype html><html lang="en"><head><meta name="robots" content="noindex, follow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MedPYQ | Admin Importer</title>
+<!doctype html><html lang="en"><head><meta name="robots" content="noindex, follow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MedPYQ | Admin Paper Studio</title>
 <link rel="stylesheet" href="explanation-format.css">
 <style>
 :root{color-scheme:light;--navy:#0f2b52;--teal:#097b83;--muted:#62748b;--line:#dce5ed}*{box-sizing:border-box}body{margin:0;background:#f3f7fa;color:#17334e;font:15px/1.55 system-ui,sans-serif}header{background:var(--navy);color:white;padding:18px max(18px,calc((100vw - 1100px)/2));display:flex;justify-content:space-between;align-items:center;gap:10px}header a{color:white}main{max-width:1100px;margin:auto;padding:22px 16px}h1{margin:0 0 7px;font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.2}h2{font-size:1.15rem;margin:0 0 12px}p{margin:6px 0 12px}small,.muted{color:var(--muted)}.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:20px;margin:16px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}label{display:block;font-weight:650;margin:10px 0 4px}input,select,textarea,button{font:inherit}input,select,textarea{width:100%;border:1px solid #afc1d0;border-radius:7px;padding:10px;color:#17334e;background:white}input[type=checkbox]{width:auto;margin-right:8px}textarea{min-height:120px}button{padding:10px 16px;border-radius:7px;border:1px solid var(--navy);color:white;background:var(--navy);cursor:pointer;font-weight:650}button.secondary{background:white;color:var(--navy)}button:disabled{opacity:.45;cursor:not-allowed}.status{padding:12px 14px;border-radius:8px;background:#e8f2f7;border:1px solid #bfd5e3;white-space:pre-wrap;overflow-wrap:anywhere}.error{background:#fff0ee;border-color:#e9b6b0;color:#971c1c}.success{background:#e8f6ec;border-color:#b6d9c0;color:#176b31}.counts{display:flex;gap:8px;flex-wrap:wrap}.metric{flex:1;min-width:85px;background:#eef5f7;padding:10px;border-radius:9px;font-size:12px}.metric b{display:block;font-size:22px}.question-content{font-weight:600}.expl-box{background:#f6f8fb;padding:14px;border-radius:8px;overflow-wrap:anywhere}.options{padding-left:1.5em}.correct{color:#137344;font-weight:700}.thumb{max-height:300px;object-fit:contain;max-width:100%}.warning{color:#81440b}.hidden,[hidden]{display:none!important}@media(max-width:620px){.grid{grid-template-columns:1fr}.panel{padding:14px}header{padding:14px}main{padding:14px}}
  .tag-box{border:1px solid var(--line);border-radius:9px;padding:12px;margin:12px 0}.tag-list{max-height:230px;overflow:auto;border:1px solid var(--line);padding:4px 12px;border-radius:7px}.tag-list label{font-weight:400;margin:6px 0}.tag-chip{display:inline-flex;align-items:center;gap:5px;background:#eef5f7;border:1px solid var(--line);padding:4px 8px;border-radius:7px;margin:3px;font-size:13px}.tag-chip button{padding:2px 6px;background:white;color:var(--navy);border:1px solid var(--line)}.tag-summary{margin:8px 0}.nav-row{display:flex;gap:8px;align-items:center}.nav-row select{flex:1;min-width:0}
 </style><link rel="stylesheet" href="medpyq-touch.css?v=1"><script src="medpyq-touch.js?v=1"></script>
 </head><body><header><strong>MedPYQ · Administration</strong><a href="index.html">Dashboard</a></header>
-<main><h1>Question importer</h1><p class="muted">Validate native JSON, preview questions and safely append to the exam database.</p>
+<main><h1>Admin Paper Studio</h1><p class="muted">Scan, classify, review and publish examination papers. Publish new examination tests for Pro.</p>
 <div id="authStatus" class="status" role="status">Checking your existing MedPYQ login…</div>
 <div id="app" hidden>
 <section class="panel"><h2>1. Choose import data</h2><div class="grid"><div><label for="exam">Examination</label><select id="exam"><option value="fmge">FMGE</option><option value="neet-pg">NEET PG</option><option value="inicet">INI-CET</option><option value="upsc-cms">UPSC CMS</option></select></div><div><label for="subject">Subject for a single JSON array</label><select id="subject"></select></div></div>
-<label for="file">Native question-bank JSON</label><input id="file" type="file" accept=".json,application/json"><p class="muted">Use a question array, or a grouped object containing <code>subjects</code> with subject keys and arrays. Full Firebase backups and user records are not accepted.</p><div class="actions"><button id="analyze">Validate and preview</button><button id="sample" class="secondary">Download sample JSON</button><button id="copyConceptPrompt" class="secondary" type="button">Copy AI import prompt</button></div></section>
+<details open class="tag-box"><summary><strong>Paper Studio — scan or paste AI draft</strong></summary>
+<div class="grid">
+<div><label for="studioYear">Year</label><input id="studioYear" type="number" min="1990" max="2100"></div>
+<div><label for="studioSession">Session</label><select id="studioSession"></select></div>
+<div><label for="studioPart">Paper</label><select id="studioPart"></select></div>
+<div><label for="studioCount">Expected questions</label><input id="studioCount" type="number" min="1" max="300"></div>
+<div><label for="studioTime">Duration (minutes)</label><input id="studioTime" type="number" min="1" max="600"></div>
+<div><label>Access</label><p><strong>Pro</strong></p></div></div>
+<label><input id="studioRights" type="checkbox">I have permission to process and redistribute this source and its figures. AI scanning sends rendered pages to the configured AI provider; figure uploads are public.</label>
+<label for="studioSource">PDF or numbered page images (select in page order)</label><input id="studioSource" type="file" multiple accept=".pdf,image/jpeg,image/png,image/webp">
+<div class="actions"><button id="studioCopy" data-studio-action type="button">Copy AI prompt</button><button id="studioScan" data-studio-action type="button">Scan current page</button><button id="studioScanAll" data-studio-action type="button">Scan from current page to end</button><button id="studioStop" class="secondary" type="button">Stop</button></div>
+<div class="actions"><button id="studioPrevious" data-studio-action class="secondary" type="button">Previous page</button><span id="studioPageNo">No source</span><button id="studioNext" data-studio-action class="secondary" type="button">Next page</button></div>
+<div id="studioPageCanvas" style="max-height:480px;overflow:auto"></div>
+<label for="studioJson">Draft JSON — paste AI response or edit extracted questions</label><textarea id="studioJson" spellcheck="false" style="min-height:240px;font-family:monospace" placeholder='{"questions":[]}'></textarea>
+<p class="muted">Question numbers are local to the selected paper. Resolve flags, verify answer keys and correct figure boxes before preparing. Save drafts privately; re-open matching source to resume cropping.</p>
+<label for="studioLoad">Restore saved draft</label><input id="studioLoad" type="file" accept=".json,application/json">
+<div class="actions"><button id="studioSave" data-studio-action class="secondary" type="button">Save draft JSON</button><button id="studioFigures" data-studio-action class="secondary" type="button">Preview figure crops</button><button id="studioUpload" data-studio-action type="button">Upload &amp; verify figures</button><button id="studioPrepare" data-studio-action type="button">Prepare review</button></div>
+<div class="actions"><button id="studioCheck" data-studio-action class="secondary" type="button">Check draft &amp; flagged questions</button></div><div id="studioDraftSummary" class="tag-box" style="max-height:280px;overflow:auto">No draft yet.</div><div id="studioFigureList"></div><div id="studioStatus" class="status" role="status">Choose a source or paste an AI draft.</div></details>
+<style>#studioPageCanvas canvas,#studioFigureList canvas{display:block;max-width:100%;height:auto;margin:10px auto} #studioFigureList{max-height:600px;overflow:auto}</style>
+<details><summary><strong>Existing native JSON importer</strong></summary><label for="file">Native question-bank JSON</label><input id="file" type="file" accept=".json,application/json"><p class="muted">Use a question array, or a grouped object containing <code>subjects</code> with subject keys and arrays. Full Firebase backups and user records are not accepted.</p><div class="actions"><button id="analyze">Validate and preview</button><button id="sample" class="secondary">Download sample JSON</button><button id="copyConceptPrompt" class="secondary" type="button">Copy native JSON prompt</button></div></details></section>
 <section class="panel"><h2>Renumber existing January 2026 FMGE questions</h2><p class="muted">Convert old IDs to F1, F2, F3, etc. Existing progress, comments and edits retain their reference keys. No questions are deleted or replaced.</p><button type="button" class="secondary" id="renumber">Review ID conversion</button></section>
 <section class="panel"><h2>Study download optimization</h2><p class="muted">Refresh protected question-ID lookups and complete FMGE paper caches. Existing questions and progress stay unchanged.</p><button type="button" class="secondary" id="refreshStudyIndex">Refresh study indexes</button></section>
 <section id="review" class="panel" hidden><h2>2. Review proposed additions</h2><div class="counts"><div class="metric"><b id="unique">0</b>Unique IDs</div><div class="metric"><b id="adds">0</b>New subject records</div><div class="metric"><b id="tagsAdded">0</b>Chapter tag updates</div><div class="metric"><b id="skip">0</b>Existing records skipped</div></div>
@@ -27,6 +46,9 @@
 </div><div id="result" class="status" role="status" hidden></div></main><script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-functions.js';
+import {mountPaperStudio} from './paper-studio-ui.mjs';
+import {paperOrderedIds} from './paper-studio-core.mjs';
 import {getDatabase,ref,get,onValue,runTransaction,update} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js';
 import {SUBJECTS,allowedSubjects,validateImport,makePlan,stable,uniqueQuestions,replaceDraftQuestion,commitReviewedImport} from './import-core.mjs?v=6';
 import {planFmgeIdMigration} from './fmge-ids.mjs';
@@ -36,22 +58,23 @@ import {buildFmgePaperCache,buildFmgeCatalog} from './paper-cache.mjs?v=2';
 const app=initializeApp({apiKey:'AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE',authDomain:'medpyq-elearning.firebaseapp.com',databaseURL:'https://medpyq-elearning-default-rtdb.firebaseio.com',projectId:'medpyq-elearning'});
 const auth=getAuth(app),db=getDatabase(app),$=id=>document.getElementById(id);
 import {isAdminUser} from './roles.mjs';
-let state=null, busy=false, version=0, chapters=null, draftAssignments={};
+let state=null, busy=false, version=0, chapters=null, draftAssignments={},studioUI=null;
 const adminsOnly=()=>isAdminUser(auth.currentUser);
 const conceptGuide="For each question include concepts: [{\"entity\":\"mitral stenosis\",\"aspect\":\"clinical_features\",\"focus\":\"opening snap timing\",\"confidence\":\"high\"}]. Use 1–3 specific learning objectives, up to 6 for multipart theory. Entity = standard medical diagnosis, drug, organism, structure or process; aspect must be one of: anatomy, physiology, mechanism, pathogenesis, clinical_features, diagnosis, investigation, classification, prognosis, treatment, adverse_effect, prevention, epidemiology, pathology, microbiology, pharmacology, procedure, complication, interpretation, genetics, definition, other. Focus = short standard phrase for exactly what is tested, not the chapter or generic disease overview. Prefer consistent full terminology (e.g. \"myocardial infarction\", not \"MI\"); do not invent concept IDs or related QIDs, or confuse distractors with tested concepts. Use confidence \"uncertain\" or [] if ambiguous, missing image/answer, or OCR is unclear. For repeated exact concepts use identical entity/aspect/focus. For example: Child-Pugh score for liver cirrhosis = entity \"liver cirrhosis\", aspect \"prognosis\", focus \"child pugh score\"; cirrhosis treatment is a different concept. Preserve source question text, question ID, options, answer and tags; never write fabricated source details. If the paper exceeds output limits, complete a small consecutive batch and stop at a complete record; do not silently skip questions.";
 $('copyConceptPrompt').onclick=async()=>{try{const prompt='Transcribe the supplied authorized medical exam paper into native MedPYQ JSON. Return only valid JSON, no markdown, preserving all question content and existing IDs or the IDs explicitly provided by the administrator. Use {subjects:{subject:[{q,stem,img,options,ans_key,subject,exam,year_paper,explanation,concepts}]}}. Selected exam: '+$('exam').value+'. Valid subject keys: '+allowedSubjects($('exam').value).join(', ')+'. Use exact existing chapter names supplied by the administrator; do not guess IDs, chapter labels, answers or images. img must be an authorized HTTPS URL or empty. '+conceptGuide;await navigator.clipboard.writeText(prompt);result('AI import prompt copied. Paste into ChatGPT or Gemini with your source paper and chapter/ID information.');}catch(e){result('Could not copy prompt: '+e.message,'error');}};
 function result(msg,kind=''){const e=$('result');e.hidden=false;e.className='status '+kind;e.textContent=msg;}
 function reset(){version++;state=null;$('review').hidden=true;$('commitPanel').hidden=true;$('rights').checked=false;$('commit').disabled=true;$('result').hidden=true;}
 function updateSubjects(){const list=$('exam').value==='upsc-cms'?['medicine','paediatrics','surgery','obg','cfm']:SUBJECTS;$('subject').replaceChildren(...list.map(s=>new Option(s,s)));}
-updateSubjects();onAuthStateChanged(auth,user=>{reset();const ok=adminsOnly();$('app').hidden=!ok;$('authStatus').className='status '+(ok?'success':'');$('authStatus').textContent=ok?'Administrator signed in. Firebase server rules enforce writes.':user?'Administrator access required.':'Sign in using your administrator account on the MedPYQ dashboard, then return here.';});
+updateSubjects();onAuthStateChanged(auth,user=>{reset();studioUI?.clear();const ok=adminsOnly();$('app').hidden=!ok;$('authStatus').className='status '+(ok?'success':'');$('authStatus').textContent=ok?'Administrator signed in. Firebase server rules enforce writes.':user?'Administrator access required.':'Sign in using your administrator account on the MedPYQ dashboard, then return here.';});
 for(const id of ['file','exam','subject'])$(id).addEventListener('change',()=>{if(id==='exam')updateSubjects();reset()});
 $('rights').addEventListener('input',refreshCommit);
 const hasChanges=plan=>plan.changes.length+plan.tagUpdates.length>0;
-function refreshCommit(){$('commit').disabled=busy||!state||state.dirty||!hasChanges(state.plan)||!$('rights').checked||!adminsOnly();if(state)$('commit').textContent='Download backup & import batch ('+state.validated.unique+' unique)';}
+const canPublish=s=>hasChanges(s.plan)||!!(s.studio&&!s.studio.meta.legacy);
+function refreshCommit(){$('commit').disabled=busy||!state||state.dirty||!canPublish(state)||!$('rights').checked||!adminsOnly();if(state)$('commit').textContent=(state.studio&&!state.studio.meta.legacy?'Approve & publish Pro paper':'Download backup & import batch')+' ('+state.validated.unique+' unique)';}
 function showPlan(){
  $('unique').textContent=state.validated.unique;$('adds').textContent=state.plan.changes.length;$('tagsAdded').textContent=state.plan.tagUpdates.length;$('skip').textContent=state.plan.skips.length;
  $('warnings').replaceChildren(...(state.validated.warnings.length?state.validated.warnings:['No HTML normalization warnings.']).map(w=>{const li=document.createElement('li');li.textContent=w;return li;}));
- $('commitPanel').hidden=!hasChanges(state.plan);
+ $('commitPanel').hidden=!canPublish(state);
 }
 function setChoices(selectedId){
  state.entries=uniqueQuestions(state.validated.groups);
@@ -115,6 +138,8 @@ $('analyze').onclick=async()=>{if(!adminsOnly()||busy)return;reset();const run=v
  setChoices();showPlan();
  $('review').hidden=false;preview();result('Validation complete. No database changes have been made.','success');
  }catch(e){if(run===version)result(e.message,'error');}finally{busy=false;$('analyze').disabled=false;refreshCommit();}};
+const studioCall=async(name,data)=>(await httpsCallable(getFunctions(app,'us-central1'),name,{timeout:130000})(data)).data;
+studioUI=mountPaperStudio({admin:adminsOnly,auth,call:studioCall,readBank:async exam=>(await get(ref(db,'question_banks/'+exam))).val(),catalog,resetReview:reset,prepare:async(payload,meta,rows,original)=>{if(busy||!adminsOnly())throw Error('Importer is busy. Retry.');const validated=validateImport(payload,meta.exam,$('subject').value,sanitize,await catalog());state={exam:meta.exam,uid:auth.currentUser.uid,validated,original,plan:makePlan(original,validated.groups),studio:{meta,rows},backedUp:false};setChoices();showPlan();$('review').hidden=false;preview();refreshCommit();$('review').scrollIntoView({behavior:'smooth'});}});
 function preview(){
  if(!state)return;const i=Number($('previewChoice').value)||0,item=state.entries[i],q=item.q,target=$('questionPreview');target.replaceChildren();state.currentIndex=i;state.dirty=false;
  $('prevQuestion').disabled=i===0;$('nextQuestion').disabled=i===state.entries.length-1;
@@ -213,7 +238,14 @@ $('commit').onclick=async()=>{if(!adminsOnly()||busy||!state||$('commit').disabl
    planNext:current=>indexedExam(makePlan(current,prepared.validated.groups).next)
  });
  let cacheWarning='';if(prepared.exam==='fmge')try{await refreshPaperCaches(tx.snapshot.val(),prepared.uid);}catch{cacheWarning=' Paper cache refresh failed; use Refresh study indexes.';}
- const n=prepared.plan.changes.length,t=prepared.plan.tagUpdates.length;reset();result(n+' new subject records and '+t+' chapter-tag updates committed successfully. Existing question content was not replaced.'+cacheWarning,'success');
+ const n=prepared.plan.changes.length,t=prepared.plan.tagUpdates.length;
+ if(prepared.studio&&!prepared.studio.meta.legacy){
+  if(!adminsOnly()||auth.currentUser?.uid!==prepared.uid||state!==prepared)throw Error('QBank saved; sign in again and revalidate to publish the test.');
+  const committed=tx.snapshot.val();state={...prepared,original:committed,plan:makePlan(committed,prepared.validated.groups)};
+  try{await studioCall('publishStudioPaper',{meta:prepared.studio.meta,ids:paperOrderedIds(prepared.validated.groups,prepared.studio.rows),rights:true});}
+  catch(e){result('QBank import committed, but test publication did not finish. Retry approval to complete the Pro test. Existing content is preserved. '+e.message+cacheWarning,'error');return;}
+ }
+ reset();result(n+' new subject records and '+t+' chapter-tag updates committed successfully. '+(prepared.studio&&!prepared.studio.meta.legacy?'Pro test published. ':'')+'Existing question content was not replaced.'+cacheWarning,'success');
  }catch(e){reset();result(e.message,'error');}finally{busy=false;$('analyze').disabled=false;refreshCommit();}};
 </script><p style="padding:12px;text-align:center"><a href="admin-tags.html">Classify new paper IDs in the Global Tag Manager</a></p>
 </body></html>

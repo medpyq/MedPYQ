@@ -358,3 +358,41 @@ exports.uploadAnswerAsset=onRequest({region:'us-central1',minInstances:0,maxInst
   return res.json(result);
  }catch(e){console.warn('Answer asset operation failed:',e.message);return res.status(400).json({error:e.message||'Image upload failed.'});}
 });
+
+// Paper Studio: separate admin-only operations; no private credentials in the browser.
+const paperStudio=require('./paper-studio.cjs');
+const studioAIKey=defineSecret('MEDPYQ_PAPER_AI_KEY');
+async function verifiedPaperAdmin(request){
+ if(!isPaymentAdmin(request.auth))throw new HttpsError('permission-denied','Verified administrator required.');
+ const token=(request.rawRequest.get('Authorization')||'').match(/^Bearer ([^ ]+)$/)?.[1];
+ let decoded;try{decoded=await getAuth().verifyIdToken(token,true);}catch{throw new HttpsError('unauthenticated','Sign in again.');}
+ if(decoded.uid!==request.auth.uid||!isPaymentAdmin({token:decoded}))throw new HttpsError('permission-denied','Verified administrator required.');
+}
+const studioOptions={region:'us-central1',minInstances:0,maxInstances:2,memory:'512MiB',timeoutSeconds:120};
+exports.scanStudioPage=onCall({...studioOptions,secrets:[studioAIKey]},async request=>{
+ await verifiedPaperAdmin(request);
+ try{return await paperStudio.scanPage(request.data||{},studioAIKey.value());}catch(e){throw new HttpsError('failed-precondition','Unable to scan page: '+e.message);}
+});
+exports.uploadStudioFigure=onCall({...studioOptions,secrets:[medAssetsToken]},async request=>{
+ await verifiedPaperAdmin(request);
+ try{return await paperStudio.uploadFigure(request.data||{},medAssetsToken.value());}catch(e){throw new HttpsError('failed-precondition','Unable to upload figure: '+e.message);}
+});
+exports.publishStudioPaper=onCall(studioOptions,async request=>{
+ await verifiedPaperAdmin(request);
+ const d=request.data||{};
+ if(d.rights!==true)throw new HttpsError('failed-precondition','Redistribution confirmation required.');
+ try{
+ const meta=paperStudio.validateMeta(d.meta),bank=(await db.ref('question_banks/'+meta.exam).get()).val();
+ const questions=paperStudio.selectPaper(meta,d.ids,bank);
+ const record={meta,questions};
+ const path=db.ref('studio_papers/'+meta.id);
+ const tx=await path.transaction(current=>{
+ if(current)return paperStudio.samePaper(current,record)?current:undefined;
+ return record;
+ });
+ if(!tx.committed)throw Error('Paper identifier is already published with different contents. No replacement performed.');
+ // Only metadata is public. A retry can finish publication if this write fails.
+ await db.ref().update({['public_studio_catalog/'+meta.id]:meta,['studio_publication_audit/'+meta.id]:{publishedAt:Date.now(),publishedBy:request.auth.uid,count:meta.count}});
+ return {id:meta.id,count:meta.count};
+ }catch(e){throw new HttpsError('failed-precondition','Unable to publish test: '+e.message);}
+});

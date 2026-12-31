@@ -1135,7 +1135,7 @@ body.account-open{overflow:hidden}
             <button type="button" class="btn-secondary" onclick="window.enablePaymentNotifications()">Enable admin web notifications</button>
             <p id="payment-notification-status" role="status" style="font-size:.8rem"></p>
             <p><a href="admin-tags.html" style="font-weight:700;color:#0f2b52;">Global Tag Manager</a></p>
-            <p><a href="admin-importer.html" style="font-weight:700;color:#0f2b52;">Open Admin Question Importer</a></p>
+            <p><a href="admin-importer.html" style="font-weight:700;color:#0f2b52;">Open Admin Paper Studio</a></p>
             <p>Compile a balanced JSON test file.</p>
             <div class="auth-input-group">
                 <label class="auth-label">Target Exam</label>
@@ -1448,7 +1448,8 @@ body.account-open{overflow:hidden}
         import {mountAnalysis} from './analysis-dashboard.mjs';
         import {EXAMS as ANALYSIS_EXAMS,summarize as summarizeAnalysis} from './analysis-core.mjs';
         import {questionRefId} from './fmge-ids.mjs';
-        import {FMGE_SESSIONS, fmgePaperQuestions, dedupeFmgePool} from './fmge-live-test.mjs?v=13';
+        import {studioEntries} from './studio-catalog.mjs';
+        import {FMGE_SESSIONS, fmgePaperQuestions, dedupeQuestionPool} from './fmge-live-test.mjs?v=13';
         import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, update, onValue, query, orderByKey, orderByChild, equalTo, startAt, limitToFirst } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
@@ -1723,6 +1724,14 @@ body.account-open{overflow:hidden}
         
         let demoRenderVersion=0,testCatalogHistory=[],testCatalogExam=null;
         let fmgeCatalog=null,fmgeCatalogReadUntil=0,fmgeCatalogPending=false;
+        let studioCatalog=null,studioPending=false,studioReadUntil=0;
+        function loadStudioCatalog(){
+            if(studioPending||Date.now()<studioReadUntil)return;
+            studioPending=true;studioReadUntil=Date.now()+300000;
+            get(ref(db,'public_studio_catalog')).then(snap=>{studioCatalog=snap.val();}).catch(()=>{}).finally(()=>{
+                studioPending=false;if(document.getElementById('view-tests').classList.contains('active'))window.renderTestsTab(testCatalogHistory);
+            });
+        }
         function loadFmgeCatalog(){
             if(selectedExam!=='FMGE'||!document.getElementById('view-tests').classList.contains('active')||fmgeCatalogPending||Date.now()<fmgeCatalogReadUntil)return;
             fmgeCatalogPending=true;fmgeCatalogReadUntil=Date.now()+300000;
@@ -1735,8 +1744,8 @@ body.account-open{overflow:hidden}
             try{const saved=JSON.parse(localStorage.getItem(storageKey(uid,id))||'null');return !!saved&&Number.isFinite(saved.endTime)&&saved.state&&typeof saved.state==='object';}catch{return false;}
         }
         function catalogEntries(exam){
-            if(exam==='FMGE')return FMGE_SESSIONS.flatMap(session=>[1,2].map(part=>({id:fmgeTestId(session.key,part),title:session.title+' Part '+part,year:session.year.slice(0,4),session:session.key,part,fmge:true})));
-            return AVAILABLE_TESTS.filter(t=>t.exam===exam).map(t=>({id:t.file,title:t.title,year:t.title.match(/20\d{2}/)?.[0]||'Other',count:t.qs,time:t.time,file:t.file}));
+            const legacy=exam==='FMGE'?FMGE_SESSIONS.flatMap(session=>[1,2].map(part=>({id:fmgeTestId(session.key,part),title:session.title+' Part '+part,year:session.year.slice(0,4),session:session.key,part,fmge:true}))):AVAILABLE_TESTS.filter(t=>t.exam===exam).map(t=>({id:t.file,title:t.title,year:t.title.match(/20\d{2}/)?.[0]||'Other',count:t.qs,time:t.time,file:t.file}));
+            return [...studioEntries(studioCatalog,exam.toLowerCase()),...legacy].sort((a,b)=>b.year.localeCompare(a.year));
         }
         function testAttempt(history,id){return history.find(h=>h.testFile===id&&/^[A-Za-z0-9_-]+$/.test(h.id));}
         function testStatus(entry,history){return savedTestOnDevice(entry.id)?'resume':testAttempt(history,entry.id)?'done':'new';}
@@ -1794,15 +1803,15 @@ body.account-open{overflow:hidden}
         window.renderTestsTab=function(historyArr){
             const version=++demoRenderVersion,entries=catalogEntries(selectedExam);testCatalogHistory=Array.isArray(historyArr)?historyArr:[];
             const yearSelect=document.getElementById('test-year-filter');
-            if(testCatalogExam!==selectedExam){testCatalogExam=selectedExam;yearSelect.replaceChildren(new Option('All years',''));for(const year of [...new Set(entries.map(x=>x.year))])yearSelect.append(new Option(year,year));document.getElementById('test-search').value='';document.getElementById('test-status-filter').value='';}
+            if(testCatalogExam!==selectedExam){testCatalogExam=selectedExam;document.getElementById('test-search').value='';document.getElementById('test-status-filter').value='';yearSelect.value='';}const previousYear=yearSelect.value;yearSelect.replaceChildren(new Option('All years',''));for(const year of [...new Set(entries.map(x=>x.year))])yearSelect.append(new Option(year,year));if([...yearSelect.options].some(o=>o.value===previousYear))yearSelect.value=previousYear;
             document.getElementById('test-catalog-title').textContent=({'NEET-PG':'NEET PG','INICET':'INI-CET','FMGE':'FMGE','UPSC-CMS':'UPSC CMS'}[selectedExam]||selectedExam)+' Test Series';
             document.getElementById('test-fmge-note').hidden=true;
             const stats=document.getElementById('test-catalog-stats');stats.replaceChildren();
             const values=[[entries.length,selectedExam==='FMGE'?'Listed papers':'Papers']];
-            if(selectedExam!=='FMGE')values.push([entries.reduce((sum,x)=>sum+x.count,0).toLocaleString(),'MCQs']);else if(entries.every(e=>fmgeCount(e.id)!==null)){values[0]=[entries.filter(e=>fmgeCount(e.id)>0).length,'Available papers'];values.push([entries.reduce((sum,e)=>sum+fmgeCount(e.id),0).toLocaleString(),'MCQs']);}
+            if(selectedExam!=='FMGE')values.push([entries.reduce((sum,x)=>sum+x.count,0).toLocaleString(),'MCQs']);else if(entries.every(e=>!e.fmge||fmgeCount(e.id)!==null)){values[0]=[entries.filter(e=>!e.fmge||fmgeCount(e.id)>0).length,'Available papers'];values.push([entries.reduce((sum,e)=>sum+(e.fmge?fmgeCount(e.id):e.count),0).toLocaleString(),'MCQs']);}
             if(auth.currentUser)values.push([entries.filter(x=>testAttempt(testCatalogHistory,x.id)).length,'Completed']);
             for(const [value,label] of values){const stat=document.createElement('div');stat.className='test-stat';const strong=document.createElement('strong'),span=document.createElement('span');strong.textContent=value;span.textContent=label;stat.append(strong,span);stats.append(stat);}
-            renderCatalogList();loadFmgeCatalog();void renderDemoCard(testCatalogHistory,version,selectedExam);
+            renderCatalogList();loadStudioCatalog();loadFmgeCatalog();void renderDemoCard(testCatalogHistory,version,selectedExam);
         };
         for(const id of ['test-search','test-year-filter','test-status-filter'])document.getElementById(id).addEventListener(id==='test-search'?'input':'change',renderCatalogList);
 
@@ -2224,9 +2233,7 @@ body.account-open{overflow:hidden}
                         finalQuestions.push(...qs.slice(0, Math.round(numQs * normalizedWeight)));
                     }
                 });
-                if (targetExam === 'fmge') {
-                    finalQuestions = dedupeFmgePool(finalQuestions);
-                }
+                finalQuestions = dedupeQuestionPool(finalQuestions,targetExam);
                 finalQuestions.sort(() => 0.5 - Math.random());
                 finalQuestions = finalQuestions.slice(0, numQs);
                 const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(finalQuestions, null, 2));
@@ -2304,7 +2311,7 @@ body.account-open{overflow:hidden}
                     alert(`We couldn't find any questions matching your criteria (${mode}) in the selected subjects. Try selecting more subjects or changing the mode.`);
                     btn.innerHTML = 'Generate & Start Test'; btn.disabled = false; return;
                 }
-                if (!indexed) {if (exam === 'FMGE') pool = dedupeFmgePool(pool);shuffle(pool);}
+                if (!indexed) {pool=dedupeQuestionPool(pool,exam);shuffle(pool);}
                 const finalQuiz = pool.slice(0, count);
                 if (!finalQuiz.length || auth.currentUser?.uid !== user.uid || window.isUserPro !== true || exam !== selectedExam) return;
                 storeHandoff(sessionStorage,localStorage,{uid:user.uid,questions:finalQuiz,config:{

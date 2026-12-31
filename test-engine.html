@@ -412,6 +412,7 @@
         import {makeTestTracking,summarizeTest} from './analysis-tracking.mjs';
         import {studyMembership} from "./roles.mjs";
         import {validDemo,demoTestId} from "./free-access.mjs";
+        import {validStudioId,readStudioPaper} from './studio-catalog.mjs';
         import {loadProtectedPaper} from './protected-papers.mjs';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
@@ -592,7 +593,7 @@
                         config.marksCorrect = 4; config.marksWrong = 1;
                     }
                 } else {
-                    questions = await loadProtectedPaper(testFileName,async path=>(await get(ref(db,path))).val());
+                    if(validStudioId(testFileName)){const paper=await readStudioPaper(testFileName,async path=>(await get(ref(db,path))).val());questions=paper.questions;config={...EXAM_CONFIG[paper.meta.exam],exam:paper.meta.exam,title:paper.meta.title,durationMins:paper.meta.time,testId:testFileName};}else questions = await loadProtectedPaper(testFileName,async path=>(await get(ref(db,path))).val());
                 }
                 if (!Array.isArray(questions) || !questions.length || questions.some(q=>!q || !Array.isArray(q.options))) throw new Error('No valid questions');
                 questions.forEach((q,i) => { if(!q.uid) q.uid = questionRefId(q,"Q"+i); });
