@@ -671,8 +671,9 @@ body.account-open{overflow:hidden}
 
             <div style="font-size: 2.5rem; margin-bottom: 10px; color: #eebb4d;"><i class="fa-solid fa-user-doctor"></i></div>
             <h1 style="font-size: 1.8rem; margin: 0 0 10px 0; font-weight: 800;">Welcome to MedPYQ</h1>
-            <p id="hero-mentor-line" style="font-size: 1rem; color: #eebb4d; opacity: 1; font-weight: 600; margin: 0 auto 10px; max-width: 400px; line-height: 1.5;">Your greatest rival is who you were yesterday.</p>
-            <p style="font-size: .8rem; color: #e2eaf5; opacity: 1; margin: 0 auto 20px; max-width: 400px; line-height: 1.5;">NEET PG · INI-CET · FMGE · UPSC CMS</p>
+            <p id="hero-guest-intro" style="font-size: 0.95rem; opacity: 0.9; margin: 0 auto 20px auto; max-width: 400px; line-height: 1.5;">Practise previous-year questions, learn from your mistakes and revise for NEET PG, INI-CET, FMGE and UPSC CMS.</p>
+            <p id="hero-mentor-line" style="display:none; font-size: 1rem; color: #eebb4d; opacity: 1; font-weight: 600; margin: 0 auto 10px; max-width: 400px; line-height: 1.5;"></p>
+            <p id="hero-mentor-exams" style="display:none; font-size: .8rem; color: #e2eaf5; opacity: 1; margin: 0 auto 20px; max-width: 400px; line-height: 1.5;">NEET PG · INI-CET · FMGE · UPSC CMS</p>
             
             <button onclick="switchTab('qbank')" style="background-color: #eebb4d; color: #0f2b52; padding: 12px 35px; font-weight: 800; border: none; border-radius: 50px; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); cursor:pointer; font-size: 0.95rem;">Start Practicing</button>
             
@@ -1480,7 +1481,7 @@ body.account-open{overflow:hidden}
         import {studioEntries} from './studio-catalog.mjs';
         import {FMGE_SESSIONS, fmgePaperQuestions, dedupeQuestionPool} from './fmge-live-test.mjs?v=13';
         import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-        import {heroMentorMessage} from './hero-mentor.mjs?v=1';
+        import {heroMentorMessage} from './hero-mentor.mjs?v=2';
         import {authErrorMessage,setAuthFeedback,RESET_SENT_MESSAGE,RESET_RETURN_URL} from './auth-feedback.mjs?v=1';
         import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, update, onValue, query, orderByKey, orderByChild, equalTo, startAt, limitToFirst } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
@@ -1497,6 +1498,13 @@ body.account-open{overflow:hidden}
         let mentorState={uid:null,signedIn:false,name:'',due:null,streak:null,wrong:null,wrongExam:null,latestResult:null,resultExam:null};
         function refreshHeroMentor(){
             const line=document.getElementById('hero-mentor-line');if(!line)return;
+            const guest=document.getElementById('hero-guest-intro');
+            const exams=document.getElementById('hero-mentor-exams');
+            const signedIn=mentorState.signedIn;
+            if(guest)guest.style.display=signedIn?'none':'';
+            if(exams)exams.style.display=signedIn?'':'none';
+            line.style.display=signedIn?'':'none';
+            if(!signedIn){line.textContent='';return;}
             const message=heroMentorMessage({...mentorState,wrong:mentorState.wrongExam===selectedExam?mentorState.wrong:null,latestResult:mentorState.resultExam===selectedExam?mentorState.latestResult:null});
             if(line.textContent!==message)line.textContent=message;
         }
