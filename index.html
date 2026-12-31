@@ -304,6 +304,7 @@
     #view-home #qotd-front,
     #view-home #qotd-back,
     #view-home #qotd-content,
+    #qotd-content [data-growth-download]:disabled{opacity:.65;cursor:wait}
     #view-home #qotd-options {
         width: 100%; min-width: 0; max-width: 100%;
     }
@@ -571,7 +572,7 @@ body.account-open{overflow:hidden}
 @keyframes qotd-pulse{50%{opacity:.42}}
 @media(prefers-reduced-motion:reduce){.qotd-skeleton span{animation:none}}
 .qotd-retry{display:inline-block;margin-top:12px;min-height:42px;border:0;border-radius:9px;background:#102b52;color:white;font:inherit;font-weight:700;padding:8px 20px;cursor:pointer}
-</style><script type="module" src="/growth-share.mjs"></script>
+</style><script type="module" src="/growth-share.mjs?v=2"></script>
 </head>
 <body>
     <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
@@ -2410,7 +2411,11 @@ body.account-open{overflow:hidden}
             const current = () => request === qotdRequest && exam === selectedExam && auth.currentUser?.uid === uid;
             const loading = document.getElementById('qotd-loading');
             window.qotdData = null; window.qotdAnswered = false;
-            document.getElementById('qotd-content').style.display='none';
+            const cardRoot=document.getElementById('qotd-content');
+            delete cardRoot.dataset.cardAnswer;delete cardRoot.dataset.cardExam;delete cardRoot.dataset.cardDate;
+            cardRoot.querySelector('[data-growth-download]').textContent='Save card';
+            cardRoot.querySelector('[data-growth-status]').textContent='';
+            cardRoot.style.display='none';
             document.getElementById('qotd-btn-expl').style.display='none';
             document.getElementById('qotd-flipper').style.transform='rotateY(0deg)';
             document.getElementById('qotd-img-container').style.display='none';
@@ -2489,7 +2494,8 @@ body.account-open{overflow:hidden}
                     document.getElementById('qotd-expl-text').innerHTML = window.qotdData.explanation || "No explanation provided for this question.";
                     
                     document.getElementById('qotd-loading').style.display = 'none';
-                    document.getElementById('qotd-content').style.display = 'block';
+                    cardRoot.dataset.cardExam=exam;cardRoot.dataset.cardDate=date;
+                    cardRoot.style.display='block';
                     qotdLoadedKey=key;
                 } else loading.textContent='No daily question is available for this exam.';
             } catch (err) {
@@ -2531,6 +2537,9 @@ body.account-open{overflow:hidden}
             }
             
             document.getElementById('qotd-btn-expl').style.display = 'block';
+            const cardRoot=document.getElementById('qotd-content');
+            cardRoot.dataset.cardAnswer=correctLetter;
+            cardRoot.querySelector('[data-growth-download]').textContent='Save revision card';
         };
     </script>
 </body>
