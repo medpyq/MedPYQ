@@ -6,6 +6,16 @@ import { createHash } from 'node:crypto';
 const root = dirname(fileURLToPath(import.meta.url));
 const dist = resolve(root, 'hosting-dist');
 const clientFiles = [
+  "start.html",
+  "pro.html",
+  "study-anaesthesia.html",
+  "study-fmt.html",
+  "study-obg.html",
+  "study-surgery.html",
+  "study-biochemistry.html",
+  "404.html",
+  "public-growth.css",
+  "public-growth.mjs",
   "about.html",
   "approved-quiz.mjs",
   "approved-quizzes.json",

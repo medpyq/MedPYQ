@@ -15,6 +15,56 @@
         "source": "/p/about.html",
         "destination": "/about.html",
         "type": 301
+      },
+      {
+        "source": "/p/privacy.html",
+        "destination": "/privacy.html",
+        "type": 301
+      },
+      {
+        "source": "/2025/12/13-medicine-fmge.html",
+        "destination": "/study-medicine.html",
+        "type": 301
+      },
+      {
+        "source": "/2025/12/18-anaesthesia-fmge.html",
+        "destination": "/study-anaesthesia.html",
+        "type": 301
+      },
+      {
+        "source": "/2025/12/7-fmt.html",
+        "destination": "/study-fmt.html",
+        "type": 301
+      },
+      {
+        "source": "/2025/12/15-obg-fmge.html",
+        "destination": "/study-obg.html",
+        "type": 301
+      },
+      {
+        "source": "/2025/12/fmge-info.html",
+        "destination": "/fmge.html",
+        "type": 301
+      },
+      {
+        "source": "/2025/12/1-anatomy.html",
+        "destination": "/study-anatomy.html",
+        "type": 301
+      },
+      {
+        "source": "/2025/12/14-surgery.html",
+        "destination": "/study-surgery.html",
+        "type": 301
+      },
+      {
+        "source": "/2025/12/3-biochemistry-inicet.html",
+        "destination": "/study-biochemistry.html",
+        "type": 301
+      },
+      {
+        "source": "/2025/12/1-anatomy-inicet.html",
+        "destination": "/study-anatomy.html",
+        "type": 301
       }
     ],
     "headers": [
@@ -42,6 +92,10 @@
           {
             "key": "Cache-Control",
             "value": "no-cache, max-age=0, must-revalidate"
+          },
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex"
           }
         ]
       }
