@@ -1,6 +1,6 @@
 # MedPYQ admin question importer
 
-The importer accepts native question JSON, not raw PDFs. It uses existing Firebase authentication and server rules.
+The importer accepts native question JSON, and the new Paper Studio adds an authorized PDF/image scan and AI draft path. See [Paper Studio](paper-studio.md). Both use existing Firebase authentication and server rules.
 
 ## Workflow
 

@@ -1,6 +1,6 @@
 import {questionRefId} from './fmge-ids.mjs';
 import {mapLimit,shuffle} from './app-core.mjs';
-import {dedupeFmgePool} from './fmge-live-test.mjs';
+import {dedupeQuestionPool} from './fmge-live-test.mjs';
 export const INDEX_KEY='__study_index';
 export const VIEWER_KEY='__viewer_index';
 const MAX_AGE=7*86400000;
@@ -29,7 +29,7 @@ export async function indexedQuiz({exam,subjects,mode,count,solved,read,random=M
  const groups=await mapLimit(subjects,4,async subject=>{const index=indexEntries(await read('question_banks/'+exam+'/'+INDEX_KEY+'/'+subject),now);return index&&index.map(e=>({...e,bankSubject:subject}));});
  if(groups.some(g=>g===null))return null;
  let pool=groups.flat().filter(q=>{const attempt=solved?.[q.bankSubject]?.[q.uid];return mode==='unattempted'?!attempt:mode==='incorrect'?attempt?.correct===false:true;});
- if(exam==='fmge')pool=dedupeFmgePool(pool);
+ pool=dedupeQuestionPool(pool,exam);
  shuffle(pool,random);
  const selected=pool.slice(0,count);
  if(!selected.length||selected.length<count)return null; // Recheck a potentially incomplete index against the original source.

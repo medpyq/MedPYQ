@@ -41,11 +41,16 @@ export function januaryQuestions(bank,part=1) {
 export function dedupeFmgePool(pool) {
   const ids=new Set();
   return pool.filter(q=>{
-    const paper=paperFor(q); if(!paper)return true;
-    const id=paperId(q,paper); if(!id)return true;
-    const key=paper.key+':'+id;
+    const paper=paperFor(q);
+    const id=paper?paperId(q,paper):canonicalQuestionId(q.q||q.uid,'fmge',q.year_paper);if(!id)return true;
+    const key=(paper?.key||q.year_paper||'')+':'+id;
     if(ids.has(key))return false;
     ids.add(key);return true;
   });
 }
 
+
+export function dedupeQuestionPool(pool,exam){
+ if(String(exam).toLowerCase()==='fmge')return dedupeFmgePool(pool);
+ const seen=new Set();return pool.filter(q=>{const id=questionRefId(q);if(!id)return true;const key=(q.year_paper||'')+':'+id;if(seen.has(key))return false;seen.add(key);return true;});
+}
