@@ -34,6 +34,19 @@
         .btn-back { background: rgba(255,255,255,0.1); color: white; padding: 8px 20px; border-radius: 8px; font-weight: 600; text-decoration: none; display: flex; align-items: center; gap: 8px; transition: 0.2s; }
         .btn-back:hover:where(:not(.medpyq-touch-input *)) { background: rgba(255,255,255,0.2); }
 
+        .navbar { gap: 12px; }
+        .logo, .btn-back { flex-shrink: 0; white-space: nowrap; }
+        .btn-back { min-height: 44px; }
+        .btn-back-short { display: none; }
+        .btn-back:focus-visible, .logo:focus-visible { outline: 2px solid var(--app-gold); outline-offset: 2px; }
+        @media (max-width: 600px) {
+            .navbar { height: 60px; padding: 0 16px; gap: 8px; }
+            .logo { font-size: 1.2rem; letter-spacing: 0; gap: 7px; }
+            .btn-back { padding: 0 12px; font-size: .875rem; border-radius: 8px; gap: 7px; }
+            .btn-back-full { display: none; }
+            .btn-back-short { display: inline; }
+        }
+
         /* --- CONTENT WRAPPER --- */
         .content-container { max-width: 900px; margin: 40px auto 80px; padding: 0 20px; }
 
@@ -72,7 +85,7 @@
 
     <nav class="navbar">
         <a href="index.html" class="logo"><i class="fas fa-user-md"></i> MedPYQ</a>
-        <a href="index.html" class="btn-back"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+        <a href="index.html" class="btn-back" aria-label="Back to Dashboard"><i class="fas fa-arrow-left" aria-hidden="true"></i><span class="btn-back-full">Back to Dashboard</span><span class="btn-back-short">Back</span></a>
     </nav>
 
     <div class="content-container">
