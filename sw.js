@@ -1,3 +1,42 @@
+// Handle our notification clicks before Firebase registers its own default handler.
+const MEDPYQ_RECALL_URL = 'https://medpyq.com/recall-engine.html';
+const MEDPYQ_NOTIFICATION_ICON = 'https://medpyq.com/favicon.png';
+const MEDPYQ_HOSTS = new Set(['medpyq.com', 'www.medpyq.com', 'medpyq.github.io',
+    'medpyq-elearning.web.app', 'medpyq-elearning.firebaseapp.com']);
+
+function isRecallTarget(value) {
+    try {
+        const url = new URL(value, self.location.href);
+        return url.protocol === 'https:' && MEDPYQ_HOSTS.has(url.hostname) &&
+            /(?:^|\/)recall-engine\.html\/?$/i.test(url.pathname);
+    } catch (_) { return false; }
+}
+
+function notificationTarget(value) {
+    try {
+        const url = new URL(value || MEDPYQ_RECALL_URL, self.location.href);
+        if (isRecallTarget(url.href)) {
+            return MEDPYQ_RECALL_URL + url.search + url.hash;
+        }
+        if (url.protocol === 'https:' && MEDPYQ_HOSTS.has(url.hostname)) return url.href;
+    } catch (_) { /* Ignore malformed URLs. */ }
+    return MEDPYQ_RECALL_URL;
+}
+
+self.addEventListener('notificationclick', function(event) {
+    const data = event.notification.data || {};
+    // Firebase may attach its own notification payload to older notifications.
+    const message = data.FCM_MSG;
+    const rawUrl = data.url || message?.data?.url || message?.fcmOptions?.link ||
+        message?.notification?.click_action || message?.notification?.clickAction;
+    if (!data.url && !rawUrl) return; // Let the Firebase SDK handle unrelated clicks.
+    const url = notificationTarget(rawUrl);
+    if (!data.url && !isRecallTarget(rawUrl)) return;
+    event.stopImmediatePropagation();
+    event.notification.close();
+    event.waitUntil(clients.openWindow(url));
+});
+
 // Import Firebase scripts for the Service Worker
 importScripts('https://www.gstatic.com/firebasejs/11.0.2/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging-compat.js');
@@ -21,21 +60,15 @@ messaging.onBackgroundMessage((payload) => {
 
     const notificationTitle = payload.data?.title || payload.notification?.title || 'MedPYQ Alert';
     
-    // Safely check if a URL exists; if not, default to your homepage
-const targetUrl = (payload.data && payload.data.url) ? payload.data.url : 'https://medpyq.com/recall-engine.html';
+    const targetUrl = notificationTarget(payload.data?.url || payload.fcmOptions?.link ||
+        payload.notification?.click_action || payload.notification?.clickAction);
     const notificationOptions = {
         body: payload.data?.body || payload.notification?.body || "",
-        icon: 'https://cdn-icons-png.flaticon.com/512/2913/2913008.png',
-        badge: 'https://cdn-icons-png.flaticon.com/512/2913/2913008.png',
+        icon: MEDPYQ_NOTIFICATION_ICON,
+        badge: MEDPYQ_NOTIFICATION_ICON,
         data: { url: targetUrl }
     };
 
     return self.registration.showNotification(notificationTitle, notificationOptions);
 });
 
-self.addEventListener('notificationclick', function(event) {
-    event.notification.close();
-    event.waitUntil(
-        clients.openWindow(new URL(event.notification.data?.url || "index.html", self.location.href).href)
-    );
-});
