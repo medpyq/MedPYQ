@@ -43,3 +43,10 @@ test('long text and unbroken strings wrap without exceeding line width',()=>{
 test('unavailable daily question is rejected rather than exporting a meaningless image',()=>{
  const r=root('');r.style.display='none';assert.equal(readDailyCard(r,null),null);
 });
+
+import {readFileSync} from 'node:fs';
+test('disabled Save card styling never applies opacity to parent question panels',()=>{
+ const page=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ assert.match(page,/#view-home #qotd-content,\s*#view-home #qotd-options\s*\{\s*width: 100%; min-width: 0; max-width: 100%;\s*\}/);
+ assert.match(page,/\}\s*#qotd-content \[data-growth-download\]:disabled\s*\{\s*opacity: \.65; cursor: wait;\s*\}/);
+});
