@@ -8,6 +8,8 @@ on:
       - 'usage-client.mjs'
       - 'functions/usage-core*'
       - 'functions/index.js'
+      - 'test-engine.html'
+      - 'viewer.html'
       - 'onboarding*'
       - 'protected-papers*'
       - 'prepare-protected-papers.mjs'
