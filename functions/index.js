@@ -406,10 +406,8 @@ exports.recordUsageActivity=onCall({region:'us-central1',minInstances:0,maxInsta
  if(!/^[A-Za-z0-9_-]{1,128}$/.test(uid))throw new HttpsError('invalid-argument','Invalid account.');
  const path='admin_usage/days/'+day+'/users/'+uid;
  try{
-  const rate=await db.ref('admin_usage/rate_limits/'+uid).transaction(last=>Number.isFinite(last)&&now-last<30000?undefined:now);
-  if(!rate.committed)return {recorded:false,reason:'rate_limited'};
-  await db.ref(path).transaction(old=>usageCore.mergeActivity(old,page,now));
-  return {recorded:true};
+  const activity=await db.ref(path).transaction(old=>old?.lastSeen&&now-old.lastSeen<30000?undefined:usageCore.mergeActivity(old,page,now));
+  return {recorded:activity.committed,reason:activity.committed?undefined:'rate_limited'};
  }catch(error){console.warn('Usage activity write failed',error.code||error.message);throw new HttpsError('unavailable','Activity could not be recorded.');}
 });
 exports.getAdminUsageDashboard=onCall({region:'us-central1',minInstances:0,maxInstances:2,memory:'512MiB',timeoutSeconds:30},async request=>{
@@ -429,7 +427,7 @@ exports.getAdminUsageDashboard=onCall({region:'us-central1',minInstances:0,maxIn
    for(let h=0;h<24;h++)hourly[h]+=Number.isSafeInteger(record.hourly?.[String(h).padStart(2,'0')])?record.hourly[String(h).padStart(2,'0')]:0;
   }
  });
- const entries=[...combined.entries()].sort((a,b)=>b[1].lastSeen-a[1].lastSeen).slice(0,500),now=Date.now();
+ const entries=[...combined.entries()].sort((a,b)=>b[1].lastSeen-a[1].lastSeen).slice(0,200),now=Date.now();
  const users=await Promise.all(entries.map(async([uid,record])=>{
   let account=null;try{account=await getAuth().getUser(uid);}catch{return null;}
   const email=String(account.email||''),emailKey=email.toLowerCase().replace(/\./g,'%2E');
