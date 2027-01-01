@@ -406,6 +406,8 @@ exports.recordUsageActivity=onCall({region:'us-central1',minInstances:0,maxInsta
  if(!/^[A-Za-z0-9_-]{1,128}$/.test(uid))throw new HttpsError('invalid-argument','Invalid account.');
  const path='admin_usage/days/'+day+'/users/'+uid;
  try{
+  const rate=await db.ref('admin_usage/rate_limits/'+uid).transaction(last=>Number.isFinite(last)&&now-last<30000?undefined:now);
+  if(!rate.committed)return {recorded:false,reason:'rate_limited'};
   await db.ref(path).transaction(old=>usageCore.mergeActivity(old,page,now));
   return {recorded:true};
  }catch(error){console.warn('Usage activity write failed',error.code||error.message);throw new HttpsError('unavailable','Activity could not be recorded.');}
