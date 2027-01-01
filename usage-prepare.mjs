@@ -1,0 +1,33 @@
+// Prepare just the two usage callables in an empty deployment directory.
+// Does not deploy, modify the source repository, or read secrets.
+import {readFile,writeFile,readdir,mkdir,copyFile} from 'node:fs/promises';
+import {resolve,dirname,join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=dirname(fileURLToPath(import.meta.url));
+const supplied=process.argv[2];
+if(!supplied)throw Error('Usage: node usage-prepare.mjs <empty deployment directory>');
+const out=resolve(supplied);
+if(out===root)throw Error('Choose an empty temporary directory outside the repository.');
+if((await readdir(out)).length)throw Error('Deployment directory must be empty.');
+const full=await readFile(join(root,'functions/index.js'),'utf8');
+const marker='exports.recordUsageActivity=';
+const start=full.indexOf(marker);
+if(start<0||full.lastIndexOf(marker)!==start)throw Error('Activity function marker missing or ambiguous');
+const body=full.slice(start);
+const names=[...body.matchAll(/^exports\.(\w+)\s*=/gm)].map(m=>m[1]);
+if(names.join(',')!=='recordUsageActivity,getAdminUsageDashboard'||/defineSecret|defineString|\.value\(\)/.test(body))throw Error('Unexpected activity exports or configuration; stop deployment.');
+const header=`'use strict';
+const {onCall,HttpsError}=require('firebase-functions/v2/https');
+const {initializeApp}=require('firebase-admin/app');
+const {getDatabase}=require('firebase-admin/database');
+const {getAuth}=require('firebase-admin/auth');
+const usageCore=require('./usage-core.cjs');
+const {isPaymentAdmin}=require('./payment-core.cjs');
+initializeApp();
+const db=getDatabase();
+`;
+await mkdir(join(out,'functions'));
+for(const name of ['package.json','usage-core.cjs','payment-core.cjs'])await copyFile(join(root,'functions',name),join(out,'functions',name));
+await writeFile(join(out,'functions/index.js'),header+body);
+await writeFile(join(out,'firebase.json'),JSON.stringify({functions:{source:'functions',runtime:'nodejs22',ignore:['node_modules','.git','.env*','*.log']}},null,2)+'\n');
+console.log('Prepared exactly '+names.join(', ')+' in '+out+'. No deployment performed.');
