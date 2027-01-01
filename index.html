@@ -1160,6 +1160,7 @@ body.account-open{overflow:hidden}
             <h2 style="color:#0f2b52;">Generate Mock Test</h2>
             <p><a href="admin-free-access.html" style="font-weight:800;color:#0f2b52">Demo tests & daily questions</a></p>
             <p><a href="admin-marketing.html" style="font-weight:800;color:#0f2b52">Marketing Centre</a></p>
+            <p><a href="admin-usage.html" style="font-weight:800;color:#0f2b52">Today’s Users &amp; Activity</a></p>
             <p><a href="admin-payments.html" id="payment-admin-link" style="font-weight:800;color:#0f2b52">Payment approvals</a></p>
             <button type="button" class="btn-secondary" onclick="window.enablePaymentNotifications()">Enable admin web notifications</button>
             <p id="payment-notification-status" role="status" style="font-size:.8rem"></p>
@@ -1432,6 +1433,7 @@ body.account-open{overflow:hidden}
         }
         
         function switchTab(screenName, element) {
+            window.medpyqTrackUsage?.(screenName);
             document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
             document.getElementById('view-' + screenName).classList.add('active');
             window.scrollTo(0,0);
@@ -1476,6 +1478,7 @@ body.account-open{overflow:hidden}
         import {buildFmgePaperCache,validateFmgeCache,buildFmgeCatalog,validFmgeCatalog} from './paper-cache.mjs?v=2';
         import {indexedQuiz} from './study-index.mjs';
         import {mountAnalysis} from './analysis-dashboard.mjs';
+        import {createUsageReporter} from './usage-client.mjs';
         import {EXAMS as ANALYSIS_EXAMS,summarize as summarizeAnalysis} from './analysis-core.mjs';
         import {questionRefId} from './fmge-ids.mjs';
         import {studioEntries} from './studio-catalog.mjs';
@@ -1495,6 +1498,8 @@ body.account-open{overflow:hidden}
         };
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
+        const usageReporter=createUsageReporter(app,auth);
+        window.medpyqTrackUsage=(page)=>usageReporter.send(page);
         let mentorState={uid:null,signedIn:false,name:'',due:null,streak:null,wrong:null,wrongExam:null,latestResult:null,resultExam:null};
         function refreshHeroMentor(){
             const line=document.getElementById('hero-mentor-line');if(!line)return;
@@ -2051,6 +2056,7 @@ body.account-open{overflow:hidden}
             document.getElementById('home-pro-banner').hidden=!!user;
             if(user){updateSidebarDisplay(user.displayName||user.email.split('@')[0],'Member','Checking membership');}
             watchAdminPayments(user);
+            if(user)usageReporter.start('home');else usageReporter.stop();
             reads.clear(); performanceRequest++;
             qotdLoadedKey=null;qotdRequest++;window.qotdData=null;window.qotdAnswered=false;
             window.isUserPro = null;

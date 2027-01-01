@@ -414,6 +414,7 @@
         import {validDemo,demoTestId} from "./free-access.mjs";
         import {validStudioId,readStudioPaper} from './studio-catalog.mjs';
         import {loadProtectedPaper} from './protected-papers.mjs';
+        import {createUsageReporter} from './usage-client.mjs';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
@@ -421,6 +422,7 @@
         const firebaseConfig = { apiKey: "AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE", authDomain: "medpyq-elearning.firebaseapp.com", databaseURL: "https://medpyq-elearning-default-rtdb.firebaseio.com", projectId: "medpyq-elearning" };
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
+        const usageReporter=createUsageReporter(app,auth);
         const db = getDatabase(app);
 
 
@@ -507,6 +509,7 @@
         let stopSessionWatch=null,sessionEpoch=0;
         onAuthStateChanged(auth, async (user) => {
             const epoch=++sessionEpoch;stopSessionWatch?.();stopSessionWatch=null;
+            if(user)usageReporter.start('tests');else usageReporter.stop();
             if (user) {
                 window.currentUserUid = user.uid; 
                 

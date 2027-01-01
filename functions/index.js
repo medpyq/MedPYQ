@@ -6,6 +6,7 @@ const {getDatabase}=require('firebase-admin/database');
 const {getAuth}=require('firebase-admin/auth');
 const {getMessaging}=require('firebase-admin/messaging');
 const {randomBytes}=require('node:crypto');
+const usageCore=require('./usage-core.cjs');
 const {planFor,verifyHmac,orderIdValid,paymentIdValid,checkCaptured,applyPayment,ADMIN_EMAILS,isPaymentAdmin,pendingRequest,customerDetails,cleanText,lockReview,rejectReview,completeReview,releaseReview,orderMatchesRequest}=require('./payment-core.cjs');
 initializeApp();
 const db=getDatabase();
@@ -395,4 +396,53 @@ exports.publishStudioPaper=onCall(studioOptions,async request=>{
  await db.ref().update({['public_studio_catalog/'+meta.id]:meta,['studio_publication_audit/'+meta.id]:{publishedAt:Date.now(),publishedBy:request.auth.uid,count:meta.count}});
  return {id:meta.id,count:meta.count};
  }catch(e){throw new HttpsError('failed-precondition','Unable to publish test: '+e.message);}
+});
+
+
+// Admin usage dashboard: authenticated heartbeats only, with a bounded 30-day reporting window.
+exports.recordUsageActivity=onCall({region:'us-central1',minInstances:0,maxInstances:2,memory:'256MiB',timeoutSeconds:15},async request=>{
+ if(!request.auth)throw new HttpsError('unauthenticated','Sign in to record app activity.');
+ const uid=request.auth.uid,page=usageCore.validPage(request.data?.page),now=Date.now(),day=usageCore.istDayKey(now);
+ if(!/^[A-Za-z0-9_-]{1,128}$/.test(uid))throw new HttpsError('invalid-argument','Invalid account.');
+ const path='admin_usage/days/'+day+'/users/'+uid;
+ try{
+  const activity=await db.ref(path).transaction(old=>old?.lastSeen&&now-old.lastSeen<30000?undefined:usageCore.mergeActivity(old,page,now));
+  return {recorded:activity.committed,reason:activity.committed?undefined:'rate_limited'};
+ }catch(error){console.warn('Usage activity write failed',error.code||error.message);throw new HttpsError('unavailable','Activity could not be recorded.');}
+});
+exports.getAdminUsageDashboard=onCall({region:'us-central1',minInstances:0,maxInstances:2,memory:'512MiB',timeoutSeconds:30},async request=>{
+ if(!isPaymentAdmin(request.auth))throw new HttpsError('permission-denied','Verified administrator access required.');
+ const today=usageCore.istDayKey(),from=request.data?.from||today,to=request.data?.to||today;
+ if(!usageCore.validRange(from,to))throw new HttpsError('invalid-argument','Choose a valid date range of up to 30 days.');
+ const days=[];for(let t=Date.parse(from+'T00:00:00Z');t<=Date.parse(to+'T00:00:00Z');t+=86400000)days.push(new Date(t).toISOString().slice(0,10));
+ const snapshots=await Promise.all(days.map(day=>db.ref('admin_usage/days/'+day+'/users').get()));
+ const combined=new Map(),hourly=Array(24).fill(0);
+ snapshots.forEach(snapshot=>{
+  const records=snapshot.val()||{};
+  for(const [uid,record] of Object.entries(records)){
+   if(!record||!Number.isFinite(record.lastSeen))continue;
+   const old=combined.get(uid);
+   const next={firstSeen:Math.min(old?.firstSeen??record.firstSeen??record.lastSeen,record.firstSeen??record.lastSeen),lastSeen:Math.max(old?.lastSeen??0,record.lastSeen),page:!old||record.lastSeen>=old.lastSeen?usageCore.validPage(record.page):old.page,sessions:(old?.sessions||0)+(Number.isSafeInteger(record.sessions)?record.sessions:0),activeMs:(old?.activeMs||0)+(Number.isSafeInteger(record.activeMs)?record.activeMs:0)};
+   combined.set(uid,next);
+   for(let h=0;h<24;h++)hourly[h]+=Number.isSafeInteger(record.hourly?.[String(h).padStart(2,'0')])?record.hourly[String(h).padStart(2,'0')]:0;
+  }
+ });
+ const entries=[...combined.entries()].sort((a,b)=>b[1].lastSeen-a[1].lastSeen).slice(0,200),now=Date.now();
+ const users=await Promise.all(entries.map(async([uid,record])=>{
+  let account=null;try{account=await getAuth().getUser(uid);}catch{return null;}
+  const email=String(account.email||''),emailKey=email.toLowerCase().replace(/\./g,'%2E');
+  const [access,expiry,grant,...dailyReads]=await Promise.all([
+   db.ref('users/'+uid+'/accessLevel').get(),db.ref('users/'+uid+'/planExpiry').get(),
+   email?db.ref('plus_members/'+emailKey).get():Promise.resolve({val:()=>null}),
+   ...usageCore.EXAMS.map(exam=>db.ref('users/'+uid+'/preferences/analysisTracking/'+exam+'/daily').get())
+  ]);
+  let attempts=0,correct=0;
+  for(const snap of dailyReads){const daily=snap.val()||{};for(const day of days){const row=daily[day];if(row){attempts+=usageCore.safeCount(row.attempts);correct+=Math.min(usageCore.safeCount(row.correct),usageCore.safeCount(row.attempts));}}}
+  const paid=access.val()==='pro'&&Number.isFinite(expiry.val())&&expiry.val()>now;
+  const g=grant.val(),plus=g?.enabled===true&&g.email===email.toLowerCase()&&Number.isFinite(g.expiresAt)&&g.expiresAt>now;
+  return {uid,name:account.displayName||email.split('@')[0]||'Student',email,account:plus?'Plus':paid?'Pro':'Free',firstSeen:record.firstSeen,lastSeen:record.lastSeen,page:record.page,attempts,correct,activeMinutes:Math.round((record.activeMs||0)/60000),createdAt:Date.parse(account.metadata.creationTime)||0};
+ }));
+ const list=users.filter(Boolean),attempts=list.reduce((n,u)=>n+u.attempts,0),correct=list.reduce((n,u)=>n+u.correct,0),active=[...combined.values()].filter(u=>now-u.lastSeen<=600000).length;
+ const newRegistrations=list.filter(u=>u.createdAt&&usageCore.istDayKey(u.createdAt)>=from&&usageCore.istDayKey(u.createdAt)<=to).length;
+ return {from,to,summary:{users:combined.size,active,newRegistrations,attempts,correct,listedUsers:list.length},hourly,users:list.map(({uid,...u})=>u)};
 });
