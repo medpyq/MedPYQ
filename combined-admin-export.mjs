@@ -5,7 +5,7 @@ export const canExportCombined=({user,admin,combined,owner,ready})=>
  combined===true&&admin===true&&ready===true&&!!owner&&user?.uid===owner&&isAdminUser(user);
 export const normalizeExportCommand=value=>{
  const code=String(value||'').toLowerCase().replace(/\s+/g,'');
- return code==='777pankaj'?'copy':code==='777calm'||code==='777call'?'json':code==='777print'?'print':null;
+ return ['outline','777pankaj'].includes(code)?'copy':['structured','777calm','777call'].includes(code)?'json':['studysheet','study-sheet','777print'].includes(code)?'print':null;
 };
 const array=value=>Array.isArray(value)?value:[];
 const idOf=q=>String(q.uid||q.id||q.q||'');
@@ -93,7 +93,7 @@ body{margin:0;overflow-wrap:anywhere}
 .option b{flex:none;min-width:3mm}.option-text{flex:1;min-width:0}
 p,ul,ol,blockquote,pre{margin:.5mm 0}ul,ol{padding-left:4mm}
 h1,h2,h3,h4,h5,h6{font-size:1em;margin:.6mm 0;color:#0f2b52}
-img{display:block;max-width:100%;height:auto;max-height:88mm;object-fit:contain;margin:.8mm auto;break-inside:avoid}
+img{display:block;width:auto;height:auto;max-width:min(100%, 46mm);max-height:36mm;object-fit:contain;margin:.8mm auto;break-inside:avoid}
 figure{margin:.7mm 0}figcaption{font-size:7.7pt}
 table{width:100%;border-collapse:collapse;table-layout:auto;font-size:7.7pt;margin:.7mm 0}
 td,th{padding:.55mm;border:.15mm solid #94a3b8;vertical-align:top;overflow-wrap:anywhere}
@@ -164,10 +164,10 @@ export function openCombinedPrint(groups,{subject,valid,base=location.href}){
  if(!valid())return null;
  const records=printRecords(groups);
  const preview=window.open('','_blank');
- if(!preview)throw Error('Allow pop-ups for MedPYQ to open 777Print.');
+ if(!preview)throw Error('Allow pop-ups for MedPYQ to open Study Sheet.');
  try{
   preview.opener=null;
-  const doc=preview.document;doc.title='MedPYQ 777Print - '+subject;
+  const doc=preview.document;doc.title='MedPYQ Study Sheet - '+subject;
   const charset=doc.createElement('meta');charset.setAttribute('charset','utf-8');
   const viewport=doc.createElement('meta');viewport.name='viewport';viewport.content='width=device-width, initial-scale=1';
   const style=doc.createElement('style');style.textContent=PRINT_CSS;doc.head.append(charset,viewport,style);
