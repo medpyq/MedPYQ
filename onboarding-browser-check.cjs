@@ -100,7 +100,7 @@ await page.keyboard.press('Escape');
 assert.equal(await page.locator('#medpyq-tour').isVisible(),false);
 assert.equal(await page.evaluate(()=>Object.keys(window.__writes).length),0);
 await page.getByRole('button',{name:'Account / sign in'}).click();
-await page.getByRole('heading',{name:'Sign in to continue'}).waitFor();
+await page.getByRole('heading',{name:'Welcome back'}).waitFor();
 assert.equal(await page.locator('#auth-box-content').getByText('Cancel',{exact:true}).count(),1);
 await page.getByRole('button',{name:'Cancel',exact:true}).click();
 assert.equal(await page.locator('#auth-overlay').isVisible(),false);
