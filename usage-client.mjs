@@ -9,9 +9,9 @@ export function createUsageReporter(app,auth){
   lastSent=now;
   try{await callable({page});}catch(error){console.warn('Usage heartbeat unavailable',error?.code||'unknown');}
  }
- function start(){
+ function start(page=lastPage){
   if(timer)clearInterval(timer);
-  send(lastPage,true);
+  lastPage=page;send(page,true);
   timer=setInterval(()=>{if(!document.hidden)send(lastPage);},5*60*1000);
  }
  function stop(){if(timer)clearInterval(timer);timer=null;lastSent=0;}
