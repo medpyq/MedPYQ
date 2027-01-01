@@ -20,6 +20,7 @@ function mergeActivity(old={},page='other',now=Date.now()){
   lastSeen:now,
   page:validPage(page),
   sessions:safeCount(prior.sessions)+(prior.firstSeen?0:1),
+  activeMs:safeCount(prior.activeMs)+(last&&now>=last&&now-last<=600000?Math.min(300000,now-last):0),
   hourly
  };
 }
