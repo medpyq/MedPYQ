@@ -74,3 +74,36 @@ for(const page of pages)test(page+' activity reporter is optional and respects c
  await flush();
  assert.deepEqual(calls,[['stop'],['start','qbank'],['send','tests']]);
 });
+
+test('admin usage module starts, verifies admin access and renders its dashboard',async()=>{
+ const html=await source('admin-usage.html');
+ const script=html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+ // Parse the real inline module while replacing external imports with synthetic SDK stubs.
+ const temp=await mkdtemp(join(tmpdir(),'medpyq-admin-usage-'));
+ try{
+  const modulePath=join(temp,'admin-usage.mjs');
+  await writeFile(modulePath,script);
+  const checked=spawnSync(process.execPath,['--check',modulePath],{encoding:'utf8'});
+  assert.equal(checked.status,0,checked.stderr);
+ }finally{await rm(temp,{recursive:true,force:true});}
+ const fixture={summary:{users:1,active:1,newRegistrations:1,attempts:2,correct:1},from:'2027-01-01',to:'2027-01-01',hourly:Array(24).fill(0),users:[{name:'Test <Student>',email:'test@example.test',account:'Free',firstSeen:1,lastSeen:2,page:'qbank',attempts:2,correct:1,activeMinutes:3}]};
+ function start(admin,fail=false){
+  const fields=new Map(),document={body:{innerHTML:''},getElementById(id){if(!fields.has(id))fields.set(id,{value:'',textContent:'',innerHTML:'',disabled:false});return fields.get(id);}};
+  const auth={currentUser:{admin}};let calls=0,verify,verifyError;
+  const run=new Function('document','initializeApp','getAuth','onAuthStateChanged','getFunctions','httpsCallable','isAdminUser',script.replace(/^import .*;$/gm,''));
+  run(document,()=>({}),()=>auth,(_auth,cb,error)=>{verify=cb;verifyError=error;},()=>({}),(_functions,name)=>{assert.equal(name,'getAdminUsageDashboard');return async range=>{calls++;assert.match(range.from,/^\d{4}-\d{2}-\d{2}$/);assert.match(range.to,/^\d{4}-\d{2}-\d{2}$/);if(fail)throw Error('Dashboard unavailable');return {data:fixture};};},u=>u?.admin===true);
+  return {document,verify,verifyError,auth,calls:()=>calls};
+ }
+ const allowed=start(true);allowed.verify(allowed.auth.currentUser);await flush();
+ assert.equal(allowed.calls(),1);
+ assert.equal(allowed.document.getElementById('users').textContent,1);
+ assert.match(allowed.document.getElementById('rows').innerHTML,/Test &lt;Student&gt;/);
+ assert.match(allowed.document.getElementById('rows').innerHTML,/>QBank</);
+ const denied=start(false);denied.verify(denied.auth.currentUser);await flush();
+ assert.equal(denied.calls(),0);assert.match(denied.document.body.innerHTML,/Administrator access required/);
+ const unavailable=start(true,true);unavailable.verify(unavailable.auth.currentUser);await flush();
+ assert.match(unavailable.document.getElementById('status').textContent,/Dashboard unavailable/);
+ assert.match(unavailable.document.getElementById('rows').innerHTML,/Try Refresh/);
+ const verifyFailed=start(true);verifyFailed.verifyError(Error('Network unavailable'));
+ assert.equal(verifyFailed.calls(),0);assert.match(verifyFailed.document.getElementById('rows').innerHTML,/could not be verified/);
+});
