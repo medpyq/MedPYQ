@@ -61,6 +61,23 @@ export function activity(daily={},history=[],now=Date.now(),length=84){
  const period=n=>rows.slice(-n).reduce((a,v)=>({attempts:a.attempts+v.attempts,correct:a.correct+v.correct,recalls:a.recalls+v.recalls,recalled:a.recalled+v.recalled,tests:a.tests+v.tests,days:a.days+(active(v)?1:0)}),{attempts:0,correct:0,recalls:0,recalled:0,tests:0,days:0});
  return {rows,streak,longest,week:period(7),month:period(30),today:period(1),trackedDays:dates.length};
 }
+// Compare recorded weekly answers only; never invent a zero accuracy for empty weeks.
+export function weeklyAccuracy(rows=[],weeks=6,minAnswers=10){
+ const series=[];
+ for(let end=rows.length;end>Math.max(0,rows.length-weeks*7);end-=7){
+  const w=rows.slice(Math.max(0,end-7),end),attempts=w.reduce((n,d)=>n+count(d.attempts),0),correct=w.reduce((n,d)=>n+Math.min(count(d.correct),count(d.attempts)),0);
+  series.unshift({from:w[0].day,to:w.at(-1).day,attempts,correct,accuracy:accuracy(correct,attempts),enough:attempts>=minAnswers});
+ }
+ const latest=series.at(-1),previous=series.at(-2);
+ return {series,change:latest?.enough&&previous?.enough?latest.accuracy-previous.accuracy:null};
+}
+// These are evidence labels for saved answers, not an estimate of clinical mastery.
+export function subjectEvidence(subject){
+ if(count(subject?.attempted)<10)return {label:subject?.attempted?'Limited data':'Not attempted',tone:'neutral'};
+ if(subject.accuracy<60)return {label:'Needs practice',tone:'review'};
+ if(subject.accuracy<80)return {label:'Developing',tone:'developing'};
+ return {label:'Consistent accuracy',tone:'strong'};
+}
 export function priority(subjects){return subjects.filter(s=>s.wrong>0||s.unseen>0).sort((a,b)=>((b.wrong*2+Math.min(b.unseen||0,20))-(a.wrong*2+Math.min(a.unseen||0,20)))||a.name.localeCompare(b.name));}
 export function topicGroups(rows,records,curriculum=[]){
  const groups=new Map();for(const r of rows||[]){if(!safeKey(r.uid))continue;const chapters=(curriculum||[]).flatMap(c=>typeof c==='string'?[c]:c.chapters||[]);const explicit=Array.isArray(r.subject)?r.subject:[];const exact=explicit.map(t=>chapters.find(c=>c.toLowerCase()===String(t).trim().toLowerCase())).filter(Boolean);const raw=exact.length===explicit.length&&exact.length?exact:(Array.isArray(r.topic)?r.topic:String(r.topic||'').split(/[,;]/));const tags=[...new Set(raw.filter(t=>typeof t==='string'&&t.trim()).map(t=>chapters.find(c=>c.toLowerCase()===t.trim().toLowerCase())||t.trim().slice(0,180)))];for(const tag of tags.length?tags:['Uncategorized']){if(!groups.has(tag))groups.set(tag,new Set());groups.get(tag).add(r.uid);}}

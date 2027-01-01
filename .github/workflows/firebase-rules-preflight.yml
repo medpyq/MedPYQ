@@ -4,6 +4,8 @@ on:
     paths:
       - 'database.rules.json'
       - 'index.html'
+      - 'analysis-*'
+      - 'analysis.test.mjs'
       - 'admin-usage.html'
       - 'usage-client.mjs'
       - 'functions/usage-core*'
@@ -48,7 +50,7 @@ jobs:
           java-version: '25'
       - run: node hosting-prepare.mjs && node --test hosting-combined-release.test.mjs hosting-usage.test.mjs
       - run: node --check functions/index.js && node --check functions/usage-core.cjs && node --check usage-client.mjs
-      - run: node --test combined-admin-export.test.mjs combined-study.test.mjs onboarding.test.mjs functions/payment-core.test.cjs functions/usage-core.test.cjs protected-papers.test.mjs
+      - run: node --test analysis.test.mjs combined-admin-export.test.mjs combined-study.test.mjs onboarding.test.mjs functions/payment-core.test.cjs functions/usage-core.test.cjs protected-papers.test.mjs
       - run: node import-core.test.mjs && node paper-studio.test.mjs && node --test functions/paper-studio.test.cjs
       - run: npm install --prefix rules-tests --no-audit --no-fund
       - run: npx --yes --package firebase-tools@14 firebase emulators:exec --project demo-medpyq --only database "npm --prefix rules-tests test"
