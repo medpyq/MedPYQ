@@ -4,8 +4,9 @@ export function createUsageReporter(app,auth){
  let lastSent=0,lastPage='home',timer=null;
  async function send(page='other',force=false){
   if(!auth.currentUser)return;
+  lastPage=page;
   const now=Date.now();if(!force&&now-lastSent<60000)return;
-  lastSent=now;lastPage=page;
+  lastSent=now;
   try{await callable({page});}catch(error){console.warn('Usage heartbeat unavailable',error?.code||'unknown');}
  }
  function start(){
