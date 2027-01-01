@@ -416,6 +416,8 @@ exports.getAdminUsageDashboard=onCall({region:'us-central1',minInstances:0,maxIn
  if(!usageCore.validRange(from,to))throw new HttpsError('invalid-argument','Choose a valid date range of up to 30 days.');
  const days=[];for(let t=Date.parse(from+'T00:00:00Z');t<=Date.parse(to+'T00:00:00Z');t+=86400000)days.push(new Date(t).toISOString().slice(0,10));
  const snapshots=await Promise.all(days.map(day=>db.ref('admin_usage/days/'+day+'/users').get()));
+ const analytics=usageCore.summarizeDays(days,snapshots.map(s=>s.val()||{}));
+ const examTotals=Object.fromEntries(usageCore.EXAMS.map(exam=>[exam,{attempts:0,correct:0}]));
  const combined=new Map(),hourly=Array(24).fill(0);
  snapshots.forEach(snapshot=>{
   const records=snapshot.val()||{};
@@ -437,12 +439,13 @@ exports.getAdminUsageDashboard=onCall({region:'us-central1',minInstances:0,maxIn
    ...usageCore.EXAMS.map(exam=>db.ref('users/'+uid+'/preferences/analysisTracking/'+exam+'/daily').get())
   ]);
   let attempts=0,correct=0;
-  for(const snap of dailyReads){const daily=snap.val()||{};for(const day of days){const row=daily[day];if(row){attempts+=usageCore.safeCount(row.attempts);correct+=Math.min(usageCore.safeCount(row.correct),usageCore.safeCount(row.attempts));}}}
+  for(const [index,snap] of dailyReads.entries()){const daily=snap.val()||{},exam=examTotals[usageCore.EXAMS[index]];for(const day of days){const row=daily[day];if(row){const a=usageCore.safeCount(row.attempts),c=Math.min(usageCore.safeCount(row.correct),a);attempts+=a;correct+=c;exam.attempts+=a;exam.correct+=c;}}}
   const paid=access.val()==='pro'&&Number.isFinite(expiry.val())&&expiry.val()>now;
   const g=grant.val(),plus=g?.enabled===true&&g.email===email.toLowerCase()&&Number.isFinite(g.expiresAt)&&g.expiresAt>now;
   return {uid,name:account.displayName||email.split('@')[0]||'Student',email,account:plus?'Plus':paid?'Pro':'Free',firstSeen:record.firstSeen,lastSeen:record.lastSeen,page:record.page,attempts,correct,activeMinutes:Math.round((record.activeMs||0)/60000),createdAt:Date.parse(account.metadata.creationTime)||0};
  }));
  const list=users.filter(Boolean),attempts=list.reduce((n,u)=>n+u.attempts,0),correct=list.reduce((n,u)=>n+u.correct,0),active=[...combined.values()].filter(u=>now-u.lastSeen<=600000).length;
  const newRegistrations=list.filter(u=>u.createdAt&&usageCore.istDayKey(u.createdAt)>=from&&usageCore.istDayKey(u.createdAt)<=to).length;
- return {from,to,summary:{users:combined.size,active,newRegistrations,attempts,correct,listedUsers:list.length},hourly,users:list.map(({uid,...u})=>u)};
+ const daily=analytics.daily.map(day=>({...day,newActiveAccounts:list.filter(u=>u.createdAt&&usageCore.istDayKey(u.createdAt)===day.date).length}));
+ return {from,to,summary:{users:combined.size,active,newRegistrations,attempts,correct,listedUsers:list.length},hourly,analytics:{daily,returningUsers:analytics.returningUsers,examTotals},users:list.map(({uid,...u})=>u)};
 });

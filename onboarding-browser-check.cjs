@@ -47,7 +47,7 @@ await page.route('**/*',async route=>{
  else if(u.pathname.endsWith('firebase-auth.js'))body=authStub;
  else if(u.pathname.endsWith('firebase-database.js'))body=dbStub;
  else if(u.pathname.endsWith('firebase-analytics.js'))body='export const isSupported=async()=>false;';
- else if(u.pathname.endsWith('firebase-functions.js'))body='export const getFunctions=()=>({});export const httpsCallable=()=>async()=>{throw Error("Payment calls are disabled in browser tests")};';
+ else if(u.pathname.endsWith('firebase-functions.js'))body='export const getFunctions=()=>({});export const httpsCallable=(_functions,name)=>async({from,to}={})=>{if(name!=="getAdminUsageDashboard")throw Error("Payment calls are disabled in browser tests");return {data:{from,to,summary:{users:2,active:1,newRegistrations:1,attempts:6,correct:4},hourly:Array(24).fill(1),analytics:{daily:[{date:from,activeUsers:2,newActiveAccounts:1,hourly:Array(24).fill(1)}],returningUsers:0,examTotals:{"neet-pg":{attempts:6,correct:4}}},users:[{name:"Synthetic Student",email:"fixture@example.test",account:"Free",firstSeen:1,lastSeen:2,page:"qbank",attempts:6,correct:4,activeMinutes:2}]}};};';
  else return route.fulfill({status:200,body:'',contentType:'text/plain'});
  return route.fulfill({body,contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}});
 });
@@ -303,6 +303,29 @@ assert.equal(await page.locator('#subjects .subject').count(),1);
 assert.equal(await page.getByRole('button',{name:'Pathology',exact:true}).isVisible(),true);
 assert.equal(await page.evaluate(()=>window.__reads.some(p=>p.startsWith('question_banks/'))),false);
 assert.deepEqual(errors,[]);
+// Admin Intelligence uses synthetic analytics only; verify actual responsive UI and filters.
+await page.goto('https://medpyq.test/admin-usage.html');
+await page.getByText('Available',{exact:true}).first().count();
+await page.waitForFunction(()=>document.getElementById('status')?.getAttribute('data-state')==='ok');
+assert.equal(await page.locator('#users').innerText(),'2');
+for(const width of [360,1200]){
+ await page.setViewportSize({width,height:800});
+ for(const tab of ['overview','growth','study','membership','reports','health']){
+  await page.locator('#tab-'+tab).click();
+  assert.equal(await page.locator('#view-'+tab).isVisible(),true);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Admin dashboard overflow at '+width+'px in '+tab);
+ }
+}
+await page.locator('#tab-study').click();
+assert.match(await page.locator('#exam-activity').innerText(),/NEET-PG/);
+await page.locator('#tab-reports').click();
+assert.match(await page.locator('#rows').innerText(),/Synthetic Student/);
+await page.locator('#account-filter').selectOption('Plus');
+assert.equal(await page.locator('#export').isDisabled(),true);
+assert.match(await page.locator('#rows').innerText(),/No matching activity/);
+await page.setViewportSize({width:360,height:740});
+assert.deepEqual(errors,[]);
+console.log('PASS: Admin Intelligence responsive sections, real fixture analytics and report filtering');
 // Production regression: optional analytics must not prevent a guest from
 // opening sign-in or an authenticated student from returning to study.
 usageModuleUnavailable=true;

@@ -29,4 +29,18 @@ function validRange(from,to){
  const days=(Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000;
  return days>=0&&days<=29;
 }
-module.exports={PAGE_KEYS,EXAMS,istDayKey,validDay,validPage,mergeActivity,validRange,safeCount};
+// Aggregate only existing signed-in heartbeat records; no new tracking.
+function summarizeDays(days,recordsByDay){
+ const visits=new Map();
+ const daily=days.map((date,i)=>{
+  let activeUsers=0;const hourly=Array(24).fill(0);
+  for(const [uid,record] of Object.entries(recordsByDay[i]||{})){
+   if(!record||!Number.isFinite(record.lastSeen))continue;
+   activeUsers++;visits.set(uid,(visits.get(uid)||0)+1);
+   for(let h=0;h<24;h++)hourly[h]+=safeCount(record.hourly?.[String(h).padStart(2,'0')]);
+  }
+  return {date,activeUsers,hourly};
+ });
+ return {daily,returningUsers:[...visits.values()].filter(n=>n>=2).length};
+}
+module.exports={PAGE_KEYS,EXAMS,istDayKey,validDay,validPage,mergeActivity,validRange,safeCount,summarizeDays};

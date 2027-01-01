@@ -87,18 +87,32 @@ test('admin usage module starts, verifies admin access and renders its dashboard
   assert.equal(checked.status,0,checked.stderr);
  }finally{await rm(temp,{recursive:true,force:true});}
  const fixture={summary:{users:1,active:1,newRegistrations:1,attempts:2,correct:1},from:'2027-01-01',to:'2027-01-01',hourly:Array(24).fill(0),users:[{name:'Test <Student>',email:'test@example.test',account:'Free',firstSeen:1,lastSeen:2,page:'qbank',attempts:2,correct:1,activeMinutes:3}]};
- function start(admin,fail=false){
-  const fields=new Map(),document={body:{innerHTML:''},getElementById(id){if(!fields.has(id))fields.set(id,{value:'',textContent:'',innerHTML:'',disabled:false});return fields.get(id);}};
+ function start(admin,fail=false,enhanced=false){
+  const fields=new Map(),document={body:{innerHTML:''},getElementById(id){if(!fields.has(id))fields.set(id,{value:'',textContent:'',innerHTML:'',disabled:false,setAttribute(){}});return fields.get(id);}};
   const auth={currentUser:{admin}};let calls=0,verify,verifyError;
   const run=new Function('document','initializeApp','getAuth','onAuthStateChanged','getFunctions','httpsCallable','isAdminUser',script.replace(/^import .*;$/gm,''));
-  run(document,()=>({}),()=>auth,(_auth,cb,error)=>{verify=cb;verifyError=error;},()=>({}),(_functions,name)=>{assert.equal(name,'getAdminUsageDashboard');return async range=>{calls++;assert.match(range.from,/^\d{4}-\d{2}-\d{2}$/);assert.match(range.to,/^\d{4}-\d{2}-\d{2}$/);if(fail)throw Error('Dashboard unavailable');return {data:fixture};};},u=>u?.admin===true);
+  run(document,()=>({}),()=>auth,(_auth,cb,error)=>{verify=cb;verifyError=error;},()=>({}),(_functions,name)=>{assert.equal(name,'getAdminUsageDashboard');return async range=>{calls++;assert.match(range.from,/^\d{4}-\d{2}-\d{2}$/);assert.match(range.to,/^\d{4}-\d{2}-\d{2}$/);if(fail)throw Error('Dashboard unavailable');return {data:enhanced?{...fixture,analytics:{daily:[{date:"2027-01-01",activeUsers:1,newActiveAccounts:1,hourly:Array(24).fill(1)}],returningUsers:0,examTotals:{"neet-pg":{attempts:2,correct:1}}}}:fixture};};},u=>u?.admin===true);
   return {document,verify,verifyError,auth,calls:()=>calls};
  }
  const allowed=start(true);allowed.verify(allowed.auth.currentUser);await flush();
  assert.equal(allowed.calls(),1);
- assert.equal(allowed.document.getElementById('users').textContent,1);
+ assert.equal(allowed.document.getElementById('users').textContent,'1');
  assert.match(allowed.document.getElementById('rows').innerHTML,/Test &lt;Student&gt;/);
  assert.match(allowed.document.getElementById('rows').innerHTML,/>QBank</);
+ assert.equal(allowed.document.getElementById('analytics-health').textContent,'Backend update required');
+ const enhanced=start(true,false,true);enhanced.verify(enhanced.auth.currentUser);await flush();
+ assert.equal(enhanced.document.getElementById('analytics-health').textContent,'Available');
+ assert.match(enhanced.document.getElementById('exam-activity').innerHTML,/NEET-PG/);
+ assert.match(enhanced.document.getElementById('exam-accuracy').innerHTML,/50%/);
+ assert.match(enhanced.document.getElementById('heatmap').innerHTML,/2027-01-01/);
+ enhanced.document.getElementById('account-filter').value='Plus';
+ enhanced.document.getElementById('account-filter').onchange();
+ assert.equal(enhanced.document.getElementById('export').disabled,true);
+ assert.match(enhanced.document.getElementById('rows').innerHTML,/No matching activity/);
+ enhanced.document.getElementById('tab-growth').onclick();
+ assert.equal(enhanced.document.getElementById('view-overview').hidden,true);
+ assert.equal(enhanced.document.getElementById('view-growth').hidden,false);
+
  const denied=start(false);denied.verify(denied.auth.currentUser);await flush();
  assert.equal(denied.calls(),0);assert.match(denied.document.body.innerHTML,/Administrator access required/);
  const unavailable=start(true,true);unavailable.verify(unavailable.auth.currentUser);await flush();
@@ -106,4 +120,21 @@ test('admin usage module starts, verifies admin access and renders its dashboard
  assert.match(unavailable.document.getElementById('rows').innerHTML,/Try Refresh/);
  const verifyFailed=start(true);verifyFailed.verifyError(Error('Network unavailable'));
  assert.equal(verifyFailed.calls(),0);assert.match(verifyFailed.document.getElementById('rows').innerHTML,/could not be verified/);
+});
+
+test('isolated usage preparation ships exactly two callables without configuration secrets',async()=>{
+ const temp=await mkdtemp(join(tmpdir(),'medpyq-usage-only-'));
+ try{
+  const script=new URL('./usage-prepare.mjs',import.meta.url);
+  const prepare=spawnSync(process.execPath,[script.pathname,temp],{encoding:'utf8'});
+  assert.equal(prepare.status,0,prepare.stderr);
+  const code=await readFile(join(temp,'functions','index.js'),'utf8');
+  assert.deepEqual([...code.matchAll(/^exports\.(\w+)\s*=/gm)].map(m=>m[1]),['recordUsageActivity','getAdminUsageDashboard']);
+  assert.doesNotMatch(code,/defineSecret|MEDPYQ_PAPER_AI_KEY|RAZORPAY/);
+  assert.match(code,/isPaymentAdmin\(request.auth\)/);
+  assert.match(code,/summarizeDays/);
+  const check=spawnSync(process.execPath,['--check',join(temp,'functions','index.js')],{encoding:'utf8'});
+  assert.equal(check.status,0,check.stderr);
+  assert.equal(spawnSync(process.execPath,[script.pathname,temp],{encoding:'utf8'}).status,1);
+ }finally{await rm(temp,{recursive:true,force:true});}
 });
