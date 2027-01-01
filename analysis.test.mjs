@@ -31,7 +31,7 @@ test('dashboard renders six tabs and selected view controls under simulated DOM'
  mountAnalysis({container,uid:'u',exam:'neet-pg',solved:{anatomy:{N1:{correct:false,timestamp:now}}},index,bookmarks:{},tracking:{},history:[{title:'Example',correct:1,wrong:1,score:3,maxScore:8,timestamp:now}],preferences:{},current:()=>true,pro:true,historyCard:r=>r,read:async()=>null,write:async()=>{},openRecall:()=>{},openSubject:(...a)=>calls.push(a),openQuiz:()=>{},compareExams:async()=>[]});
  function click(label){const m=[...container.innerHTML.matchAll(/<button[^>]*data-action="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g)].find(x=>x[2].replace(/<[^>]*>/g,'').trim()===label);assert.ok(m,label);container.onclick({target:{closest:()=>({dataset:{action:m[1]}})}});}
  for(const [tab,heading] of [['Overview','Recommended next steps'],['Subjects','Chapter / topic detail'],['Tests','Test history'],['Revision','Mistake patterns'],['High Yield','Recurring PYQ concepts'],['Activity','Study activity']]){click(tab);assert.ok(container.innerHTML.includes(heading),tab);}
- click('Subjects');click('Incorrect');click('Open incorrect');assert.deepEqual(calls.at(-1),['anatomy','incorrect',false]);assert.ok(appended.length);
+ click('Subjects');assert.ok(container.innerHTML.includes('an-sort-popover'));click('Subject name');assert.match(container.innerHTML,/Sort subjects: Subject name/);click('Incorrect');click('Open incorrect');assert.deepEqual(calls.at(-1),['anatomy','incorrect',false]);assert.ok(appended.length);
 });
 
 

@@ -10,7 +10,7 @@
     <meta content='black-translucent' name='apple-mobile-web-app-status-bar-style'/>
     <meta content='#0f2b52' name='theme-color'/>
 
-    <link rel="stylesheet" href="analysis-dashboard.css?v=20270101-analytics2">
+    <link rel="stylesheet" href="analysis-dashboard.css?v=20270101-analysis3">
     <title>MedPYQ | NEET PG, INI-CET, FMGE &amp; UPSC CMS PYQs</title>
     <meta name="description" content="Prepare for medical exams with MedPYQ: subject-wise previous year questions, practice tests and revision tools for NEET PG, INI-CET, FMGE and UPSC CMS.">
     <link rel="canonical" href="https://medpyq.com/">
@@ -1090,13 +1090,13 @@ body.account-open{overflow:hidden}
     </div>
     <div class="screen" id="view-performance">
         <div class="analytics-wrap">
-            <h2>Analytics</h2>
+            <h2>Analysis</h2>
             <p class="analytics-intro">Your QBank progress, tests, revision and study activity.</p>
             
             <div id="performance-list">
                 <div style="text-align:center; padding:40px; color:#94a3b8; background:white; border-radius:12px;">
                     <i class="fas fa-chart-pie" style="font-size:3rem; margin-bottom:15px; opacity:0.5;"></i><br>
-                    Authenticating and securely fetching analytics...
+                    Loading your study analysis…
                 </div>
             </div>
         </div>
@@ -1113,7 +1113,7 @@ body.account-open{overflow:hidden}
         <div class="nav-item active" onclick="switchTab('home', this)"><i class="fas fa-home"></i><span>Home</span></div>
         <div class="nav-item" onclick="switchTab('qbank', this)"><i class="fas fa-layer-group"></i><span>QBank</span></div>
         <div class="nav-item" onclick="switchTab('tests', this)"><i class="fas fa-clipboard-check"></i><span>Tests</span></div>
-        <div class="nav-item" onclick="switchTab('performance', this)"><i class="fas fa-chart-line"></i><span>Analytics</span></div>
+        <div class="nav-item" onclick="switchTab('performance', this)"><i class="fas fa-chart-line"></i><span>Analysis</span></div>
     </div>
     <div id="admin-fab" onclick="document.getElementById('admin-modal-overlay').style.display='flex'">
         <i class="fas fa-cog"></i><span id="payment-admin-badge" hidden style="position:absolute;right:-3px;top:-3px;background:#fbbf24;color:#172554;border-radius:999px;font-size:11px;padding:4px 7px;font-weight:800"></span>
@@ -1994,7 +1994,7 @@ body.account-open{overflow:hidden}
                     openSubject:(sub,status,drill)=>{if(!visible())return;if(window.isUserPro!==true){window.navigateToSubject(sub);return;}location.href='viewer.html?'+new URLSearchParams({exam:examKey,subject:sub,analysisStatus:status,...(drill?{analysisDrill:'1'}:{})});},
                     openQuiz:mode=>{window.openCustomQuizModal();const select=document.getElementById('cq-mode');if(select&&[...select.options].some(o=>o.value===mode)){select.value=mode;window.refreshMedpyqSelects?.();}}
                 });
-            }catch(e){console.debug('Analytics unavailable',e);if(current())container.innerHTML='<div class="analytics-empty">Unable to load analytics. Reopen this tab to retry.</div>';}
+            }catch(e){console.debug('Analytics unavailable',e);if(current())container.innerHTML='<div class="analytics-empty">Unable to load analysis. Reopen this tab to retry.</div>';}
         };
 
         window.loadDueFlashcards = async function() {
