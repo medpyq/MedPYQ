@@ -444,7 +444,7 @@ exports.getAdminUsageDashboard=onCall({region:'us-central1',minInstances:0,maxIn
   const g=grant.val(),plus=g?.enabled===true&&g.email===email.toLowerCase()&&Number.isFinite(g.expiresAt)&&g.expiresAt>now;
   return {uid,name:account.displayName||email.split('@')[0]||'Student',email,account:plus?'Plus':paid?'Pro':'Free',firstSeen:record.firstSeen,lastSeen:record.lastSeen,page:record.page,attempts,correct,activeMinutes:Math.round((record.activeMs||0)/60000),createdAt:Date.parse(account.metadata.creationTime)||0};
  }));
- const list=users.filter(Boolean),attempts=list.reduce((n,u)=>n+u.attempts,0),correct=list.reduce((n,u)=>n+u.correct,0);
+ const list=users.filter(Boolean),attempts=list.reduce((n,u)=>n+u.attempts,0),correct=list.reduce((n,u)=>n+u.correct,0),active=[...combined.values()].filter(u=>now-u.lastSeen<=600000).length;
  let newRegistrations=0;try{let token;do{const batch=await getAuth().listUsers(1000,token);newRegistrations+=batch.users.filter(u=>{const t=Date.parse(u.metadata.creationTime);return t&&usageCore.istDayKey(t)>=from&&usageCore.istDayKey(t)<=to;}).length;token=batch.pageToken;}while(token);}catch(error){console.warn('Registration count unavailable',error.code||error.message);}
- return {from,to,summary:{users:list.length,active:list.filter(u=>now-u.lastSeen<=600000).length,newRegistrations,attempts,correct},hourly,users:list.map(({uid,...u})=>u)};
+ return {from,to,summary:{users:combined.size,active,newRegistrations,attempts,correct,listedUsers:list.length},hourly,users:list.map(({uid,...u})=>u)};
 });
