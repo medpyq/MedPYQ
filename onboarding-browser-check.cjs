@@ -6,7 +6,7 @@ require('node:child_process').execFileSync(process.execPath,['--test','growth-sh
 const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.MEDPYQ_CHROMIUM?{executablePath:process.env.MEDPYQ_CHROMIUM}:{})});
 const ctx=await browser.newContext({viewport:{width:360,height:740}});
 const page=await ctx.newPage();
-const errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
+const errors=[],requests=[];let usageModuleUnavailable=false;page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
 await page.addInitScript(()=>{Object.defineProperty(Notification,'permission',{value:'denied'});window.__reads=[];window.__writes={};});
 const authStub=`
 const current=()=>{try{return JSON.parse(localStorage.getItem('fakeUser'))}catch{return null}};
@@ -37,6 +37,7 @@ export const orderByKey=()=>null,orderByChild=()=>null,equalTo=()=>null,startAt=
 `;
 await page.route('**/*',async route=>{
  const u=new URL(route.request().url());
+ if(u.hostname==='medpyq.test'&&u.pathname==='/usage-client.mjs'&&usageModuleUnavailable)return route.fulfill({status:404,body:'',contentType:'text/javascript'});
  if(u.hostname==='medpyq.test'){let p=path.join(root,u.pathname==='/'?'index.html':u.pathname.slice(1));if(fs.existsSync(p)&&fs.statSync(p).isFile())return route.fulfill({body:fs.readFileSync(p),contentType:p.endsWith('.mjs')||p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':p.endsWith('.png')?'image/png':p.endsWith('.ico')?'image/x-icon':'text/html'});return route.fulfill({status:404,body:''})}
  // The real app uses Font Awesome CDN CSS for icon geometry. Keep the offline
  // fixture clickable without downloading any third-party assets.
@@ -295,6 +296,25 @@ assert.equal(await page.locator('#subjects .subject').count(),1);
 assert.equal(await page.getByRole('button',{name:'Pathology',exact:true}).isVisible(),true);
 assert.equal(await page.evaluate(()=>window.__reads.some(p=>p.startsWith('question_banks/'))),false);
 assert.deepEqual(errors,[]);
+// Production regression: optional analytics must not prevent a guest from
+// opening sign-in or an authenticated student from returning to study.
+usageModuleUnavailable=true;
+await page.evaluate(()=>localStorage.removeItem('fakeUser'));
+await page.goto('https://medpyq.test/');
+await page.waitForFunction(()=>window.authApp&&window.isUserPro===false);
+assert.equal(await page.locator('#view-home').isVisible(),true);
+await page.getByRole('button',{name:'Account / sign in'}).click();
+await page.getByRole('heading',{name:'Welcome back'}).waitFor();
+await page.locator('#auth-email').fill('free@example.com');
+await page.locator('#auth-pass').fill('not-a-real-password');
+const usageFailure=page.waitForResponse(r=>new URL(r.url()).pathname==='/usage-client.mjs'&&r.status()===404);
+await page.getByRole('button',{name:'Sign In',exact:true}).click();
+await usageFailure;
+await page.waitForFunction(()=>window.authApp&&window.isUserPro===false&&!document.body.hasAttribute('data-auth-gate'));
+assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('fakeUser'))?.uid),'free');
+assert.equal(await page.locator('#view-home').isVisible(),true);
+assert.deepEqual(errors,[]);
+console.log('PASS: optional usage module missing; sign-in and study remain available');
 console.log('PASS: guest exploration and dismissible login, no guest private reads/writes, free/paid walkthrough, profile save, checkout prefill and edits, logout; no script errors');
 await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

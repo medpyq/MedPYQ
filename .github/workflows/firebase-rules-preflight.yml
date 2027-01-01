@@ -16,6 +16,8 @@ on:
       - 'test-engine.html'
       - 'admin-free-access.html'
       - 'hosting-prepare.mjs'
+      - 'hosting-combined-release.test.mjs'
+      - 'hosting-usage.test.mjs'
       - 'functions/payment-core*'
       - 'paper-studio*'
       - 'studio-catalog.mjs'
@@ -41,6 +43,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - run: node hosting-prepare.mjs && node --test hosting-combined-release.test.mjs hosting-usage.test.mjs
       - run: node --check functions/index.js && node --check functions/usage-core.cjs && node --check usage-client.mjs
       - run: node --test onboarding.test.mjs functions/payment-core.test.cjs functions/usage-core.test.cjs protected-papers.test.mjs
       - run: node import-core.test.mjs && node paper-studio.test.mjs && node --test functions/paper-studio.test.cjs

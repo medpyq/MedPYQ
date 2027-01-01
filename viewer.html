@@ -818,7 +818,6 @@
     <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
     <script type="module">
         import {snapshotCorrectionPatch} from './free-access.mjs';
-        import {createUsageReporter} from './usage-client.mjs';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getDatabase, ref, get, set, update, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
@@ -878,7 +877,24 @@
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
-        const usageReporter=createUsageReporter(app,auth);
+        // Activity tracking is optional. A missing module or SDK must not block study or sign-in.
+        let usageReporterPromise;
+        let usageGeneration=0;
+        const loadUsageReporter=()=>usageReporterPromise??=import('./usage-client.mjs')
+            .then(({createUsageReporter})=>createUsageReporter(app,auth))
+            .catch(error=>{console.warn('Usage tracking unavailable',error?.code||error?.message||'unknown');return null;});
+        const withUsageReporter=(method,page)=>{
+            const uid=auth.currentUser?.uid,generation=usageGeneration;
+            if(!uid)return;
+            void loadUsageReporter().then(reporter=>{
+                if(auth.currentUser?.uid===uid&&usageGeneration===generation)return reporter?.[method](page);
+            }).catch(error=>console.warn('Usage tracking unavailable',error?.code||error?.message||'unknown'));
+        };
+        const usageReporter={
+            start:page=>{usageGeneration++;withUsageReporter('start',page);},
+            send:page=>withUsageReporter('send',page),
+            stop:()=>{usageGeneration++;if(usageReporterPromise)void usageReporterPromise.then(reporter=>reporter?.stop()).catch(error=>console.warn('Usage tracking unavailable',error?.code||error?.message||'unknown'));}
+        };
         const db = getDatabase(app);
 
         // --- SECURITY CONSTANTS ---
