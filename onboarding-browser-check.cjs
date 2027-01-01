@@ -194,7 +194,7 @@ await page.waitForFunction(()=>window.authApp&&window.isUserPro===false&&!docume
 assert.equal(await page.locator('#view-home').isVisible(),true);
 assert.equal(await page.locator('#auth-overlay').isVisible(),false);
 await page.getByRole('button',{name:'Account / sign in'}).click();
-await page.getByRole('heading',{name:'Sign in to continue'}).waitFor();
+await page.getByRole('heading',{name:'Welcome back'}).waitFor();
 await page.locator('#auth-email').fill('paid@example.com');await page.locator('#auth-pass').fill('not-a-real-password');await page.getByRole('button',{name:'Sign In',exact:true}).click();
 await page.locator('#medpyq-tour[open]').waitFor();assert.equal(await page.evaluate(()=>window.isUserPro),true);
 assert.equal(await page.locator('#medpyq-tour').evaluate(el=>el.getBoundingClientRect().width<=innerWidth),true);
