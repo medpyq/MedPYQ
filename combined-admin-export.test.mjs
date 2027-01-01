@@ -10,6 +10,7 @@ test('requires verified MedPYQ admin, active owner, combined mode and loaded dat
 });
 test('command shortcuts are case insensitive',()=>{
  assert.equal(normalizeExportCommand('777PANKAJ'),'copy');assert.equal(normalizeExportCommand('777 Calm'),'json');assert.equal(normalizeExportCommand('777call'),'json');assert.equal(normalizeExportCommand('777Print'),'print');assert.equal(normalizeExportCommand('777 PRINT'),'print');assert.equal(normalizeExportCommand('wrong'),null);
+ assert.equal(normalizeExportCommand('Outline'),'copy');assert.equal(normalizeExportCommand('Structured'),'json');assert.equal(normalizeExportCommand('Study Sheet'),'print');assert.equal(normalizeExportCommand('study-sheet'),'print');
 });
 const theory={q:'DGT1',uid:'PROF_A',kind:'Theory',stem:'Theory stem',source:'prof:deoghar',year:'AIIMS Deoghar',explanation:'theory answer',privateNote:'never export',img:'https://example.com/x.webp'};
 const mcq={q:'DGT1',uid:'PROF_B',kind:'MCQ',stem:'MCQ stem',options:['option A','option B'],ans_key:'B',source:'prof:delhi',year:'AIIMS Delhi',explanation:'MCQ explanation'};
@@ -51,3 +52,5 @@ test('print CSS specifies requested A4 duplex layout, typography and nonprinting
  assert.match(PRINT_CSS,/font-size:8.3pt;line-height:1.12/);
  assert.match(PRINT_CSS,/@media print\{[^\n]*\.print-controls\{display:none!important\}/);
 });
+
+test('study sheet images use compact aspect-preserving bounds',()=>{assert.match(PRINT_CSS,/img\{[^}]*width:auto;height:auto;max-width:min\(100%, 46mm\);max-height:36mm;object-fit:contain/);});

@@ -143,6 +143,13 @@ await page.evaluate(()=>window.replayMedpyqTour());await page.locator('#medpyq-t
 await page.getByRole('button',{name:'Account / sign in'}).click();
 await page.locator('#edit-personal:enabled').waitFor();
 assert.equal(await page.locator('#auth-box-content').evaluate(el=>Math.abs(el.getBoundingClientRect().width-innerWidth)<2&&Math.abs(el.getBoundingClientRect().height-innerHeight)<2),true);
+await page.setViewportSize({width:1200,height:800});
+const tabletProfile=await page.locator('#auth-box-content').evaluate(el=>{
+ const profile=el.getBoundingClientRect(),personal=el.querySelector('#edit-personal').closest('.account-card').getBoundingClientRect(),education=el.querySelector('#edit-study').closest('.account-card').getBoundingClientRect();
+ return {wide:profile.width>=innerWidth*.95,columns:Math.abs(personal.top-education.top)<2&&education.left>personal.right,overflow:el.scrollWidth>el.clientWidth+1};
+});
+assert.deepEqual(tabletProfile,{wide:true,columns:true,overflow:false});
+await page.setViewportSize({width:360,height:740});
 await page.locator('#edit-personal').click();
 await page.locator('#profile-save:enabled').waitFor();
 await page.locator('#profile-name').fill('Test Student');
@@ -316,5 +323,28 @@ assert.equal(await page.locator('#view-home').isVisible(),true);
 assert.deepEqual(errors,[]);
 console.log('PASS: optional usage module missing; sign-in and study remain available');
 console.log('PASS: guest exploration and dismissible login, no guest private reads/writes, free/paid walkthrough, profile save, checkout prefill and edits, logout; no script errors');
+// Render the actual deck header with its production stylesheet, independent of auth.
+const layoutPage=await ctx.newPage();
+const viewerSource=fs.readFileSync(path.join(root,'viewer.html'),'utf8');
+const viewerStyles=[...viewerSource.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(m=>m[1]).join('\n');
+const header=viewerSource.match(/<div class='ud-header'>[\s\S]*?(?=<div id='combined-deck-notice')/)[0];
+for(const width of [360,1200]){
+ await layoutPage.setViewportSize({width,height:800});
+ await layoutPage.setContent('<style>'+viewerStyles+'</style>'+header);
+ await layoutPage.locator('#combined-back').evaluate(el=>el.hidden=false);
+ const layout=await layoutPage.locator('.ud-header').evaluate(el=>{
+  const back=el.querySelector('#combined-back').getBoundingClientRect(),filter=el.querySelector('[aria-label="Filters"]').getBoundingClientRect(),title=el.querySelector('.ud-header-center').getBoundingClientRect(),right=el.querySelector('.ud-header-end').getBoundingClientRect();
+  return {gap:filter.left-back.right,overlap:filter.right>title.left||title.right>right.left,overflow:el.scrollWidth>el.clientWidth+1};
+ });
+ assert.ok(layout.gap>=0&&layout.gap<=8);assert.equal(layout.overlap,false);assert.equal(layout.overflow,false);
+}
+const {PRINT_CSS}=await import('./combined-admin-export.mjs');
+await layoutPage.setContent('<style>'+PRINT_CSS+'</style><div class="questions"><div class="question"><img alt="Synthetic diagram" src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%271000%27 height=%27500%27%3E%3C/svg%3E"></div></div>');
+await layoutPage.locator('img').evaluate(el=>el.decode());
+const dimensions=await layoutPage.locator('img').evaluate(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height}));
+assert.ok(dimensions.width>0&&dimensions.width<=46*96/25.4+1&&dimensions.height<=36*96/25.4+1);
+assert.ok(Math.abs(dimensions.width/dimensions.height-2)<.02);
+await layoutPage.close();
+console.log('PASS: tablet profile, grouped deck controls and compact print image dimensions');
 await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

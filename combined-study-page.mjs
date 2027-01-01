@@ -6,7 +6,7 @@ import {isAdminUser,isSharedStudyAdmin,loadPlusGrant,plusEmailKey,hasPlusGrant} 
 import {questionGroups,countPairs,migrateChapters,natural} from './curriculum-core.mjs';
 import {renderChapterPicker,syncParents,refreshCounts,examQuestions} from './curriculum-ui.mjs';
 import {COLLEGES,EXAM_LABELS,SUBJECT_LABELS,sourceLabel,filterQuestions} from './combined-study.mjs';
-import {selectionURL,validSelection,viewerId} from './combined-selection.mjs';
+import {selectionURL,validSelection,viewerId,resumeSelectionDetail} from './combined-selection.mjs';
 import {createCombinedAdapter} from './combined-native-adapter.mjs?v=20261226-2';
 const app=initializeApp({apiKey:'AIzaSyAp8tKgVyc6PC-yt0Nv4nOOtH8B8jCaSYE',authDomain:'medpyq-elearning.firebaseapp.com',projectId:'medpyq-elearning',databaseURL:'https://medpyq-elearning-default-rtdb.firebaseio.com'}),auth=getAuth(app),db=getDatabase(app);
 const $=id=>document.getElementById(id),read=async(path)=>(await get(ref(db,path))).val();
@@ -29,7 +29,7 @@ function renderSubjects(){
 }
 function renderResume(){
  const saved=validSelection(resume?.selection);$('resume-card').hidden=!saved;
- if(saved){$('resume-title').textContent=SUBJECT_LABELS[saved.subject];$('resume-detail').textContent=saved.chapters.length?saved.chapters.slice(0,2).join(' · '):saved.sources.map(sourceLabel).join(' · ');}
+ if(saved){$('resume-title').textContent=SUBJECT_LABELS[saved.subject];$('resume-detail').textContent=resumeSelectionDetail(saved);}
 }
 function showHome(){
  $('workspace').hidden=true;$('home').hidden=false;renderResume();
