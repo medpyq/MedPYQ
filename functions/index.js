@@ -422,7 +422,7 @@ exports.getAdminUsageDashboard=onCall({region:'us-central1',minInstances:0,maxIn
   for(const [uid,record] of Object.entries(records)){
    if(!record||!Number.isFinite(record.lastSeen))continue;
    const old=combined.get(uid);
-   const next={firstSeen:Math.min(old?.firstSeen??record.firstSeen??record.lastSeen,record.firstSeen??record.lastSeen),lastSeen:Math.max(old?.lastSeen??0,record.lastSeen),page:!old||record.lastSeen>=old.lastSeen?usageCore.validPage(record.page):old.page,sessions:(old?.sessions||0)+(Number.isSafeInteger(record.sessions)?record.sessions:0)};
+   const next={firstSeen:Math.min(old?.firstSeen??record.firstSeen??record.lastSeen,record.firstSeen??record.lastSeen),lastSeen:Math.max(old?.lastSeen??0,record.lastSeen),page:!old||record.lastSeen>=old.lastSeen?usageCore.validPage(record.page):old.page,sessions:(old?.sessions||0)+(Number.isSafeInteger(record.sessions)?record.sessions:0),activeMs:(old?.activeMs||0)+(Number.isSafeInteger(record.activeMs)?record.activeMs:0)};
    combined.set(uid,next);
    for(let h=0;h<24;h++)hourly[h]+=Number.isSafeInteger(record.hourly?.[String(h).padStart(2,'0')])?record.hourly[String(h).padStart(2,'0')]:0;
   }
@@ -440,9 +440,9 @@ exports.getAdminUsageDashboard=onCall({region:'us-central1',minInstances:0,maxIn
   for(const snap of dailyReads){const daily=snap.val()||{};for(const day of days){const row=daily[day];if(row){attempts+=usageCore.safeCount(row.attempts);correct+=Math.min(usageCore.safeCount(row.correct),usageCore.safeCount(row.attempts));}}}
   const paid=access.val()==='pro'&&Number.isFinite(expiry.val())&&expiry.val()>now;
   const g=grant.val(),plus=g?.enabled===true&&g.email===email.toLowerCase()&&Number.isFinite(g.expiresAt)&&g.expiresAt>now;
-  return {uid,name:account.displayName||email.split('@')[0]||'Student',email,account:plus?'Plus':paid?'Pro':'Free',firstSeen:record.firstSeen,lastSeen:record.lastSeen,page:record.page,attempts,correct,createdAt:Date.parse(account.metadata.creationTime)||0};
+  return {uid,name:account.displayName||email.split('@')[0]||'Student',email,account:plus?'Plus':paid?'Pro':'Free',firstSeen:record.firstSeen,lastSeen:record.lastSeen,page:record.page,attempts,correct,activeMinutes:Math.round((record.activeMs||0)/60000),createdAt:Date.parse(account.metadata.creationTime)||0};
  }));
  const list=users.filter(Boolean),attempts=list.reduce((n,u)=>n+u.attempts,0),correct=list.reduce((n,u)=>n+u.correct,0);
- const newRegistrations=list.filter(u=>u.createdAt&&usageCore.istDayKey(u.createdAt)>=from&&usageCore.istDayKey(u.createdAt)<=to).length;
+ let newRegistrations=0;try{let token;do{const batch=await getAuth().listUsers(1000,token);newRegistrations+=batch.users.filter(u=>{const t=Date.parse(u.metadata.creationTime);return t&&usageCore.istDayKey(t)>=from&&usageCore.istDayKey(t)<=to;}).length;token=batch.pageToken;}while(token);}catch(error){console.warn('Registration count unavailable',error.code||error.message);}
  return {from,to,summary:{users:list.length,active:list.filter(u=>now-u.lastSeen<=600000).length,newRegistrations,attempts,correct},hourly,users:list.map(({uid,...u})=>u)};
 });
