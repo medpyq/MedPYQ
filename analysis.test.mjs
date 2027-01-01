@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {summarize,SUBJECTS,nextAttempt,nextDay,activity,dayKey,recurringConcepts,topicGroups,unitGroups,targetPace,testMetrics,reviewDrill} from './analysis-core.mjs';
+import {summarize,SUBJECTS,nextAttempt,nextDay,activity,dayKey,recurringConcepts,topicGroups,unitGroups,targetPace,testMetrics,reviewDrill,weeklyAccuracy,subjectEvidence} from './analysis-core.mjs';
 import {trackAnswer,trackRecall,makeTestTracking,summarizeTest} from './analysis-tracking.mjs';
 const now=Date.parse('2026-12-29T08:00:00Z'),row=(uid,paper='2025')=>({uid,q:uid,key:uid,year_paper:paper});
 const idx=rows=>({version:1,builtAt:now,count:rows.length,entries:rows});
@@ -29,7 +29,22 @@ test('dashboard renders six tabs and selected view controls under simulated DOM'
  index.anatomy=idx([row('N1')]);
  const calls=[];
  mountAnalysis({container,uid:'u',exam:'neet-pg',solved:{anatomy:{N1:{correct:false,timestamp:now}}},index,bookmarks:{},tracking:{},history:[{title:'Example',correct:1,wrong:1,score:3,maxScore:8,timestamp:now}],preferences:{},current:()=>true,pro:true,historyCard:r=>r,read:async()=>null,write:async()=>{},openRecall:()=>{},openSubject:(...a)=>calls.push(a),openQuiz:()=>{},compareExams:async()=>[]});
- function click(label){const m=[...container.innerHTML.matchAll(/<button[^>]*data-action="([^"]+)"[^>]*>([^<]+)<\/button>/g)].find(x=>x[2]===label);assert.ok(m,label);container.onclick({target:{closest:()=>({dataset:{action:m[1]}})}});}
- for(const [tab,heading] of [['Overview','Recommended next steps'],['QBank','Chapter / topic detail'],['Tests','Test history'],['Revision','Mistake patterns'],['High Yield','Recurring PYQ concepts'],['Activity','Study activity']]){click(tab);assert.ok(container.innerHTML.includes(heading),tab);}
- click('QBank');click('Incorrect');click('Open incorrect');assert.deepEqual(calls.at(-1),['anatomy','incorrect',false]);assert.ok(appended.length);
+ function click(label){const m=[...container.innerHTML.matchAll(/<button[^>]*data-action="([^"]+)"[^>]*>([\s\S]*?)<\/button>/g)].find(x=>x[2].replace(/<[^>]*>/g,'').trim()===label);assert.ok(m,label);container.onclick({target:{closest:()=>({dataset:{action:m[1]}})}});}
+ for(const [tab,heading] of [['Overview','Recommended next steps'],['Subjects','Chapter / topic detail'],['Tests','Test history'],['Revision','Mistake patterns'],['High Yield','Recurring PYQ concepts'],['Activity','Study activity']]){click(tab);assert.ok(container.innerHTML.includes(heading),tab);}
+ click('Subjects');click('Incorrect');click('Open incorrect');assert.deepEqual(calls.at(-1),['anatomy','incorrect',false]);assert.ok(appended.length);
+});
+
+
+test('weekly trend does not invent accuracy or compare small samples',()=>{
+ const rows=Array.from({length:42},(_,i)=>({day:new Date(Date.UTC(2026,10,1+i)).toISOString().slice(0,10),attempts:i>=28?2:0,correct:i>=35?2:i>=28?1:0}));
+ const t=weeklyAccuracy(rows);assert.equal(t.series.length,6);assert.equal(t.series[0].accuracy,null);assert.equal(t.change,50);assert.equal(t.series.at(-1).attempts,14);
+ assert.equal(weeklyAccuracy(rows.map((v,i)=>i>=35?{...v,attempts:1,correct:1}:v)).change,null);
+ assert.equal(weeklyAccuracy([]).change,null);
+});
+test('subject evidence labels use actual saved attempt counts, not estimated mastery',()=>{
+ assert.equal(subjectEvidence({attempted:0,accuracy:null}).label,'Not attempted');
+ assert.equal(subjectEvidence({attempted:5,accuracy:100}).label,'Limited data');
+ assert.equal(subjectEvidence({attempted:20,accuracy:50}).tone,'review');
+ assert.equal(subjectEvidence({attempted:20,accuracy:70}).tone,'developing');
+ assert.equal(subjectEvidence({attempted:20,accuracy:90}).tone,'strong');
 });

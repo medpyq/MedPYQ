@@ -214,12 +214,23 @@ assert.equal(await page.evaluate(()=>window.__reads.some(p=>p==='question_banks/
 await page.locator('.nav-item').filter({hasText:'Tests'}).click();
 await page.getByRole('button',{name:'Start test',exact:true}).first().waitFor();
 assert.equal(await page.getByRole('button',{name:'Unlock with Pro',exact:true}).count(),0);
-await page.locator('.nav-item').filter({hasText:'Analysis'}).click();
+await page.locator('.nav-item').filter({hasText:'Analytics'}).click();
 await page.getByRole('heading',{name:'Recommended next steps'}).waitFor();
 assert.match(await page.locator('#performance-list .an-metric').filter({hasText:'Unique attempted'}).innerText(),/Unique attempted\s*3/);
-await page.locator('#performance-list').getByRole('button',{name:'QBank',exact:true}).click();
+assert.equal(await page.locator('#performance-list .an-ring').count(),2);
+assert.equal(await page.locator('#performance-list .an-trend-col').count(),6);
+for(const width of [360,1200]){
+ await page.setViewportSize({width,height:800});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Analytics layout overflow at '+width);
+}
+await page.setViewportSize({width:360,height:740});
+
+await page.locator('#performance-list').getByRole('button',{name:'Subjects',exact:true}).click();
 await page.getByRole('heading',{name:'Subjects',exact:true}).waitFor();
 assert.match(await page.locator('#performance-list').innerText(),/Limited data/);
+await page.locator('[data-field="subject-order"]').selectOption('name');
+assert.equal(await page.locator('[data-field="subject-order"]').inputValue(),'name');
+
 await page.locator('#performance-list').getByRole('button',{name:'Tests',exact:true}).click();
 await page.getByRole('heading',{name:'Test history'}).waitFor();
 assert.match(await page.locator('.analytics-history').innerText(),/3 \/ 800/);
