@@ -2056,7 +2056,7 @@ body.account-open{overflow:hidden}
             document.getElementById('home-pro-banner').hidden=!!user;
             if(user){updateSidebarDisplay(user.displayName||user.email.split('@')[0],'Member','Checking membership');}
             watchAdminPayments(user);
-            if(user)usageReporter.start();else usageReporter.stop();
+            if(user)usageReporter.start('home');else usageReporter.stop();
             reads.clear(); performanceRequest++;
             qotdLoadedKey=null;qotdRequest++;window.qotdData=null;window.qotdAnswered=false;
             window.isUserPro = null;
