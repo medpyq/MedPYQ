@@ -297,7 +297,7 @@ await page.goto('https://medpyq.test/combined-study.html');
 await page.getByRole('heading',{name:'One subject. Multiple exams.'}).waitFor();
 assert.equal(await page.locator('#subjects .subject').count(),19);
 assert.equal(await page.locator('#resume-title').innerText(),'Anatomy');
-assert.match(await page.locator('#resume-detail').innerText(),/Upper limb/);
+assert.equal(await page.locator('#resume-detail').innerText(),'1 chapter selected');
 await page.getByRole('searchbox',{name:'Search combined study subjects'}).fill('pathology');
 assert.equal(await page.locator('#subjects .subject').count(),1);
 assert.equal(await page.getByRole('button',{name:'Pathology',exact:true}).isVisible(),true);
