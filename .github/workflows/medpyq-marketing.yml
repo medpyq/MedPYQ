@@ -12,6 +12,9 @@ on:
     paths:
       - 'marketing/**'
       - '.github/workflows/medpyq-marketing.yml'
+      - 'marketing-creative.mjs'
+      - 'marketing-creative.test.mjs'
+      - 'admin-marketing.html'
       - 'approved-quiz.mjs'
       - 'approved-quizzes.json'
       - 'quiz.html'
@@ -39,7 +42,7 @@ jobs:
         with:
           node-version: '22'
       - name: Test campaign
-        run: node --test marketing/run.test.mjs marketing/report.test.mjs
+        run: node --test marketing/run.test.mjs marketing/report.test.mjs marketing-creative.test.mjs
       - name: Install video renderer
         run: |
           if ! command -v ffmpeg >/dev/null || [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf ]; then
