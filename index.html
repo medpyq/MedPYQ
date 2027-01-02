@@ -247,6 +247,19 @@
     }
     #admin-fab:hover:where(:not(.medpyq-touch-input *)) { transform: scale(1.1); }
 
+
+    /* Admin Controls: keep the red launcher, organize existing tools in a responsive workspace. */
+    #admin-fab{border:0;font:inherit;font-size:24px}
+    #admin-modal-overlay{padding:12px;text-align:left}
+    #admin-modal-overlay .admin-workspace{width:min(100%,880px);max-width:880px;max-height:calc(100dvh - 24px);overflow:auto;padding:0;border-radius:20px;overscroll-behavior:contain;background:#f4f6fa;text-align:left}
+    .admin-head{position:sticky;top:0;z-index:2;background:#102b52;color:white;padding:18px 20px;display:flex;align-items:center;gap:12px;border-radius:20px 20px 0 0}
+    .admin-head h2{color:white!important;font-size:1.3rem!important;margin:0!important}.admin-head p{color:#cbd7e7!important;font-size:.82rem!important;margin:4px 0 0!important}.admin-head .admin-close{margin-left:auto;flex:none;border:1px solid #ffffff42;background:#ffffff15;color:white;border-radius:10px;width:44px;height:44px;font-size:24px;cursor:pointer}
+    .admin-body{padding:16px 20px 24px}.admin-search{display:flex;align-items:center;gap:10px;background:white;border:1px solid #dbe3ed;border-radius:12px;padding:0 13px;margin-bottom:16px;color:#60748d}.admin-search input{width:100%;border:0;background:transparent;min-height:46px;font:inherit;color:#102b52;outline:none}.admin-search:focus-within{outline:2px solid #42628a}
+    .admin-tool-group{margin-bottom:18px}.admin-tool-group h3{font-size:.85rem!important;color:#52647b!important;margin:0 0 9px!important;font-weight:700!important}.admin-tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.admin-tool{display:flex;align-items:flex-start;gap:10px;min-width:0;min-height:76px;padding:13px;background:white;border:1px solid #dbe3ed;border-radius:12px;color:#102b52}.admin-tool i{display:grid;place-items:center;background:#f7eed6;color:#947019;border-radius:9px;width:35px;height:35px;flex:none}.admin-tool strong{display:block;font-size:.92rem;line-height:1.3}.admin-tool small{display:block;font-size:.76rem;color:#617289;line-height:1.35;margin-top:4px}
+    .admin-control-section{background:white;border:1px solid #dbe3ed;border-radius:12px;padding:14px;margin:10px 0;text-align:left}.admin-control-section summary{font-weight:700;color:#102b52;cursor:pointer;min-height:30px}.admin-control-section[open] summary{margin-bottom:10px}.admin-control-section p{margin:6px 0 10px!important}.admin-workspace [hidden]{display:none!important}.admin-workspace a:focus-visible,.admin-workspace button:focus-visible,.admin-workspace summary:focus-visible{outline:2px solid #42628a;outline-offset:2px}
+    .admin-footer{text-align:center;padding:7px 0}.admin-empty{font-size:.9rem;color:#64748b;margin:10px 0}
+    @media(max-width:500px){#admin-modal-overlay{padding:8px;align-items:flex-end}#admin-modal-overlay .admin-workspace{max-height:calc(100dvh - 16px);border-radius:16px}.admin-head{padding:14px;border-radius:16px 16px 0 0}.admin-body{padding:12px}.admin-tool-grid{gap:7px}.admin-tool{padding:10px;gap:7px;min-height:84px;flex-direction:column}.admin-tool i{width:29px;height:29px}.admin-tool strong{font-size:.85rem}.admin-tool small{font-size:.72rem}}
+
     /* --- MODALS & OVERLAYS  --- */
     #offline-overlay, #auth-overlay, #session-conflict-overlay, #reset-success-overlay, #pro-paywall-overlay, #admin-modal-overlay {
         position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.85); z-index: 10000; display: none; align-items: center; justify-content: center; text-align: center; backdrop-filter: blur(8px);
@@ -1115,9 +1128,9 @@ body.account-open{overflow:hidden}
         <div class="nav-item" onclick="switchTab('tests', this)"><i class="fas fa-clipboard-check"></i><span>Tests</span></div>
         <div class="nav-item" onclick="switchTab('performance', this)"><i class="fas fa-chart-line"></i><span>Analysis</span></div>
     </div>
-    <div id="admin-fab" onclick="document.getElementById('admin-modal-overlay').style.display='flex'">
+    <button type="button" id="admin-fab" aria-label="Open Admin Controls" aria-haspopup="dialog" aria-controls="admin-modal-overlay" aria-expanded="false" onclick="window.openAdminControls?.()">
         <i class="fas fa-cog"></i><span id="payment-admin-badge" hidden style="position:absolute;right:-3px;top:-3px;background:#fbbf24;color:#172554;border-radius:999px;font-size:11px;padding:4px 7px;font-weight:800"></span>
-    </div>
+    </button>
     <div id="offline-overlay">
         <div class="modal-card">
             <div class="modal-icon"><i class="fas fa-wifi"></i></div>
@@ -1159,19 +1172,15 @@ body.account-open{overflow:hidden}
             <div onclick="document.getElementById('pro-paywall-overlay').style.display='none'" style="margin-top:20px; color:#94a3b8; cursor:pointer; font-size:0.8rem;">Maybe Later</div>
         </div>
     </div>
-    <div id="admin-modal-overlay">
-        <div class="modal-card" style="max-height:86vh;overflow:auto">
-            <div class="modal-icon" style="background:#fef2f2; color:#dc2626;"><i class="fas fa-file-code"></i></div>
-            <h2 style="color:#0f2b52;">Generate Mock Test</h2>
-            <p><a href="admin-free-access.html" style="font-weight:800;color:#0f2b52">Demo tests & daily questions</a></p>
-            <p><a href="admin-marketing.html" style="font-weight:800;color:#0f2b52">Marketing Centre</a></p>
-            <p><a href="admin-usage.html" style="font-weight:800;color:#0f2b52">Today’s Users &amp; Activity</a></p>
-            <p><a href="admin-payments.html" id="payment-admin-link" style="font-weight:800;color:#0f2b52">Payment approvals</a></p>
-            <button type="button" class="btn-secondary" onclick="window.enablePaymentNotifications()">Enable admin web notifications</button>
-            <p id="payment-notification-status" role="status" style="font-size:.8rem"></p>
-            <p><a href="admin-tags.html" style="font-weight:700;color:#0f2b52;">Global Tag Manager</a></p>
-            <p><a href="admin-importer.html" style="font-weight:700;color:#0f2b52;">Open Admin Paper Studio</a></p>
-            <p>Compile a balanced JSON test file.</p>
+    <div id="admin-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="admin-controls-title">
+        <div class="modal-card admin-workspace">
+            <header class="admin-head"><i class="fas fa-cog" aria-hidden="true"></i><div><h2 id="admin-controls-title">Admin Controls</h2><p>Manage MedPYQ from one place</p></div><button class="admin-close" id="admin-close" type="button" aria-label="Close Admin Controls">×</button></header>
+            <div class="admin-body">
+            <label class="admin-search"><i class="fas fa-search" aria-hidden="true"></i><input id="admin-tool-search" type="search" placeholder="Find a tool…" aria-label="Find an admin tool" autocomplete="off"></label>
+            <section class="admin-tool-group"><h3>Study content</h3><div class="admin-tool-grid"><a class="admin-tool" data-admin-tool href="admin-importer.html"><i class="fas fa-file-import" aria-hidden="true"></i><span><strong>Paper Studio</strong><small>Import and manage exam papers</small></span></a><a class="admin-tool" data-admin-tool href="admin-free-access.html"><i class="fas fa-calendar-check" aria-hidden="true"></i><span><strong>Demo tests & daily questions</strong><small>Manage practice content</small></span></a><a class="admin-tool" data-admin-tool href="admin-tags.html"><i class="fas fa-tags" aria-hidden="true"></i><span><strong>Global Tag Manager</strong><small>Organize question tags</small></span></a><a class="admin-tool" data-admin-tool href="admin-curriculum.html"><i class="fas fa-book" aria-hidden="true"></i><span><strong>Curriculum</strong><small>Manage subjects and chapters</small></span></a><a class="admin-tool" data-admin-tool href="combined-study.html"><i class="fas fa-layer-group" aria-hidden="true"></i><span><strong>Combined Study</strong><small>Open subject-based study and tests</small></span></a></div></section>
+            <section class="admin-tool-group"><h3>Activity & outreach</h3><div class="admin-tool-grid"><a class="admin-tool" data-admin-tool href="admin-usage.html"><i class="fas fa-chart-line" aria-hidden="true"></i><span><strong>Today’s Users &amp; Activity</strong><small>Open activity dashboard</small></span></a><a class="admin-tool" data-admin-tool href="admin-marketing.html"><i class="fas fa-bullhorn" aria-hidden="true"></i><span><strong>Marketing Centre</strong><small>Open campaigns and reports</small></span></a></div></section>
+            <section class="admin-tool-group"><h3>Test & access utilities</h3>
+            <details class="admin-control-section" data-admin-tool data-search="mock test generator exam json download"><summary>Generate mock test JSON</summary>            <p>Compile a balanced JSON test file.</p>
             <div class="auth-input-group">
                 <label class="auth-label">Target Exam</label>
                 <select id="admin-exam-select" class="admin-select">
@@ -1186,7 +1195,8 @@ body.account-open{overflow:hidden}
                 <input type="number" id="admin-num-qs" class="auth-input" value="200" min="10" max="300"/>
             </div>
             <button class="btn-primary" id="btn-generate-test" onclick="window.generateTestJSON()" style="background:#dc2626; margin-bottom: 10px;">Generate & Download</button>
-            <details style="text-align:left;margin:12px 0;padding:12px;border:1px solid #e2e8f0;border-radius:10px">
+</details>
+                        <details class="admin-control-section" data-admin-tool data-search="plus members complimentary access grant revoke check">
                 <summary style="cursor:pointer;font-weight:800;color:#0f2b52;">Plus members</summary>
                 <p id="plus-list-status" role="status" style="font-size:.82rem;color:#64748b"></p><div id="plus-list" style="display:grid;gap:8px;margin:10px 0"></div>
                 <p style="font-size:.82rem">Grant a close friend complimentary Pro and advanced study access until an expiry date. No admin editing or imports.</p>
@@ -1203,13 +1213,21 @@ body.account-open{overflow:hidden}
                 </div>
                 <p id="plus-status" role="status" style="font-size:.8rem;overflow-wrap:anywhere"></p>
             </details>
-            <details style="text-align:left;margin:12px 0;padding:12px;border:1px solid #e2e8f0;border-radius:10px">
+            <details class="admin-control-section" data-admin-tool data-search="fmge paper cache build preview maintenance">
                 <summary style="cursor:pointer;font-weight:800;color:#0f2b52;">FMGE paper cache</summary>
                 <p style="font-size:.82rem">Preview complete papers and build small per-paper Firebase caches. Existing question banks are not changed.</p>
                 <button id="paper-cache-button" class="btn-primary" onclick="window.buildPaperCache()">Preview &amp; build</button>
                 <p id="paper-cache-status" role="status" style="font-size:.8rem;white-space:pre-wrap"></p>
             </details>
-            <button class="btn-secondary" onclick="document.getElementById('admin-modal-overlay').style.display='none'">Close</button>
+
+            </section>
+            <section class="admin-tool-group"><h3>Administration</h3><div class="admin-control-section" data-admin-tool data-search="payment approvals admin notifications">
+            <p><a href="admin-payments.html" id="payment-admin-link" style="font-weight:800;color:#0f2b52">Payment approvals</a></p>
+            <button type="button" class="btn-secondary" onclick="window.enablePaymentNotifications()">Enable admin web notifications</button>
+            <p id="payment-notification-status" role="status" style="font-size:.8rem"></p></div></section>
+            <p id="admin-no-results" class="admin-empty" hidden role="status">No matching tools. Try another keyword.</p>
+            <div class="admin-footer"><button class="btn-secondary" type="button" id="admin-close-bottom">Close Admin Controls</button></div>
+            </div>
         </div>
     </div>
 
@@ -1468,7 +1486,7 @@ body.account-open{overflow:hidden}
             const action=document.getElementById('sidebar-member-action');
             action.dataset.role=role;
             document.getElementById('sidebar-member-label').textContent=role==='Guest'?'Create free account':role==='Free member'?'Upgrade to Pro':role==='Admin'?'Admin dashboard':'Membership';
-            action.onclick=()=>{closeSidebar();if(role==='Guest'){window.authApp?.open();window.authApp?.toggleMode('signup');}else if(role==='Free member')window.openSecureCheckout('premium.html');else if(role==='Admin')document.getElementById('admin-modal-overlay').style.display='flex';else window.authApp?.open();};
+            action.onclick=()=>{closeSidebar();if(role==='Guest'){window.authApp?.open();window.authApp?.toggleMode('signup');}else if(role==='Free member')window.openSecureCheckout('premium.html');else if(role==='Admin')window.openAdminControls?.();else window.authApp?.open();};
         }
         document.addEventListener('DOMContentLoaded', updateExamUI);
     </script>
@@ -1502,6 +1520,38 @@ body.account-open{overflow:hidden}
         };
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
+        const adminOverlay=document.getElementById('admin-modal-overlay'),adminLauncher=document.getElementById('admin-fab'),adminSearch=document.getElementById('admin-tool-search');
+        let adminReturnFocus=null;
+        function filterAdminTools(){
+            const term=adminSearch.value.trim().toLowerCase();let visible=0;
+            for(const tool of adminOverlay.querySelectorAll('[data-admin-tool]')){
+                const match=(tool.dataset.search||tool.textContent).toLowerCase().includes(term);tool.hidden=!match;if(match)visible++;
+            }
+            for(const group of adminOverlay.querySelectorAll('.admin-tool-group'))group.hidden=!Array.from(group.querySelectorAll('[data-admin-tool]')).some(t=>!t.hidden);
+            document.getElementById('admin-no-results').hidden=visible!==0;
+        }
+        window.openAdminControls=()=>{
+            if(!isAdminUser(auth.currentUser)||adminLauncher.style.display!=='flex')return;
+            adminReturnFocus=document.activeElement;adminSearch.value='';filterAdminTools();adminOverlay.style.display='flex';adminLauncher.setAttribute('aria-expanded','true');
+            document.getElementById('admin-close').focus();
+        };
+        window.closeAdminControls=()=>{
+            if(adminOverlay.style.display!=='flex')return;
+            adminOverlay.style.display='none';adminLauncher.setAttribute('aria-expanded','false');
+            if(adminReturnFocus?.isConnected&&adminReturnFocus.getClientRects().length)adminReturnFocus.focus();adminReturnFocus=null;
+        };
+        adminSearch.addEventListener('input',filterAdminTools);
+        for(const id of ['admin-close','admin-close-bottom'])document.getElementById(id).addEventListener('click',window.closeAdminControls);
+        adminOverlay.addEventListener('click',e=>{if(e.target===adminOverlay)window.closeAdminControls();});
+        adminOverlay.addEventListener('keydown',e=>{
+            if(e.key==='Escape'){e.preventDefault();window.closeAdminControls();return;}
+            if(e.key!=='Tab')return;
+            const targets=Array.from(adminOverlay.querySelectorAll('a[href],button,input,select,summary')).filter(x=>!x.disabled&&x.getClientRects().length);
+            if(!targets.length)return;
+            if(e.shiftKey&&document.activeElement===targets[0]){e.preventDefault();targets.at(-1).focus();}
+            else if(!e.shiftKey&&document.activeElement===targets.at(-1)){e.preventDefault();targets[0].focus();}
+        });
+
         // Activity tracking is optional. A missing module or SDK must not block study or sign-in.
         let usageReporterPromise;
         let usageGeneration=0;
@@ -2086,6 +2136,7 @@ body.account-open{overflow:hidden}
             const loginBtn = document.getElementById('paywall-btn-login');
             const payBtn = document.getElementById('paywall-btn-pay');
             const adminFab = document.getElementById('admin-fab');
+            if(!isAdminUser(user)){window.closeAdminControls();adminFab.style.display='none';}
             if (user) {
                 window.currentUserUid = user.uid;
                 window.loadInlineQOTD?.(); 
@@ -2331,7 +2382,7 @@ body.account-open{overflow:hidden}
                 document.body.appendChild(dlAnchor); dlAnchor.click(); dlAnchor.remove();
                 alert(`Successfully generated a ${finalQuestions.length}-question Mock Test!`);
             } catch (e) { console.error(e); alert("Error generating test. Check console."); } 
-            finally { btn.innerText = "Generate & Download"; btn.disabled = false; document.getElementById('admin-modal-overlay').style.display = 'none'; }
+            finally { btn.innerText = "Generate & Download"; btn.disabled = false; window.closeAdminControls(); }
         };
 
         window.openCustomQuizModal = function() {
