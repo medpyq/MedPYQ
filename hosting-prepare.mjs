@@ -60,6 +60,7 @@ const clientFiles = [
   "combined-tests.html",
   "combined-tests.mjs",
   "combined-tests-prompt.mjs",
+  "medpyq-scheduled-shortcut.mjs",
   "combined-study.mjs",
   "contact.html",
   "donate.html",

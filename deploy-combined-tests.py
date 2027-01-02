@@ -3,7 +3,7 @@
 
 Run from the reviewed MedPYQ checkout in an authorized Google Cloud Shell.
 By default preflight performs no production writes. --deploy explicitly
-enables the database rule additions, one callable, and four Hosting files.
+enables the database rule additions, one callable, and five Hosting files.
 Existing live Hosting files are retained by hash; no unrelated code is built.
 """
 import argparse
@@ -97,11 +97,12 @@ def patch_page(page):
     css = '.combined-hero h1{'
     link = '<a class="combined-test-link" href="combined-tests.html" aria-label="Open Combined Study test mode" title="Test mode"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i></a>'
     style = '.combined-hero{position:relative;padding-right:64px}.combined-test-link{position:absolute;top:12px;right:13px;color:#e9c653;border:1px solid #e9c65380;border-radius:10px;display:flex;align-items:center;justify-content:center;width:44px;height:44px;text-decoration:none;font-size:19px}.combined-test-link:focus-visible{outline:2px solid white}'
+    shortcut = "<script type=\"module\" src=\"/medpyq-scheduled-shortcut.mjs?v=2\"></script>"
     if link in page and style in page:
-        return page
+        return page if shortcut in page else page.replace("</body>",shortcut+"</body>",1)
     if page.count(marker) != 1 or page.count(css) != 1 or 'combined-tests.html' in page:
         raise RuntimeError("Live Combined Study markup changed; no automatic overwrite")
-    return page.replace(marker, '<div class="combined-hero">'+link+'<h1>', 1).replace(css, style+css, 1)
+    return page.replace(marker, '<div class="combined-hero">'+link+'<h1>', 1).replace(css, style+css, 1).replace('</body>',shortcut+'</body>',1)
 
 def plan_rules(old):
     result = json.loads(json.dumps(old))
@@ -121,7 +122,7 @@ def main():
     for executable in ["gcloud", "firebase", "npm", "node"]:
         if not shutil.which(executable):
             raise RuntimeError(f"{executable} is unavailable in this Cloud Shell")
-    command("node", "--test", "functions/combined-tests.test.cjs", "combined-tests-prompt.test.mjs", cwd=ROOT)
+    command("node", "--test", "functions/combined-tests.test.cjs", "combined-tests-prompt.test.mjs","medpyq-scheduled-shortcut.test.mjs", cwd=ROOT)
     command("node", "--check", "combined-tests.mjs", cwd=ROOT)
     api(f"projects/{PROJECT}/sites/{SITE}/customDomains/medpyq.com")
     version = live_version()
@@ -140,9 +141,10 @@ def main():
         prefix+"combined-tests.html": (ROOT/"combined-tests.html").read_bytes(),
         prefix+"combined-tests.mjs": (ROOT/"combined-tests.mjs").read_bytes(),
         prefix+"combined-tests-prompt.mjs": (ROOT/"combined-tests-prompt.mjs").read_bytes(),
+        prefix+"medpyq-scheduled-shortcut.mjs": (ROOT/"medpyq-scheduled-shortcut.mjs").read_bytes(),
     }
     print("PREFLIGHT OK: correct custom domain, live version, existing rules, and compatible Combined Study files.")
-    print(f"Preserving {len(files)} current file mappings and existing Hosting configuration; updating only 4 educational paths.")
+    print(f"Preserving {len(files)} current file mappings and existing Hosting configuration; updating only 5 educational paths.")
     if not args.deploy:
         print("No production writes. Re-run with --deploy to proceed.")
         return
