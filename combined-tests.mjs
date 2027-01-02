@@ -17,7 +17,7 @@ async function api(action,data={}){const e=epoch,u=auth.currentUser?.uid;if(!u)t
 const now=()=>Date.now()+offset;
 function state(t){const m=t.meta,a=t.attempt,n=now();return a?.submittedAt?'completed':a?n>=a.deadline?'ended':'in-progress':n<m.startAt?'upcoming':n+m.durationMinutes*60000>m.endAt?'missed':'active';}
 async function run(fn){if(busy)return;busy=true;notice();try{await fn();}catch(e){notice(e.message||'Request failed. Try again.',true);if(view==='admin'&&!$('app').hidden)$('upload-status').scrollIntoView({block:'nearest'});}finally{busy=false;}}
-function renderSubjects(){const host=$('subjects');host.replaceChildren();for(const [id,name] of [['all','All subjects'],...Object.entries(SUBJECT_LABELS)])host.append(button(name,()=>{subject=id;renderSubjects();renderTests();},'subject'+(subject===id?' selected':'')));}
+function renderSubjects(){const host=$('subjects');host.replaceChildren();for(const [id,name] of [['all','All subjects'],...Object.entries(SUBJECT_LABELS)]){const o=el('option',name);o.value=id;host.append(o);}host.value=subject;host.onchange=()=>{subject=host.value;renderTests();};}
 function card(t,compact=false){const m=t.meta,s=state(t),box=el('article',undefined,'test-card'),top=el('div',undefined,'row between');top.append(el('span',m.subjects.map(x=>SUBJECT_LABELS[x]).join(' · '),'muted'),el('span',labels[s],'badge '+s));box.append(top,el('h3',m.title),el('p',fmt(m.startAt)+' · '+m.count+' MCQs · '+m.durationMinutes+' min','muted'));
  const d=el('details');d.append(el('summary','View syllabus'));const ul=el('ul');for(const topic of m.topics)ul.append(el('li',topic));d.append(ul,el('p','Closes '+fmt(m.endAt),'muted'));box.append(d);
  const actions=el('div',undefined,'actions');

@@ -33,6 +33,12 @@ export const httpsCallable=()=>async ({action,change,questionId,reason,test})=>{
   await page.goto('http://127.0.0.1:'+server.address().port+'/combined-tests.html');
   await page.getByRole('button',{name:'Admin test studio'}).waitFor();
   await page.getByText('Upcoming sample',{exact:true}).first().waitFor();
+  assert.equal(await page.locator('#subjects option').count(),4);
+  await page.locator('#subjects').selectOption('medicine');
+  await page.locator('#tests').getByText('No tests match this selection.').waitFor();
+  await page.locator('#subjects').selectOption('surgery');
+  await page.locator('#tests').getByText('Hernia sample',{exact:true}).waitFor();
+  await page.locator('#subjects').selectOption('all');
   await page.getByRole('button',{name:'Admin test studio'}).click();
   await page.locator('#admin-subjects').selectOption('surgery');
   await page.getByRole('button',{name:'Load chapter index'}).click();

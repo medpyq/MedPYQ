@@ -62,7 +62,7 @@ def main():
     if base.live_version()["name"] != name:
         raise RuntimeError("New live release could not be verified.")
     for path, raw in payloads.items():
-        served = base.request(base.DOMAIN+"/"+path.lstrip("/")+"?verify=cbt-v4",authenticated=False,raw=True)
+        served = base.request(base.DOMAIN+"/"+path.lstrip("/")+"?verify=cbt-v5",authenticated=False,raw=True)
         if served != raw:
             raise RuntimeError("Served file differs from the reviewed version: "+path)
     print("DEPLOYMENT SUCCESS: "+base.DOMAIN+"/combined-tests.html")
