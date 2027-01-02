@@ -451,7 +451,7 @@
 #auth-box-content{max-height:calc(100dvh - 32px);overflow:auto}
 #auth-overlay.account-page{background:#f1f5f9;backdrop-filter:none;align-items:stretch;padding:0}
 body.account-open{overflow:hidden}
-#auth-box-content.account-profile{width:100%;max-width:1280px;box-sizing:border-box;height:100dvh;max-height:100dvh;padding:0;text-align:left;border-radius:0;overflow:auto;background:#f1f5f9;box-shadow:none;overscroll-behavior:contain}
+#auth-box-content.account-profile{width:100%;max-width:none;min-width:0;margin:0;border:0;box-sizing:border-box;height:100dvh;max-height:100dvh;padding:0;text-align:left;border-radius:0;overflow:auto;background:#f1f5f9;box-shadow:none;overscroll-behavior:contain}
 .account-nav{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;background:#102b50;color:white;padding:calc(12px + env(safe-area-inset-top,0px)) 18px 12px}
 .account-nav button{border:0;background:transparent;color:white;cursor:pointer;width:40px;height:40px;font-size:1.1rem}
 .account-nav strong{font-size:1.08rem}
@@ -510,7 +510,7 @@ body.account-open{overflow:hidden}
 .account-option[aria-pressed=true]{background:#fff4d0;border-color:#eebb4d;color:#102b50}
 .account-security-action{background:#f1f5f9;border:0;border-radius:9px;min-height:44px;padding:9px;font-weight:700;color:#102b50;cursor:pointer}
 @media(min-width:800px){
- #auth-box-content.account-profile{border-inline:1px solid #e2e8f0}
+ #auth-box-content.account-profile{border-inline:0}
  .account-body{padding:20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:14px}
  .account-card{padding:19px 20px;min-width:0}
  .account-body>.membership,.account-body>.account-menu,.account-body>.account-note,.account-body>.account-status{grid-column:1/-1}
