@@ -104,8 +104,16 @@ def patch(path, source):
             if old in source:
                 source=source.replace(old,new,1)
     if path=="combined-study.html" and 'class="combined-test-link"' in source:
-        if "<script type=\"module\" src=\"/medpyq-scheduled-shortcut.mjs?v=2\"></script>" not in source:
-            source=re.sub(r'</body\s*>',"<script type=\"module\" src=\"/medpyq-scheduled-shortcut.mjs?v=2\"></script>"+'\n</body>',source,count=1,flags=re.I)
+        old_link = '<a class="combined-test-link" href="combined-tests.html" aria-label="Open Combined Study test mode" title="Test mode"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i></a>'
+        button = '<button type="button" class="combined-test-link" style="background:transparent;padding:0;cursor:pointer;touch-action:manipulation" aria-label="Open Test Series with five taps or activations" title="Tap five times to open Test Series"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i></button>'
+        if old_link in source:
+            source=source.replace(old_link,button,1)
+        if button not in source or '<a class="combined-test-link"' in source:
+            raise RuntimeError("Unexpected Combined Study clipboard markup; refusing unsafe patch")
+        source=source.replace('<script type="module" src="/medpyq-scheduled-shortcut.mjs?v=2"></script>',"")
+        shortcut = '<script type="module" src="/medpyq-scheduled-shortcut.mjs?v=3"></script>'
+        if shortcut not in source:
+            source=re.sub(r'</body[\s]*>',shortcut+'\n</body>',source,count=1,flags=re.I)
     if path=="index.html" and ADMIN_SCRIPT not in source:
         source=re.sub(r'</body\s*>',ADMIN_SCRIPT+'\n</body>',source,count=1,flags=re.I)
     return source
