@@ -1,5 +1,8 @@
 {
   "rules": {
+    "combined_test_catalog": {".read": false, ".write": false, ".indexOn": ["startAt"]},
+    "combined_test_definitions": {".read": false, ".write": false},
+    "combined_test_attempts": {".read": false, ".write": false},
     ".read": false,
     ".write": false,
     "question_banks": {

@@ -449,3 +449,6 @@ exports.getAdminUsageDashboard=onCall({region:'us-central1',minInstances:0,maxIn
  const daily=analytics.daily.map(day=>({...day,newActiveAccounts:list.filter(u=>u.createdAt&&usageCore.istDayKey(u.createdAt)===day.date).length}));
  return {from,to,summary:{users:combined.size,active,newRegistrations,attempts,correct,listedUsers:list.length},hourly,analytics:{daily,returningUsers:analytics.returningUsers,examTotals},users:list.map(({uid,...u})=>u)};
 });
+
+// Combined Study: independent scheduled assessments, server-side grading and answer privacy.
+exports.combinedTestApi=require('./combined-tests.cjs').combinedTestApi;
