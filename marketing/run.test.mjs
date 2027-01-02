@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {todayIST,dayIndex,makePost,destinations,bufferInput,queueBuffer,sendTelegram,liveEvent,verifyLiveQuiz,render,campaignDate} from './run.mjs';
+import {todayIST,dayIndex,makePost,destinations,bufferInput,queueBuffer,sendTelegram,liveEvent,verifyLiveQuiz,render,campaignDate,youtubeSchedulingType,deliverDestinations} from './run.mjs';
 import {validatePool,rankQuestions,balanceQuestions,balancedBatch,nextSlots,validPublicExplanation} from '../approved-quiz.mjs';
 // Synthetic fixture only. Never added to the real published pool.
 const q={approved:true,date:'2026-12-31',id:'fixture-1',subject:'anatomy',stem:'Which option is correct in this synthetic test?',options:['Alpha','Bravo','Charlie','Delta'],answer:2,explanation:'Fixture answer explanation; never publish.',appearances:[{exam:'neet-pg',paper:'2025'}]};
@@ -60,3 +60,39 @@ test('destination guard and Buffer queue metadata',async()=>{
  await assert.rejects(queueBuffer({service:'youtube',id:'channel'},post,'asset',{},async()=>({ok:true,json:async()=>({data:{createPost:{message:'secret'}}})})),/declined/);
 });
 if(process.env.RENDER_TEST==='1')test('render fixture video (not a publication)',async()=>render(makePost(q.date,'instagram',pool)));
+
+test('YouTube uses Notify Me by default; automatic override is explicit and other channels remain automatic',async()=>{
+ const post=makePost(q.date,'youtube',pool);
+ assert.equal(youtubeSchedulingType({}),'notification');
+ assert.equal(youtubeSchedulingType({BUFFER_YOUTUBE_SCHEDULING_TYPE:''}),'notification');
+ assert.equal(youtubeSchedulingType({BUFFER_YOUTUBE_SCHEDULING_TYPE:'automatic'}),'automatic');
+ assert.throws(()=>youtubeSchedulingType({BUFFER_YOUTUBE_SCHEDULING_TYPE:'invalid'}));
+ assert.equal(bufferInput('youtube','channel',post,'asset').schedulingType,'notification');
+ assert.equal(bufferInput('instagram','channel',post,'asset').schedulingType,'automatic');
+ assert.equal(bufferInput('facebook','channel',post,'asset').schedulingType,'automatic');
+ for(const [env,expected] of [[{},'notification'],[{BUFFER_YOUTUBE_SCHEDULING_TYPE:'automatic'},'automatic']]){
+  const result=await queueBuffer({service:'youtube',id:'channel'},post,'asset',env,async(_url,opts)=>{
+   const input=JSON.parse(opts.body).variables.input;
+   assert.equal(input.schedulingType,expected);assert.equal(input.mode,'addToQueue');
+   return {ok:true,json:async()=>({data:{createPost:{post:{id:'fixture'}}}})};
+  });
+  assert.equal(result.schedulingType,expected);
+ }
+});
+test('destination failure is isolated, other channels continue and notification is not labeled published',async()=>{
+ const calls=[],logger={log(){},error(){}};
+ const config={buffer:[{service:'youtube',id:'y'},{service:'instagram',id:'i'},{service:'facebook',id:'f'}],telegram:'@medpyq'};
+ const results=await deliverDestinations(config,q.date,{},{
+  logger,postFor:(_date,service)=>makePost(q.date,service,pool),uploadVideo:async()=>{calls.push('upload');return 'asset';},
+  queue:async d=>{calls.push(d.service);if(d.service==='youtube')throw Error('fixture secret');return {schedulingType:'automatic',mode:'addToQueue'};},
+  send:async()=>calls.push('telegram')
+ });
+ assert.deepEqual(calls,['upload','youtube','instagram','facebook','telegram']);
+ assert.deepEqual(results,[{service:'youtube',status:'failed'},{service:'instagram',status:'queued'},{service:'facebook',status:'queued'},{service:'telegram',status:'sent'}]);
+ const notify=await deliverDestinations({buffer:[config.buffer[0]]},q.date,{},{
+  logger,postFor:()=>makePost(q.date,'youtube',pool),uploadVideo:async()=>'asset',queue:async()=>({schedulingType:'notification',mode:'addToQueue'})
+ });assert.deepEqual(notify,[{service:'youtube',status:'notification queued'}]);
+ const uploadFailure=await deliverDestinations(config,q.date,{},{
+  logger,postFor:()=>makePost(q.date,'telegram',pool),uploadVideo:async()=>{throw Error('fixture');},send:async()=>{}
+ });assert.deepEqual(uploadFailure.map(r=>r.status),['failed','failed','failed','sent']);
+});

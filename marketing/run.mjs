@@ -5,6 +5,7 @@ import path from 'node:path';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve('marketing-output');
 import {questionFor,validatePool,paperLabel} from '../approved-quiz.mjs';
+import {creativeLayout,cleanText,captionFor} from '../marketing-creative.mjs';
 const campaign = JSON.parse(await fs.readFile(path.join(root, '../approved-quizzes.json'), 'utf8'));
 validatePool(campaign);
 export const todayIST = (now = new Date()) => new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
@@ -27,7 +28,7 @@ export function makePost(date, channel, pool=campaign) {
  const tip=q.stem+'\n'+q.options.map((o,i)=>String.fromCharCode(65+i)+'. '+o).join('\n');
  const cta=channel==='instagram'||channel==='youtube'?'Open medpyq.com/quiz and choose '+date+' to submit your answer.':'Submit your answer: '+url;
  const source=q.appearances.map(paperLabel).join(' • ');
- return {title,tip,action:cta,type:'mcq',source,date,subject:q.subject,text:[source,tip,cta,'Practise previous-year questions with MedPYQ Pro.','#MedPYQ #PYQ #MedicalStudents'].join('\n\n'),poll:{question:(title+' — '+q.stem).length<=300?title+' — '+q.stem:q.stem,options:q.options.map(text=>({text})),correct_option_ids:[q.answer],explanation:q.explanation.length<=200?q.explanation:'Detailed explanation: medpyq.com/quiz (select '+date+').'}};
+ return {title,tip,stem:q.stem,options:q.options,action:cta,type:'mcq',source,date,subject:q.subject,text:captionFor({title,source,subject:q.subject,date,stem:q.stem,options:q.options},channel),poll:{question:(title+' — '+q.stem).length<=300?title+' — '+q.stem:q.stem,options:q.options.map(text=>({text})),correct_option_ids:[q.answer],explanation:q.explanation.length<=200?q.explanation:'Detailed explanation: medpyq.com/quiz (select '+date+').'}};
 }
 export function destinations(env) {
   const buffer = ['instagram','facebook','youtube'].filter(s=>env['BUFFER_'+s.toUpperCase()+'_CHANNEL_ID']).map(s=>({service:s,id:env['BUFFER_'+s.toUpperCase()+'_CHANNEL_ID']}));
@@ -39,40 +40,31 @@ export function destinations(env) {
   if (!buffer.length && !telegram) throw Error('No authorized publishing destinations configured.');
   return {buffer,telegram};
 }
-function wrap(t,n) {
-  return t.split('\n').map(paragraph=>{
-    const lines=[]; let line='';
-    for(const word of paragraph.split(' ').flatMap(w=>w.match(new RegExp('.{1,'+n+'}','gu'))||[])) {
-      if(line && (line+' '+word).length>n) {lines.push(line);line=word;} else line+=(line?' ':'')+word;
-    }
-    if(line) lines.push(line);
-    return lines.join('\n');
-  }).join('\n');
-}
 export const VIDEO_SECONDS=24;
-export async function render(post) {
-  await fs.mkdir(out,{recursive:true});
-  const files={brand:'MedPYQ',label:'PYQ CHALLENGE',title:wrap(post.title,31),tip:wrap(post.tip,37),cta:'Submit at medpyq.com/quiz',foot:'Challenge date: '+post.date};
-  if(files.tip.split('\n').length>18 || files.title.split('\n').length>3) throw Error('Question too long for legible short; skip.');
-  for (const [name,value] of Object.entries(files)) await fs.writeFile(path.join(out,name+'.txt'),value);
+export async function renderCard(post,outputDir=out) {
+  await fs.mkdir(outputDir,{recursive:true});
+  const layout=creativeLayout(post);
   const font='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
   const bold='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
-  const draw=(name,size,y,color,weight=font)=>`drawtext=fontfile=${weight}:textfile=${name}.txt:fontsize=${size}:fontcolor=${color}:x=(w-tw)/2:y=${y}:line_spacing=11:expansion=none`;
-  const filter=[
-    'drawbox=x=70:y=150:w=940:h=1540:color=0x17385e:t=fill',
-    'drawbox=x=122:y=340:w=836:h=5:color=0xefc15b:t=fill',
-    draw('brand',64,190,'0xefc15b',bold),draw('label',31,280,'white',bold),
-    draw('title',40,385,'0xefc15b',bold),
-    draw('tip',files.tip.split('\n').length>15?32:36,555,'0xf1f5f9',font),
-    'drawbox=x=122:y=1480:w=836:h=3:color=0x365575:t=fill',
-    draw('cta',37,1520,'0xefc15b',bold),draw('foot',30,1590,'0xd2deeb',font),
-    'fade=t=in:st=0:d=0.25'
-  ].join(',');
+  const filters=[];
+  for(const [i,item] of layout.items.entries()){
+    const color='0x'+item.color.slice(1);
+    if(item.kind==='box'){filters.push(`drawbox=x=${item.x}:y=${item.y}:w=${item.w}:h=${item.h}:color=${color}:t=fill`);continue;}
+    const name='creative-line-'+i+'.txt';
+    // Render one logical line at a time; drawtext cannot display stray line break glyphs.
+    await fs.writeFile(path.join(outputDir,name),cleanText(item.text),'utf8');
+    filters.push(`drawtext=fontfile=${item.bold?bold:font}:textfile=${name}:fontsize=${item.size}:fontcolor=${color}:x=${item.x}:y=${item.y}:expansion=none`);
+  }
+  const result=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=c=0x0b1d36:s=1080x1920:r=1:d=1','-vf',filters.join(','),'-frames:v','1','-q:v','2','-threads','1','card.jpg'],{cwd:outputDir,stdio:'inherit'});
+  if(result.status!==0)throw Error('Card rendering failed.');
+  return path.join(outputDir,'card.jpg');
+}
+export async function render(post) {
+  await renderCard(post);
+  // Preserve the existing repository-provided audio and video duration; no new music.
   const music=path.join(root,'medpyq-music.mp3');
-  const result=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i',`color=c=0x102747:s=1080x1920:r=25:d=${VIDEO_SECONDS}`,'-i',music,'-vf',filter,'-af','volume=0.85,afade=t=in:st=0:d=0.25,afade=t=out:st=22.7:d=1.3','-c:v','libx264','-threads','2','-preset','fast','-crf','24','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-t',String(VIDEO_SECONDS),'-movflags','+faststart','short.mp4'],{cwd:out,stdio:'inherit'});
-  if(result.status!==0) throw Error('Video rendering failed.');
-  const frame=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-ss','2','-i','short.mp4','-frames:v','1','-threads','1','card.jpg'],{cwd:out,stdio:'inherit'});
-  if(frame.status!==0) throw Error('Card rendering failed.');
+  const result=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-loop','1','-framerate','25','-i','card.jpg','-i',music,'-vf','fade=t=in:st=0:d=0.25','-af','volume=0.85,afade=t=in:st=0:d=0.25,afade=t=out:st=22.7:d=1.3','-c:v','libx264','-threads','2','-preset','fast','-crf','24','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-t',String(VIDEO_SECONDS),'-movflags','+faststart','short.mp4'],{cwd:out,stdio:'inherit'});
+  if(result.status!==0)throw Error('Video rendering failed.');
 }
 async function request(url,options,label,fetcher=fetch) {
   let response;
@@ -93,13 +85,20 @@ async function upload(env) {
   if(!asset.id || asset.status!=='ready' || asset.type!=='video') throw Error('Buffer video not ready; inspect dashboard.');
   return asset.id;
 }
-export function bufferInput(service,id,post,assetId,mode='addToQueue') {
+export function youtubeSchedulingType(env={}) {
+ const mode=env.BUFFER_YOUTUBE_SCHEDULING_TYPE||'notification';
+ if(!['automatic','notification'].includes(mode))throw Error('BUFFER_YOUTUBE_SCHEDULING_TYPE must be automatic or notification.');
+ return mode;
+}
+export function bufferInput(service,id,post,assetId,mode='addToQueue',youtubeType='notification') {
  const metadata=service==='instagram'?{instagram:{type:'reel',shouldShareToFeed:true}}:service==='facebook'?{facebook:{type:'reel'}}:{youtube:{title:(post.title+' | MedPYQ #Shorts').slice(0,100),categoryId:'27',madeForKids:false,isAiGenerated:true}};
- return {channelId:id,text:post.text,schedulingType:'automatic',mode,assets:[{video:{id:assetId}}],metadata};
+ return {channelId:id,text:post.text,schedulingType:service==='youtube'?youtubeSchedulingType({BUFFER_YOUTUBE_SCHEDULING_TYPE:youtubeType}):'automatic',mode,assets:[{video:{id:assetId}}],metadata};
 }
 export async function queueBuffer(destination,post,asset,env,fetcher=fetch) {
-  const data=await graph('mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }',{input:bufferInput(destination.service,destination.id,post,asset,env.GITHUB_EVENT_NAME==='workflow_dispatch'?'shareNow':'addToQueue')},env,fetcher);
+  const input=bufferInput(destination.service,destination.id,post,asset,env.GITHUB_EVENT_NAME==='workflow_dispatch'?'shareNow':'addToQueue',destination.service==='youtube'?youtubeSchedulingType(env):'notification');
+  const data=await graph('mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }',{input},env,fetcher);
   if (!data.createPost?.post?.id) throw Error('Buffer declined '+destination.service+' post; inspect dashboard.');
+  return {service:destination.service,schedulingType:input.schedulingType,mode:input.mode};
 }
 export async function sendTelegram(id,post,env,fetcher=fetch) {
  const endpoint='https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/';
@@ -169,30 +168,39 @@ async function reserveCheck(env) {
   if(clear) await fs.writeFile(path.join(out,'reservation.json'),JSON.stringify({date:state.date,run:env.GITHUB_RUN_ID}));
   else console.log('Date already reserved; skipping to prevent duplicates.');
 }
+// Keep destinations independent and report partial outcomes without retries.
+export async function deliverDestinations({buffer,telegram},date,env,{uploadVideo=upload,queue=queueBuffer,send=sendTelegram,postFor=makePost,logger=console}={}){
+ const results=[];
+ const fail=service=>{results.push({service,status:'failed'});logger.error(service+' delivery failed; check its dashboard before retrying.');};
+ if(buffer.length){
+   let asset;
+   try{asset=await uploadVideo(env);if(!asset)throw Error('No uploaded asset');}catch{for(const d of buffer)fail(d.service);}
+   if(asset)for(const d of buffer){
+     try{const result=await queue(d,postFor(date,d.service),asset,env);
+       const status=result.schedulingType==='notification'?'notification queued':result.mode==='shareNow'?'immediate publishing requested':'queued';
+       results.push({service:d.service,status});logger.log(d.service+' '+status+'.');
+     }catch{fail(d.service);}
+   }
+ }
+ if(telegram){
+   try{await send(telegram,postFor(date,'telegram'),env);results.push({service:'telegram',status:'sent'});logger.log('Telegram sent.');}
+   catch{fail('telegram');}
+ }
+ return results;
+}
 async function publish(env) {
  const state=JSON.parse(await fs.readFile(path.join(out,'state.json'),'utf8'));
  const reservation=JSON.parse(await fs.readFile(path.join(out,'reservation.json'),'utf8'));
  if(!state.live || state.today!==todayIST() || state.date!==campaignDate(env,todayIST()) || reservation.date!==state.date || reservation.run!==env.GITHUB_RUN_ID || env.RESERVATION_CONFIRMED!=='true' || env.MARKETING_ENABLED!=='true' || !liveEvent(env,state.index)) throw Error('No authorized reservation.');
- const {buffer,telegram}=destinations(env);
- let failed=false;
- if(buffer.length) {
-   try {
-     const asset=await upload(env);
-     for(const dest of buffer) {
-       try { await queueBuffer(dest,makePost(state.date,dest.service),asset,env); console.log(dest.service+(env.GITHUB_EVENT_NAME==='workflow_dispatch'?' immediate publishing requested.':' queued.')); }
-       catch(e) {failed=true; console.error(e.message);}
-     }
-   } catch(e) {failed=true;console.error(e.message);}
- }
- if(telegram) {
-   try {await sendTelegram(telegram,makePost(state.date,'telegram'),env);console.log('Telegram sent.');}
-   catch(e) {failed=true;console.error(e.message);}
- }
- if(failed) throw Error('At least one destination failed. Check dashboards before any manual retry.');
+ const configured=destinations(env);
+ const results=await deliverDestinations(configured,state.date,env);
+ if(env.GITHUB_STEP_SUMMARY)await fs.appendFile(env.GITHUB_STEP_SUMMARY,'## Marketing delivery · '+state.date+'\\n\\n| Channel | Outcome |\\n| --- | --- |\\n'+results.map(r=>'| '+r.service+' | '+r.status+' |').join('\\n')+'\\n\\nNotification queued means manual publishing is still required. A failed destination is never retried automatically.\\n');
+ if(results.some(r=>r.status==='failed'))throw Error('At least one destination failed; other results are recorded above. Check dashboards before any manual retry.');
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
  try {const command=process.argv[2]; if(command==='prepare') await prepare(process.env); else if(command==='check') await reserveCheck(process.env); else if(command==='publish') await publish(process.env); else throw Error('Unknown command.');}
  catch(e){console.error(e.message);process.exitCode=1;}
 }
+
 
 
