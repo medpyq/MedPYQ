@@ -98,7 +98,7 @@ def main():
     base.api(f"sites/{base.SITE}/releases","POST",{"message":"MedPYQ public content, mobile polish and admin schedule preview"},versionName=name)
     if base.live_version()["name"]!=name:
         raise RuntimeError("Live release verification failed.")
-    for path in [prefix+"index.html",prefix+"about.html",prefix+"combined-tests.html",prefix+"combined-tests.mjs",*[prefix+x for x in ASSETS]]:
+    for path in [prefix+"index.html",prefix+"about.html",prefix+"combined-study.html",prefix+"combined-tests.html",prefix+"combined-tests.mjs",*[prefix+x for x in ASSETS]]:
         check=base.request(base.DOMAIN+"/"+path.lstrip("/")+"?verify=page-polish-v1",authenticated=False,raw=True)
         if path in payload and check!=payload[path]:
             raise RuntimeError("Served file differs: "+path)

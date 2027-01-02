@@ -662,7 +662,7 @@ body.account-open{overflow:hidden}
             <h1><a href="index.html">MedPYQ</a></h1>
             
             <div class="custom-header-dropdown">
-                <div id="medpyq-exam-selector" class="dropdown-selected" style="touch-action:manipulation" onclick="toggleHeaderDropdown()">
+                <div class="dropdown-selected" onclick="toggleHeaderDropdown()">
                     <span id="header-dropdown-text">NEET-PG</span>
                     <i class="fas fa-chevron-down" style="font-size: 0.7rem;"></i>
                 </div>
@@ -1502,7 +1502,6 @@ body.account-open{overflow:hidden}
         import {storeHandoff,applyCorrection,correctionFor} from './question-sync.mjs';
         import {plusEmailKey,isAdminUser,studyMembership,loadPlusGrant,hasPlusGrant,isSharedStudyAdmin} from './roles.mjs';
         import {istInput,parseIstInput,formatPlusExpiry,grantState,extendPlus,membershipPresentation} from './medpyq-plus-membership.mjs?v=1';
-        import {createLogoTapSequence,canOpenScheduledTests} from './medpyq-scheduled-shortcut.mjs?v=1';
         import {dayKey,validDaily,demoTestId} from './free-access.mjs';
         import {createTour} from './onboarding.mjs?v=3';
         import {buildFmgePaperCache,validateFmgeCache,buildFmgeCatalog,validFmgeCatalog} from './paper-cache.mjs?v=2';
@@ -1657,15 +1656,6 @@ body.account-open{overflow:hidden}
             if(profileTapTimes.length>=5){profileTapTimes=[];window.openCombinedStudy();}
         };
         let accountMembership=null,accountProfileRequest=0;
-        const scheduledExamTaps=createLogoTapSequence(),examSelector=document.getElementById('medpyq-exam-selector');
-        examSelector.addEventListener('click',event=>{
-            // Ordinary clicks retain the built-in exam dropdown. Capture only the eligible fifth tap.
-            if(event.button!==0||event.detail===0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey){scheduledExamTaps.reset();return;}
-            if(scheduledExamTaps.tap(performance.now())&&auth.currentUser&&canOpenScheduledTests(accountMembership)){
-                event.preventDefault();event.stopImmediatePropagation();location.assign('combined-tests.html');
-            }
-        },true);
-        document.addEventListener('visibilitychange',()=>{if(document.hidden)scheduledExamTaps.reset();});
         const accountInertElements=new Set();
         function clearAccountPage(){
             for(const el of accountInertElements)el.inert=false;
