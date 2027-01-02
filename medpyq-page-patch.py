@@ -130,4 +130,7 @@ def patch(path, source):
     if path=="index.html":
         source=once(source,"#auth-box-content.account-profile{width:100%;max-width:1280px;","#auth-box-content.account-profile{width:100%;max-width:none;min-width:0;margin:0;border:0;","full-width account screen")
         source=once(source," #auth-box-content.account-profile{border-inline:1px solid #e2e8f0}"," #auth-box-content.account-profile{border-inline:0}","remove desktop account edge border")
+    if path=="index.html":
+        source=once(source,".sidebar-role-detail{display:inline;color:#cbd5e1}",".sidebar-role-detail{display:inline;color:#cbd5e1}\n.sidebar-role-detail.sidebar-plus-validity{display:block;margin-top:2px;line-height:1.4;overflow-wrap:anywhere}","sidebar Plus expiry on separate aligned line")
+        source=once(source,"desc.textContent=detail?' · '+detail.replace(/^Plus until /,'Until '):'';","if(role==='Plus member'){desc.classList.add('sidebar-plus-validity');desc.textContent=detail?detail.replace(/^Plus until /,'Until '):'';}else desc.textContent=detail?' · '+detail.replace(/^Plus until /,'Until '):'';","align only Plus validity")
     return source

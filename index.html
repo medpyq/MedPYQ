@@ -528,6 +528,7 @@ body.account-open{overflow:hidden}
 .sidebar-header .user-info p{margin:3px 0 0;line-height:1.4;font-size:.76rem;color:#d3e0f0}
 .sidebar-role{display:inline;color:var(--app-gold);font-weight:600}
 .sidebar-role-detail{display:inline;color:#cbd5e1}
+.sidebar-role-detail.sidebar-plus-validity{display:block;margin-top:2px;line-height:1.4;overflow-wrap:anywhere}
 .sidebar-content{overflow:visible;padding:0 16px}
 .sidebar .exam-selector{margin:4px 0 8px;padding:0 0 14px}
 .sidebar .exam-label{font-size:.72rem;letter-spacing:.035em;margin-bottom:7px}
@@ -1487,7 +1488,7 @@ body.account-open{overflow:hidden}
         function updateSidebarDisplay(name,role,detail) {
             document.querySelector('.user-info h3').textContent=name||'Member';
             const sub=document.querySelector('.user-info p'),badge=document.createElement('span'),desc=document.createElement('span');
-            badge.className='sidebar-role';badge.textContent=role;desc.className='sidebar-role-detail';desc.textContent=detail?' · '+detail.replace(/^Plus until /,'Until '):'';
+            badge.className='sidebar-role';badge.textContent=role;desc.className='sidebar-role-detail';if(role==='Plus member'){desc.classList.add('sidebar-plus-validity');desc.textContent=detail?detail.replace(/^Plus until /,'Until '):'';}else desc.textContent=detail?' · '+detail.replace(/^Plus until /,'Until '):'';
             sub.replaceChildren(badge,desc);
             const action=document.getElementById('sidebar-member-action');
             action.dataset.role=role;
