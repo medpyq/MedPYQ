@@ -54,7 +54,7 @@ export const httpsCallable=()=>async ({action,change,questionId,reason,test})=>{
   assert.equal(await page.locator('#test-id').inputValue(),'test-import');
   await page.locator('#rights').check();
   await page.getByRole('button',{name:'Schedule test',exact:true}).click();
-  await page.locator('#upload-status').getByText('Test ID is already used.').waitFor();
+  await page.waitForFunction(()=>document.querySelector('#upload-status').textContent.includes('Test ID is already used.'));
   assert.equal(dialogs.length,1);
   await page.locator('#title').fill('Valid fixture');
   await page.getByRole('button',{name:'Schedule test',exact:true}).click();
@@ -63,6 +63,22 @@ export const httpsCallable=()=>async ({action,change,questionId,reason,test})=>{
   await page.getByRole('button',{name:'Start test'}).click();
   await page.getByText('Practice question',{exact:true}).waitFor();
   assert.equal(await page.getByText('Reviewed explanation').count(),0);
+  assert.equal(await page.locator('#q-number').textContent(),'Question 1 / 1');
+  await page.getByRole('button',{name:'Open question palette'}).click();
+  await page.getByRole('button',{name:'Question 1, Not answered'}).waitFor({state:'visible'});
+  await page.locator('#palette-close').click();
+  assert.equal(await page.locator('#palette-toggle').getAttribute('aria-expanded'),'false');
+  await page.getByRole('button',{name:'Change text size'}).click();
+  assert.equal(await page.locator('#exam').evaluate(n=>n.classList.contains('text-lg')),true);
+
+  await page.getByRole('button',{name:'A. Option one'}).click();
+  await page.waitForFunction(()=>document.querySelector('#exam-status').textContent==='Saved');
+  await page.getByRole('button',{name:'Review & Next',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#cnt-ans-rev').textContent==='1');
+  await page.getByRole('button',{name:'Unmark & Next',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#cnt-ans').textContent==='1');
+  await page.getByRole('button',{name:'Clear',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#cnt-unans').textContent==='1');
   await page.getByRole('button',{name:'A. Option one'}).click();
   await page.waitForFunction(()=>document.querySelector('#exam-status').textContent==='Saved');
   await page.locator('#question select').selectOption('sure');
