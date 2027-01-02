@@ -659,10 +659,10 @@ body.account-open{overflow:hidden}
     <header class="app-header">
         <div class="top-row">
             <i class="fas fa-bars" onclick="openSidebar()"></i>
-            <h1><a id="medpyq-home-logo" href="index.html" style="touch-action:manipulation">MedPYQ</a></h1>
+            <h1><a href="index.html">MedPYQ</a></h1>
             
             <div class="custom-header-dropdown">
-                <div class="dropdown-selected" onclick="toggleHeaderDropdown()">
+                <div id="medpyq-exam-selector" class="dropdown-selected" style="touch-action:manipulation" onclick="toggleHeaderDropdown()">
                     <span id="header-dropdown-text">NEET-PG</span>
                     <i class="fas fa-chevron-down" style="font-size: 0.7rem;"></i>
                 </div>
@@ -1657,18 +1657,15 @@ body.account-open{overflow:hidden}
             if(profileTapTimes.length>=5){profileTapTimes=[];window.openCombinedStudy();}
         };
         let accountMembership=null,accountProfileRequest=0;
-        const scheduledLogoTaps=createLogoTapSequence(),medpyqHomeLogo=document.getElementById('medpyq-home-logo');
-        medpyqHomeLogo.addEventListener('click',event=>{
-            // Ordinary modified clicks keep the normal anchor behavior. Keyboard clicks go home.
-            if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey){scheduledLogoTaps.reset();return;}
-            event.preventDefault();
-            if(event.detail!==0&&scheduledLogoTaps.tap(performance.now())){
-                if(auth.currentUser&&canOpenScheduledTests(accountMembership)){location.assign('combined-tests.html');return;}
-            }else if(event.detail===0)scheduledLogoTaps.reset();
-            if(!document.getElementById('view-home').classList.contains('active'))switchTab('home');
-            else window.scrollTo(0,0);
-        });
-        document.addEventListener('visibilitychange',()=>{if(document.hidden)scheduledLogoTaps.reset();});
+        const scheduledExamTaps=createLogoTapSequence(),examSelector=document.getElementById('medpyq-exam-selector');
+        examSelector.addEventListener('click',event=>{
+            // Ordinary clicks retain the built-in exam dropdown. Capture only the eligible fifth tap.
+            if(event.button!==0||event.detail===0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey){scheduledExamTaps.reset();return;}
+            if(scheduledExamTaps.tap(performance.now())&&auth.currentUser&&canOpenScheduledTests(accountMembership)){
+                event.preventDefault();event.stopImmediatePropagation();location.assign('combined-tests.html');
+            }
+        },true);
+        document.addEventListener('visibilitychange',()=>{if(document.hidden)scheduledExamTaps.reset();});
         const accountInertElements=new Set();
         function clearAccountPage(){
             for(const el of accountInertElements)el.inert=false;

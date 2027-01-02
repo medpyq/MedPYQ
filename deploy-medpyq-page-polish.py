@@ -37,7 +37,7 @@ def resilient_request(url, method="GET", body=None, authenticated=True, raw=Fals
             time.sleep(delay)
 base.request=resilient_request
 ASSETS=("medpyq-page-polish.css","medpyq-admin-test-summary.mjs","medpyq-plus-membership.mjs","medpyq-scheduled-shortcut.mjs")
-REQUIRED=("index.html","about.html","pro.html","neet-pg.html","inicet.html","fmge.html","upsc-cms.html","combined-tests.html")
+REQUIRED=("index.html","about.html","pro.html","neet-pg.html","inicet.html","fmge.html","upsc-cms.html","combined-tests.html","combined-tests.mjs")
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--deploy",action="store_true")
@@ -54,7 +54,7 @@ def main():
     absent=[name for name in REQUIRED if prefix+name not in files]
     if absent:
         raise RuntimeError("Required live pages missing: "+", ".join(absent))
-    names=[name for name in patcher.PAGES if prefix+name in files]
+    names=[name for name in patcher.PAGES if prefix+name in files]+["combined-tests.mjs"]
     def read_and_patch(name):
         source=base.request(base.DOMAIN+"/"+name+"?medpyq=page-polish-v1",authenticated=False,raw=True).decode("utf-8")
         updated=patcher.patch(name,source)
@@ -98,7 +98,7 @@ def main():
     base.api(f"sites/{base.SITE}/releases","POST",{"message":"MedPYQ public content, mobile polish and admin schedule preview"},versionName=name)
     if base.live_version()["name"]!=name:
         raise RuntimeError("Live release verification failed.")
-    for path in [prefix+"index.html",prefix+"about.html",*[prefix+x for x in ASSETS]]:
+    for path in [prefix+"index.html",prefix+"about.html",prefix+"combined-tests.html",prefix+"combined-tests.mjs",*[prefix+x for x in ASSETS]]:
         check=base.request(base.DOMAIN+"/"+path.lstrip("/")+"?verify=page-polish-v1",authenticated=False,raw=True)
         if path in payload and check!=payload[path]:
             raise RuntimeError("Served file differs: "+path)
