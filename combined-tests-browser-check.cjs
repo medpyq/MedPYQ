@@ -20,7 +20,7 @@ export const httpsCallable=()=>async ({action,change,questionId,reason,test})=>{
 };
 `;
 (async()=>{
- const server=createServer(async(req,res)=>{const path=new URL(req.url,'http://localhost').pathname;if(!['/combined-tests.html','/combined-tests.mjs'].includes(path)){res.writeHead(404).end();return;}try{const body=await readFile(join(__dirname,path.slice(1)));res.writeHead(200,{'Content-Type':path.endsWith('.html')?'text/html':'text/javascript'}).end(body);}catch{res.writeHead(404).end();}});
+ const server=createServer(async(req,res)=>{const path=new URL(req.url,'http://localhost').pathname;if(!['/combined-tests.html','/combined-tests.mjs','/combined-tests-prompt.mjs','/unified-curriculum.mjs','/combined-curriculum.json','/profs-curriculum.json'].includes(path)){res.writeHead(404).end();return;}try{const body=await readFile(join(__dirname,path.slice(1)));res.writeHead(200,{'Content-Type':path.endsWith('.html')?'text/html':path.endsWith('.json')?'application/json':'text/javascript'}).end(body);}catch{res.writeHead(404).end();}});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  let browser;
  try{
@@ -28,12 +28,19 @@ export const httpsCallable=()=>async ({action,change,questionId,reason,test})=>{
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('dialog',d=>d.accept());
-  await page.route('https://www.gstatic.com/**',route=>{const url=route.request().url();const body=url.includes('firebase-app.js')?'export const initializeApp=()=>({});':url.includes('firebase-auth.js')?"export const getAuth=()=>({currentUser:{uid:'test'}});export const onAuthStateChanged=(a,cb)=>cb(a.currentUser);":mock;return route.fulfill({status:200,contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body});});
+  await page.route('https://www.gstatic.com/**',route=>{const url=route.request().url();const body=url.includes('firebase-app.js')?'export const initializeApp=()=>({});':url.includes('firebase-auth.js')?"export const getAuth=()=>({currentUser:{uid:'test'}});export const onAuthStateChanged=(a,cb)=>cb(a.currentUser);":url.includes('firebase-database.js')?"export const getDatabase=()=>({});export const ref=()=>({});export const get=async()=>({val:()=>null});":mock;return route.fulfill({status:200,contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body});});
   await page.route('**/combined-study.mjs',route=>route.fulfill({status:200,contentType:'application/javascript',body:"export const SUBJECT_LABELS={surgery:'Surgery',medicine:'Medicine',anatomy:'Anatomy'};"}));
   await page.goto('http://127.0.0.1:'+server.address().port+'/combined-tests.html');
   await page.getByRole('button',{name:'Admin test studio'}).waitFor();
   await page.getByText('Upcoming sample',{exact:true}).first().waitFor();
   await page.getByRole('button',{name:'Admin test studio'}).click();
+  await page.locator('#admin-subjects').selectOption('surgery');
+  await page.getByRole('button',{name:'Load chapter index'}).click();
+  await page.locator('#prompt-chapters input[type=checkbox]').first().waitFor();
+  await page.locator('#prompt-chapters input[type=checkbox]').first().check();
+  await page.getByRole('button',{name:'Copy test-generation prompt'}).click();
+  await page.waitForFunction(()=>document.querySelector('#prompt-output').value.includes('EXACT ALLOCATION'));
+  assert.match(await page.locator('#prompt-output').inputValue(),/MEDPYQ COMBINED STUDY/);
   await page.locator('#json').fill(JSON.stringify({questions:[{id:'q1',subject:'surgery',topic:'Hernia',stem:'Original example',options:['A','B'],correctAnswer:'A',explanation:'Explanation'}]}));
   await page.getByRole('button',{name:'Preview import'}).click();
   await page.getByText('1 questions',{exact:true}).waitFor();

@@ -3,7 +3,7 @@
 
 Run from the reviewed MedPYQ checkout in an authorized Google Cloud Shell.
 By default preflight performs no production writes. --deploy explicitly
-enables the database rule additions, one callable, and three Hosting files.
+enables the database rule additions, one callable, and four Hosting files.
 Existing live Hosting files are retained by hash; no unrelated code is built.
 """
 import argparse
@@ -121,13 +121,13 @@ def main():
     for executable in ["gcloud", "firebase", "npm", "node"]:
         if not shutil.which(executable):
             raise RuntimeError(f"{executable} is unavailable in this Cloud Shell")
-    command("node", "--test", "functions/combined-tests.test.cjs", cwd=ROOT)
+    command("node", "--test", "functions/combined-tests.test.cjs", "combined-tests-prompt.test.mjs", cwd=ROOT)
     command("node", "--check", "combined-tests.mjs", cwd=ROOT)
     api(f"projects/{PROJECT}/sites/{SITE}/customDomains/medpyq.com")
     version = live_version()
     files = list_files(version)
     prefix = "/" if "/combined-study.html" in files else ""
-    if prefix + "combined-study.html" not in files or prefix + "combined-study.mjs" not in files:
+    if any(prefix + name not in files for name in ["combined-study.html","combined-study.mjs","unified-curriculum.mjs","combined-curriculum.json","profs-curriculum.json"]):
         raise RuntimeError("Live Hosting site does not contain the Combined Study module")
     live_html = request(DOMAIN+"/combined-study.html", authenticated=False, raw=True).decode("utf-8")
     live_study = request(DOMAIN+"/combined-study.mjs", authenticated=False, raw=True).decode("utf-8")
@@ -139,9 +139,10 @@ def main():
         prefix+"combined-study.html": patch_page(live_html).encode(),
         prefix+"combined-tests.html": (ROOT/"combined-tests.html").read_bytes(),
         prefix+"combined-tests.mjs": (ROOT/"combined-tests.mjs").read_bytes(),
+        prefix+"combined-tests-prompt.mjs": (ROOT/"combined-tests-prompt.mjs").read_bytes(),
     }
     print("PREFLIGHT OK: correct custom domain, live version, existing rules, and compatible Combined Study files.")
-    print(f"Preserving {len(files)} current file mappings and existing Hosting configuration; updating only 3 educational paths.")
+    print(f"Preserving {len(files)} current file mappings and existing Hosting configuration; updating only 4 educational paths.")
     if not args.deploy:
         print("No production writes. Re-run with --deploy to proceed.")
         return
@@ -206,6 +207,8 @@ def main():
     for path in payloads:
         url = DOMAIN+"/"+path.lstrip("/")
         page = request(url+"?verify=combined-tests",authenticated=False,raw=True)
+        if path.endswith("combined-tests-prompt.mjs") and b"makePrompt" not in page:
+            raise RuntimeError("New prompt module was not served")
         if path.endswith("combined-tests.mjs") and b"combinedTestApi" not in page:
             raise RuntimeError("New test module was not served")
         if path.endswith("combined-study.html") and b"combined-tests.html" not in page:

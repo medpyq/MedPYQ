@@ -18,3 +18,7 @@ The upload template is downloadable from the studio. Questions must belong to a 
 6. Rollback: remove the test-mode link or restore the previous hosting release; preserve the private test/attempt records and deny rules.
 
 No production deployment or real Firebase integration test is implied by these instructions.
+
+## AI prompt builder
+
+In Admin Test Studio, select the intended test subjects, load the Combined Study curriculum, select chapters, set total and image targets, and auto-balance or edit the per-chapter counts. Copy/download the prompt to your chosen AI alongside the authorized Combined Study JSON export. The prompt uses the canonical unified curriculum IDs and chapter indexes, exact subject/topic quotas and the existing server schema, optionally including anonymous relevant completed-test aggregates. Current shared mappings are read with existing administrator access; unavailable mappings are identified as fallback to shipped curriculum. It does not send any data to an AI automatically. Review generated sources, answers and image permissions; import preview reports allocation and image shortfalls, not actual factual verification. Optional generationPlan and generationNotes are review metadata, not stored by the existing server. The release helper now includes combined-tests-prompt.mjs among its four isolated Hosting paths.
