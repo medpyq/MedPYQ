@@ -1203,6 +1203,7 @@ body.account-open{overflow:hidden}
                 <select id="plus-filter" class="auth-input"><option value="all">All members</option><option value="active">Active (including expiring soon)</option><option value="expiring">Expiring within 7 days</option><option value="expired">Expired</option><option value="revoked">Revoked</option></select>
                 <p id="plus-list-status" role="status" style="font-size:.82rem;color:#64748b"></p><div id="plus-list" style="display:grid;gap:8px;margin:10px 0"></div>
                 <p style="font-size:.82rem">Grant complimentary MedPYQ Plus, including advanced study access. No payment or automatic renewal. Only administrators can set or extend access.</p>
+                <p style="font-size:.8rem">A saved grant becomes available when the member signs in with the same verified email. Ask them to use My Account → Verify your email if activation is pending.</p>
                 <label for="plus-email" class="auth-label">Member email</label>
                 <input id="plus-email" type="email" class="auth-input" placeholder="member@example.com" autocomplete="off">
                 <label for="plus-name" class="auth-label" style="margin-top:8px">Member name</label>
@@ -1683,10 +1684,11 @@ body.account-open{overflow:hidden}
                 <div class="account-head"><div class="account-identity">
                     <button type="button" class="account-avatar" aria-label="Profile icon" onclick="window.profileWorldTap()"><i class="fa-solid fa-user" aria-hidden="true"></i></button>
                     <div style="min-width:0"><h2 id="profile-heading">${escapeHTML(user.displayName||(user.email||'Member').split('@')[0])}</h2><p>${since?'Member since '+escapeHTML(since):'MedPYQ member'}</p>
-                    <span class="account-verified"><i class="fa-solid fa-${user.emailVerified?'circle-check':'circle-info'}" aria-hidden="true"></i>${user.emailVerified?'Verified account':'Email verification pending'}</span></div>
+                    <span class="account-verified" id="account-email-verification"><i class="fa-solid fa-${user.emailVerified?'circle-check':'circle-info'}" aria-hidden="true"></i>${user.emailVerified?'Verified account':'Email verification pending'}</span></div>
                 </div></div>
                 <div class="account-body" id="account-dashboard">
                     ${membershipCard(membership)}
+                    <section class="account-card" id="account-verification-card" style="grid-column:1/-1" ${user.emailVerified?'hidden':''}><div class="account-card-heading"><h3>Verify your email</h3></div><p class="account-note">Verify your account email to activate any Plus access granted by your administrator. Existing Pro access is not affected.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="account-security-action" id="account-send-verification">Send verification email</button><button type="button" class="account-security-action" id="account-check-verification">I have verified — refresh access</button></div><p class="account-status" id="account-verification-status" role="status" aria-live="polite"></p></section>
                     <section class="account-card"><div class="account-card-heading"><h3>Personal information</h3><button class="account-edit" id="edit-personal" disabled><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit</button></div><dl class="account-dl">
                     ${detail('user','Full name','profile-summary-name')}${detail('envelope','Email','profile-summary-email')}${detail('phone','Mobile number','profile-summary-phone')}${detail('location-dot','Location','profile-summary-location')}
                     </dl></section>
@@ -1700,6 +1702,9 @@ body.account-open{overflow:hidden}
                     </div><p class="account-note">Contact details are private and prefill checkout. Study details are optional.</p><p id="account-dashboard-status" class="account-status" role="status">Loading your profile…</p>
                 </div><div class="account-sheet" id="account-sheet" hidden><div class="account-sheet-inner" role="dialog" aria-modal="true" aria-labelledby="account-sheet-title" id="account-sheet-inner"></div></div>`;
             container.scrollTop=0;
+            document.getElementById("account-send-verification").onclick=()=>window.authApp.verifyEmail();
+            document.getElementById("account-check-verification").onclick=()=>window.authApp.checkEmail();
+            void syncAccountEmail("auto");
             const current=()=>request===accountProfileRequest&&auth.currentUser?.uid===user.uid&&container.classList.contains('account-profile')&&gateOverlay.style.display==='flex';
             const dashboard=document.getElementById('account-dashboard'),sheet=document.getElementById('account-sheet'),inner=document.getElementById('account-sheet-inner'),dashboardStatus=document.getElementById('account-dashboard-status');
             let profile=normalizeAccountDetails({},user),sheetSerial=0,returnFocus=null;
@@ -1760,7 +1765,7 @@ body.account-open{overflow:hidden}
                     finally{if(active())save.disabled=false;}
                 };
             }
-            document.getElementById('account-security').onclick=()=>{openSheet('Account security',`<div class="account-sheet-content"><p class="account-note">${escapeHTML(user.email||'')}</p>${user.emailVerified?'<p class="account-note">Your email is verified.</p>':'<button type="button" class="account-security-action" id="account-verify">Verify email</button>'}<button type="button" class="account-security-action" id="account-reset">Send password reset email</button><p class="account-status" id="account-security-status" role="status"></p></div>`);document.getElementById('account-verify')?.addEventListener('click',()=>window.authApp.verifyEmail());document.getElementById('account-reset').onclick=async()=>{const status=document.getElementById('account-security-status'),token=sheetSerial;try{await requestPasswordReset(user.email);if(current()&&token===sheetSerial)status.textContent='Check your inbox, Spam or Junk folder for the password reset link.';}catch{if(current()&&token===sheetSerial)status.textContent='Could not send reset email. Please try again.';}};};
+            document.getElementById('account-security').onclick=()=>{openSheet('Account security',`<div class="account-sheet-content"><p class="account-note">${escapeHTML(user.email||'')}</p>${user.emailVerified?'<p class="account-note">Your email is verified.</p>':'<button type="button" class="account-security-action" id="account-verify">Send verification email</button>'}<button type="button" class="account-security-action" id="account-check-access">Refresh email verification &amp; Plus access</button><button type="button" class="account-security-action" id="account-reset">Send password reset email</button><p class="account-status" id="account-security-status" role="status"></p></div>`);document.getElementById('account-verify')?.addEventListener('click',()=>window.authApp.verifyEmail());document.getElementById('account-check-access').onclick=()=>window.authApp.checkEmail();document.getElementById('account-reset').onclick=async()=>{const status=document.getElementById('account-security-status'),token=sheetSerial;try{await requestPasswordReset(user.email);if(current()&&token===sheetSerial)status.textContent='Check your inbox, Spam or Junk folder for the password reset link.';}catch{if(current()&&token===sheetSerial)status.textContent='Could not send reset email. Please try again.';}};};
             document.getElementById('account-signout').onclick=()=>{openSheet('Sign out?',`<div class="account-sheet-content"><p class="account-note">You can sign in again at any time. Your progress and profile will be saved.</p></div>`,`<div class="account-sheet-footer"><button type="button" class="btn-primary" id="confirm-signout">Sign out</button></div>`);document.getElementById('confirm-signout').onclick=()=>window.authApp.logout();};
             refreshSummary();
             try{profile=normalizeAccountDetails((await get(ref(db,accountDetailsPath(user.uid)))).val(),user);}
@@ -1769,6 +1774,55 @@ body.account-open{overflow:hidden}
             const personalButton=document.getElementById('edit-personal'),studyButton=document.getElementById('edit-study');
             personalButton.disabled=false;studyButton.disabled=false;personalButton.onclick=()=>openEditor('personal');studyButton.onclick=()=>openEditor('study');
         }
+        // Refresh Firebase authentication, not an inferred verification flag.
+        let emailSyncJob=null,lastEmailSyncAt=0,lastEmailSyncUid=null,lastVerificationSend=null;
+        function verificationFeedback(message){
+            for(const id of ["account-verification-status","account-security-status","account-dashboard-status"]){
+                const status=document.getElementById(id);if(status)status.textContent=message;
+            }
+        }
+        function refreshVerificationBadge(user){
+            const badge=document.getElementById("account-email-verification");
+            if(badge){badge.replaceChildren();const icon=document.createElement("i");icon.className="fa-solid fa-"+(user.emailVerified?"circle-check":"circle-info");icon.setAttribute("aria-hidden","true");badge.append(icon,user.emailVerified?"Verified account":"Email verification pending");}
+            const panel=document.getElementById("account-verification-card");if(panel)panel.hidden=!!user.emailVerified;
+            const send=document.getElementById("account-verify");if(send)send.hidden=!!user.emailVerified;
+        }
+        async function syncAccountEmail(action="auto"){
+            const user=auth.currentUser,epoch=sessionEpoch;
+            if(!user?.email)return;
+            const current=()=>auth.currentUser?.uid===user.uid&&sessionEpoch===epoch;
+            if(emailSyncJob?.uid===user.uid&&emailSyncJob.epoch===epoch){if(action!=="auto")verificationFeedback("Checking your account. Please wait, then try again if needed.");return emailSyncJob.promise;}
+            if(action==="auto"&&lastEmailSyncUid===user.uid&&Date.now()-lastEmailSyncAt<5000)return;
+            lastEmailSyncUid=user.uid;lastEmailSyncAt=Date.now();
+            const run=async()=>{
+                if(action!=="auto")verificationFeedback("Checking your email and access…");
+                try{
+                    await withDeadline(user.reload(),10000);if(!current())return;
+                    if(user.emailVerified){await withDeadline(user.getIdToken(true),10000);if(!current())return;}
+                    refreshVerificationBadge(user);
+                    if(action==="send"&&!user.emailVerified){
+                        if(lastVerificationSend?.uid===user.uid&&Date.now()-lastVerificationSend.at<60000){verificationFeedback("A verification link was sent recently. Check your inbox or spam, or try again in a minute.");return;}
+                        await sendEmailVerification(user,{url:location.origin+"/index.html?account=1"});if(!current())return;
+                        lastVerificationSend={uid:user.uid,at:Date.now()};
+                        verificationFeedback("Verification email sent. Open the link in your inbox (or spam), return here and tap I have verified.");return;
+                    }
+                    await refreshHomeMembership(user,epoch);if(!current())return;
+                    if(accountMembership){stopHomePlusWatch?.();stopHomePlusWatch=null;watchHomeMembership(user,epoch,accountMembership);}
+                    if(!accountMembership){verificationFeedback("Could not refresh access. Please check your connection and try again.");return;}
+                    if(action!=="auto"||(user.emailVerified&&accountMembership.plus))verificationFeedback(user.emailVerified?(accountMembership.plus?"Email verified. Your Plus access is active.":"Email verified. Membership refreshed. If Plus is still missing, ask your admin to check the grant email and expiry."):"Email not yet verified. Send a verification link and open it to activate any Plus grant.");
+                }catch(error){
+                    if(current()&&action!=="auto")verificationFeedback(error.code==="auth/too-many-requests"?"Too many requests. Wait a little before trying again.":"Unable to check or send verification. Please try again.");
+                }
+            };
+            const job={uid:user.uid,epoch,promise:null};emailSyncJob=job;
+            job.promise=run().finally(()=>{if(emailSyncJob===job)emailSyncJob=null;});return job.promise;
+        }
+        function refreshOnReturn(){
+            const user=auth.currentUser;
+            if(user&&(accountMembership||window.membershipCheckFailed)&&(!user.emailVerified||document.body.classList.contains("account-open")))void syncAccountEmail("auto");
+        }
+        window.addEventListener("focus",refreshOnReturn);
+        document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshOnReturn();});
         window.authApp = {
             mode: 'login',
             emailDraft: '',
@@ -1808,15 +1862,8 @@ body.account-open{overflow:hidden}
                 finally{if(button.isConnected){button.disabled=false;button.textContent='Send reset link';}}
             },
             logout: function() { signOut(auth).then(() => location.reload()); },
-            verifyEmail: async function() {
-                const user=auth.currentUser;if(!user)return;
-                try {
-                    await user.reload();
-                    if(user.emailVerified){await user.getIdToken(true);location.reload();return;}
-                    await sendEmailVerification(user);
-                    alert('Verification email sent. Open the link, then return and tap Verify email again.');
-                } catch(err){alert('Verification failed: '+err.message);}
-            },
+            verifyEmail: async function() { return syncAccountEmail("send"); },
+            checkEmail: async function() { return syncAccountEmail("check"); },
             renderUI: function() {
                 const container = document.getElementById('auth-box-content');
                 if(!container) return;
@@ -2247,6 +2294,9 @@ body.account-open{overflow:hidden}
                     if(Notification.permission==='granted')registerPaymentNotifications(user).catch(err=>console.warn('FCM setup failed',err.message));
                     else if(!isAdminUser(user)&&Notification.permission==='default')Notification.requestPermission().then(value=>{if(value==='granted')return registerPaymentNotifications(user);}).catch(()=>{});
                 }
+                // Reload Firebase verification status on startup; refresh the token before protected membership reads.
+                try{await withDeadline(user.reload(),10000);if(user.emailVerified)await withDeadline(user.getIdToken(true),10000);}catch{/* The verification panel offers a retry. */}
+                if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
                 let membership={admin:false,pro:false,plus:false,grant:null};
                 try{membership=await withDeadline(studyMembership(user,async path=>(await get(ref(db,path))).val()),15000);}
                 catch(err){if(epoch!==sessionEpoch)return;console.error('Membership verification failed',err);window.membershipCheckFailed=true;updateSidebarDisplay(displayName,'Member','Access check unavailable');if(document.getElementById('membership-notice'))window.membershipPending();return;}

@@ -46,6 +46,7 @@ def main():
     base.command("node","--check",ASSETS[2],cwd=ROOT)
     base.command("node","--check",ASSETS[3],cwd=ROOT)
     base.command("node","--test","medpyq-admin-test-summary.test.mjs","medpyq-plus-membership.test.mjs","medpyq-scheduled-shortcut.test.mjs","membership.test.mjs",cwd=ROOT)
+    base.command("node","--test","verification.test.cjs",cwd=ROOT)
     print("Checking Firebase Hosting connection...",flush=True)
     base.api(f"projects/{base.PROJECT}/sites/{base.SITE}/customDomains/medpyq.com")
     version=base.live_version()
