@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Release only reviewed education-page content, shared UI styles and a read-only admin schedule tile."""
 import argparse
-import concurrent.futures
 import gzip
 import hashlib
 import importlib.util
 import pathlib
 import re
 import subprocess
+import socket
+import time
+import urllib.error
+import urllib.parse
 
 ROOT=pathlib.Path(__file__).resolve().parent
 def module(name,file):
@@ -17,6 +20,22 @@ def module(name,file):
     return m
 base=module("host","deploy-admin-controls.py")
 patcher=module("patcher","medpyq-page-patch.py")
+# Retry only read-only requests on transient DNS failures. Never blindly repeat
+# a write/release operation after a transport error.
+_original_request=base.request
+def resilient_request(url, method="GET", body=None, authenticated=True, raw=False):
+    target=urllib.parse.urlsplit(url)
+    for attempt in range(1,5):
+        try:
+            return _original_request(url,method,body,authenticated,raw)
+        except urllib.error.URLError as exc:
+            temporary=isinstance(exc.reason,socket.gaierror) and exc.reason.errno==socket.EAI_AGAIN
+            if method.upper()!="GET" or not temporary or attempt==4:
+                raise RuntimeError(f"{method} {target.hostname}{target.path}: {exc.reason}") from exc
+            delay=attempt*3
+            print(f"Temporary DNS failure at {target.hostname}; retrying read in {delay}s ({attempt}/3).",flush=True)
+            time.sleep(delay)
+base.request=resilient_request
 ASSETS=("medpyq-page-polish.css","medpyq-admin-test-summary.mjs")
 REQUIRED=("index.html","about.html","pro.html","neet-pg.html","inicet.html","fmge.html","upsc-cms.html","combined-tests.html")
 def main():
@@ -25,6 +44,7 @@ def main():
     args=parser.parse_args()
     base.command("node","--check",ASSETS[1],cwd=ROOT)
     base.command("node","--test","medpyq-admin-test-summary.test.mjs",cwd=ROOT)
+    print("Checking Firebase Hosting connection...",flush=True)
     base.api(f"projects/{base.PROJECT}/sites/{base.SITE}/customDomains/medpyq.com")
     version=base.live_version()
     files=base.list_files(version)
@@ -39,8 +59,10 @@ def main():
         if patcher.patch(name,updated)!=updated:
             raise RuntimeError("Patch is not idempotent: "+name)
         return prefix+name,updated.encode(),updated!=source
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-        results=list(pool.map(read_and_patch,names))
+    results=[]
+    for i,name in enumerate(names,1):
+        print(f"Checking page {i}/{len(names)}: {name}",flush=True)
+        results.append(read_and_patch(name))
     payload={path:body for path,body,changed in results if changed}
     payload.update({prefix+name:(ROOT/name).read_bytes() for name in ASSETS})
     if base.live_version()["name"]!=version["name"]:
@@ -56,6 +78,7 @@ def main():
         digest=hashlib.sha256(data).hexdigest()
         files[path]=digest
         compressed[digest]=data
+    print("Creating new Hosting version...",flush=True)
     fresh=base.api(f"sites/{base.SITE}/versions","POST",{"config":version["config"]})
     name=fresh["name"]
     if not re.fullmatch(r"sites/"+base.SITE+r"/versions/[A-Za-z0-9_-]+",name):
