@@ -12,7 +12,7 @@ let attempt=null;
 export const getFunctions=()=>({});
 export const httpsCallable=()=>async ({action,change,questionId,reason,test})=>{
  if(action==='list')return {data:{serverNow:now(),admin:true,tests:[{meta,attempt,status:attempt?.submittedAt?'completed':'active'},{meta:{...meta,id:'future',title:'Upcoming sample',startAt:now()+3600000,endAt:now()+7200000},attempt:null,status:'upcoming'}]}};
- if(action==='publish')return {data:{meta:{title:test.title},serverNow:now()}};
+ if(action==='publish'){if(test.title==='Rejection fixture')throw Error('Test ID is already used.');return {data:{meta:{title:test.title},serverNow:now()}};}
  if(action==='start')attempt={startedAt:now(),deadline:now()+900000,answers:{},submittedAt:null};
  if(action==='answer')attempt.answers[questionId]={...attempt.answers[questionId],...change};
  if(action==='submit'){attempt.submittedAt=now();attempt.result={score:4,maxScore:4,correct:1,incorrect:0,unattempted:0,accuracy:100,changed:0,topicStats:{t_0:{label:'Hernia',correct:1,incorrect:0,unattempted:0}},subjectStats:{surgery:{correct:1,incorrect:0,unattempted:0}},difficultyStats:{moderate:{correct:1,incorrect:0,unattempted:0}},confidenceStats:{sure:{correct:1,incorrect:0,unattempted:0}}};}
@@ -24,10 +24,10 @@ export const httpsCallable=()=>async ({action,change,questionId,reason,test})=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  let browser;
  try{
-  browser=await chromium.launch({headless:true});
+  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];
   page.on('pageerror',e=>errors.push(String(e)));
-  page.on('dialog',d=>d.accept());
+  const dialogs=[];page.on('dialog',d=>{dialogs.push(d.message());d.accept();});
   await page.route('https://www.gstatic.com/**',route=>{const url=route.request().url();const body=url.includes('firebase-app.js')?'export const initializeApp=()=>({});':url.includes('firebase-auth.js')?"export const getAuth=()=>({currentUser:{uid:'test'}});export const onAuthStateChanged=(a,cb)=>cb(a.currentUser);":url.includes('firebase-database.js')?"export const getDatabase=()=>({});export const ref=()=>({});export const get=async()=>({val:()=>null});":mock;return route.fulfill({status:200,contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body});});
   await page.route('**/combined-study.mjs',route=>route.fulfill({status:200,contentType:'application/javascript',body:"export const SUBJECT_LABELS={surgery:'Surgery',medicine:'Medicine',anatomy:'Anatomy'};"}));
   await page.goto('http://127.0.0.1:'+server.address().port+'/combined-tests.html');
@@ -45,6 +45,21 @@ export const httpsCallable=()=>async ({action,change,questionId,reason,test})=>{
   await page.getByRole('button',{name:'Preview import'}).click();
   await page.getByText('1 questions',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Back',exact:true}).click();
+  await page.getByRole('button',{name:'Admin test studio'}).click();
+  const item={id:'q1',subject:'surgery',topic:'Hernia',stem:'Original example',options:['A','B'],correctAnswer:'A',explanation:'Explanation'};
+  const data={testId:'test-import',title:'Rejection fixture',subjects:['surgery'],topics:['Hernia'],startAt:new Date(Date.now()+3600000).toISOString(),endAt:new Date(Date.now()+7200000).toISOString(),durationMinutes:30,marking:{correct:4,incorrect:-1,unattempted:0},totalQuestions:1,questions:[item],generationPlan:[{subject:'surgery',topic:'Hernia',count:1}],imageTarget:10};
+  await page.locator('#json').fill('\x60\x60\x60json\n'+JSON.stringify(data)+'\n\x60\x60\x60');
+  await page.getByRole('button',{name:'Apply JSON details'}).click();
+  await page.getByText(/Optional: you can schedule a text-only test/).waitFor();
+  assert.equal(await page.locator('#test-id').inputValue(),'test-import');
+  await page.locator('#rights').check();
+  await page.getByRole('button',{name:'Schedule test',exact:true}).click();
+  await page.locator('#upload-status').getByText('Test ID is already used.').waitFor();
+  assert.equal(dialogs.length,1);
+  await page.locator('#title').fill('Valid fixture');
+  await page.getByRole('button',{name:'Schedule test',exact:true}).click();
+  await page.getByText('Scheduled Valid fixture successfully.').waitFor();
+  assert.equal(dialogs.length,2);
   await page.getByRole('button',{name:'Start test'}).click();
   await page.getByText('Practice question',{exact:true}).waitFor();
   assert.equal(await page.getByText('Reviewed explanation').count(),0);
