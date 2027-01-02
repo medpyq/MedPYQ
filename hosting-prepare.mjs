@@ -57,6 +57,10 @@ const clientFiles = [
   "combined-study-page.mjs",
   "combined-startup.mjs",
   "combined-study.html",
+  "combined-tests.html",
+  "combined-tests.mjs",
+  "combined-tests-prompt.mjs",
+  "medpyq-scheduled-shortcut.mjs",
   "combined-study.mjs",
   "contact.html",
   "donate.html",
@@ -138,11 +142,11 @@ try{
 for(const file of clientFiles)await copyFile(resolve(root,file),resolve(staged,file));
 // Pin the entire local Combined Study module graph to a single content-derived release.
 // Existing Firebase SDK URLs, data paths and unrelated pages are left unchanged.
-const combinedModules=new Set(['usage-client.mjs','combined-admin-export.mjs','admin-answer-studio.mjs','combined-study-page.mjs','combined-startup.mjs','combined-native-adapter.mjs','combined-selection.mjs','combined-study.mjs','curriculum-core.mjs','curriculum-ui.mjs','unified-curriculum.mjs','roles.mjs','global-tag-core.mjs','study-progress.mjs','question-sync.mjs','app-core.mjs','fmge-ids.mjs']);
+const combinedModules=new Set(['combined-tests-prompt.mjs','combined-tests.mjs','usage-client.mjs','combined-admin-export.mjs','admin-answer-studio.mjs','combined-study-page.mjs','combined-startup.mjs','combined-native-adapter.mjs','combined-selection.mjs','combined-study.mjs','curriculum-core.mjs','curriculum-ui.mjs','unified-curriculum.mjs','roles.mjs','global-tag-core.mjs','study-progress.mjs','question-sync.mjs','app-core.mjs','fmge-ids.mjs']);
 const releaseHash=createHash('sha256');
 for(const name of [...combinedModules].sort())releaseHash.update(name).update(await readFile(resolve(root,name)));
 const release=releaseHash.digest('hex').slice(0,16);
-for(const name of ['combined-study.html','combined-qbank.html','viewer.html',...combinedModules]){
+for(const name of ['combined-study.html','combined-tests.html','combined-qbank.html','viewer.html',...combinedModules]){
  const path=resolve(staged,name),source=await readFile(path,'utf8');
  const pinned=source.replace(/(['"])(\.\/[a-zA-Z0-9_-]+\.mjs)(?:\?[^'"\s]*)?\1/g,(match,quote,relative)=>combinedModules.has(relative.slice(2))?quote+relative+'?v='+release+quote:match);
  if(pinned!==source)await writeFile(path,pinned);

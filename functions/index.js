@@ -399,6 +399,9 @@ exports.publishStudioPaper=onCall(studioOptions,async request=>{
 });
 
 
+// Combined Study: independent scheduled assessments, server-side grading and answer privacy.
+exports.combinedTestApi=require('./combined-tests.cjs').combinedTestApi;
+
 // Admin usage dashboard: authenticated heartbeats only, with a bounded 30-day reporting window.
 exports.recordUsageActivity=onCall({region:'us-central1',minInstances:0,maxInstances:2,memory:'256MiB',timeoutSeconds:15},async request=>{
  if(!request.auth)throw new HttpsError('unauthenticated','Sign in to record app activity.');

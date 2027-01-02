@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><title>Combined Study · Test Series | MedPYQ</title>
+<style>
+:root{--navy:#102b52;--blue:#204a84;--gold:#c5a13e;--bg:#f3f5f8;--line:#dce3ed;--text:#16263c;--muted:#64748b;font:15px system-ui,sans-serif;color:var(--text);background:var(--bg)}
+*{box-sizing:border-box}body{margin:0}header{background:var(--navy);color:white;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:max(14px,env(safe-area-inset-top)) 15px 14px;position:sticky;top:0;z-index:10}header a{color:white;text-decoration:none;font-weight:700}main{max-width:940px;margin:auto;padding:14px 12px 85px}h1{font-size:1.45rem;margin:0 0 6px}h2{font-size:1.12rem;margin:0 0 12px}h3{font-size:1rem;margin:8px 0}p{margin:6px 0 12px;line-height:1.5}.muted,small{color:var(--muted);font-size:.85rem}.hero{background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;padding:20px;border-radius:14px;margin-bottom:14px}.hero p{color:#dbeafe;margin:0}.panel,.test-card{background:white;border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}.test-card h3{font-size:1.06rem}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.between{justify-content:space-between}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}.subject{background:white;color:var(--navy);border:1px solid var(--line);min-height:50px;text-align:left;font-weight:650}.subject.selected{background:#eaf0fc;border-color:#507aaf}.badge{font-size:.78rem;font-weight:700;padding:4px 7px;border-radius:5px;background:#eaf1fc;color:var(--navy)}.badge.active,.correct{background:#dcfce7;color:#166534}.badge.missed,.wrong{background:#fee2e2;color:#991b1b}.badge.upcoming{background:#fef3c7;color:#854d0e}button,input,select,textarea{font:inherit}button,a{touch-action:manipulation}button{border:1px solid var(--navy);border-radius:8px;padding:10px 12px;background:var(--navy);color:white;font-weight:650;cursor:pointer;min-height:42px}button.secondary{background:white;color:var(--navy);border-color:#b8c8da}button:disabled{opacity:.45;cursor:not-allowed}label{display:block;margin:9px 0 5px;font-weight:650}input:not([type=checkbox]),textarea,select{width:100%;padding:9px;border:1px solid #bac9d8;border-radius:8px;background:white;color:var(--text);min-height:42px}textarea{min-height:180px;font:13px ui-monospace,monospace}details{margin:8px 0}summary{cursor:pointer;font-weight:650}ul{padding-left:22px}.notice{padding:10px;background:#eaf2ff;border-radius:8px;white-space:pre-wrap}.error{background:#fee2e2;color:#991b1b}.hidden,[hidden]{display:none!important}.metric{border:1px solid var(--line);border-radius:8px;padding:10px;background:#f8fafc}.metric strong{font-size:1.4rem;display:block}.option{display:block;width:100%;text-align:left;background:white;color:var(--text);border:1px solid #bac9d8;margin:7px 0}.option.selected{border:2px solid #204a84;background:#eaf2ff}.option.correct{background:#dcfce7}.option.wrong{background:#fee2e2}.palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:5px;margin:10px 0}.palette button{min-height:38px;padding:6px 2px;background:#e7edf5;color:var(--navy);border:1px solid transparent}.palette button.answered{background:#ccebd3}.palette button.marked{border-color:#b27b10}.palette button.current{outline:2px solid var(--navy)}.stem{white-space:pre-wrap;line-height:1.65;overflow-wrap:anywhere;font-size:1.06rem}.question-image{max-width:100%;max-height:360px;object-fit:contain;display:block;margin:12px auto}.timer{font:700 1.15rem ui-monospace,monospace}.sticky{position:sticky;bottom:0;background:var(--bg);padding:9px 0;z-index:5}.track{height:9px;border-radius:6px;background:#e2e8f0;overflow:hidden}.fill{height:9px;background:#31805b}.review{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}.actions{display:flex;flex-wrap:wrap;gap:8px}.file-preview{max-height:300px;overflow:auto}.tagline{color:var(--gold);font-weight:700}
+@media(max-width:600px){header{padding-top:max(24px,env(safe-area-inset-top))}.hero{padding:16px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.actions button{flex:1}.panel{padding:12px}}
+.prompt-catalog{max-height:270px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:8px;background:#f8fafc}.prompt-catalog label{display:flex;align-items:flex-start;gap:8px;font-weight:500;margin:0;padding:8px;border-bottom:1px solid var(--line)}.prompt-catalog label:last-child{border:0}.prompt-catalog input{flex:none;margin-top:4px}.prompt-catalog strong{display:block;font-size:.88rem}.prompt-catalog small{display:block}.prompt-plan{max-height:250px;overflow:auto}.prompt-plan-row{display:grid;grid-template-columns:1fr 92px;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.prompt-plan-row label{margin:0;font-size:.85rem}.prompt-plan-row input{min-width:0}.prompt-note{background:#f8f1da;border-radius:8px;padding:10px;color:#735b22;font-size:.85rem}#prompt-output{min-height:180px;resize:vertical}#prompt-studio h3{margin-top:16px}
+
+/* Scheduled test CBT: mirrors MedPYQ's normal Test Engine layout without changing its API. */
+body.cbt-active{overflow:hidden}
+#exam{--cbt-blue:#0f2b52;--cbt-gold:#eebb4d;--cbt-green:#22c55e;--cbt-red:#ef4444;--cbt-purple:#8b5cf6;position:fixed;inset:0;z-index:50;background:#f1f5f9;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;color:#334155}
+#exam button{min-height:42px}
+#exam .cbt-header{position:relative;flex:none;background:var(--cbt-blue);padding:max(10px,env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;box-shadow:0 2px 10px #0002}
+#exam .cbt-title{flex:1;min-width:0;font-size:1.15rem;font-weight:800;overflow-wrap:anywhere}
+#exam .cbt-timer{flex:none;background:#0003;padding:6px 10px;border-radius:8px;white-space:nowrap;font:700 1rem ui-monospace,monospace}
+#exam .cbt-timer.warning{color:#fca5a5}
+#exam .header-controls{display:flex;align-items:center;gap:6px}
+#exam .header-controls button{padding:6px 9px;border:0;background:transparent;color:white;white-space:nowrap}
+#exam .header-controls .btn-submit-test{background:#15803d;font-weight:750}
+#exam .cbt-layout{flex:1;min-height:0;display:flex;overflow:hidden;position:relative}
+#exam .cbt-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:white;border-right:1px solid #e2e8f0}
+#exam .question-header{padding:12px 20px;background:#f8fafc;border-bottom:1px solid #e2e8f0;color:var(--cbt-blue);font-weight:750;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#exam .q-marks{background:#e2e8f0;color:#334155;border-radius:12px;padding:3px 10px;font-size:.8rem;white-space:nowrap}
+#exam .question-content{padding:24px 30px;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;font-size:1.1rem;line-height:1.65}
+#exam .stem{font-size:inherit;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}
+#exam .options-list{display:flex;flex-direction:column;gap:12px;margin:20px 0}
+#exam .option-lbl{display:flex;align-items:flex-start;gap:12px;width:100%;text-align:left;border:2px solid #e2e8f0;background:white;color:#334155;border-radius:12px;padding:14px;font:inherit;line-height:1.5;font-weight:500;overflow-wrap:anywhere}
+#exam .option-lbl.selected{background:#f0f6fc;border-color:var(--cbt-blue)}
+#exam .option-radio{width:19px;height:19px;margin-top:3px;border:2px solid #94a3b8;border-radius:50%;flex:none}
+#exam .selected .option-radio{border:5px solid var(--cbt-blue)}
+#exam .option-key{font-weight:800;flex:none}
+#exam .option-content{flex:1;min-width:0;white-space:pre-wrap}
+#exam .confidence-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.9rem;color:#475569;margin:16px 0 4px}
+#exam .confidence-row select{width:auto;max-width:100%;min-width:155px}
+#exam .cbt-footer{flex:none;padding:12px 20px max(12px,env(safe-area-inset-bottom));background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;gap:10px}
+#exam .footer-group{display:flex;flex:1;gap:8px}
+#exam .footer-group.right{justify-content:flex-end}
+#exam .btn-outline{background:white;color:#64748b;border:2px solid #e2e8f0;font-weight:700}
+#exam .btn-primary{background:var(--cbt-blue);color:white;border-color:var(--cbt-blue);font-weight:700}
+#exam .save-line{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f8fafc;padding:0 20px 5px;font-size:.8rem}
+#exam #exam-status{white-space:pre-wrap;overflow-wrap:anywhere}
+#exam #exam-exit{background:transparent;color:var(--cbt-blue);border:0;padding:4px 0;min-height:32px;font-size:.8rem;text-decoration:underline}
+#exam .cbt-sidebar{width:320px;flex:none;display:flex;flex-direction:column;background:white;min-height:0}
+#exam .palette-header{display:flex;align-items:center;justify-content:space-between;padding:12px 15px;background:#f8fafc;color:var(--cbt-blue);font-weight:800;border-bottom:1px solid #e2e8f0}
+#exam .legend-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:15px;border-bottom:1px solid #e2e8f0;font-size:.78rem;font-weight:600;color:#64748b}
+#exam .legend-item{display:flex;align-items:center;gap:6px}
+#exam .legend-box{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;flex:none;font-weight:750}
+#exam .palette-grid-container{padding:15px;overflow:auto;flex:1}
+#exam .palette-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#exam .palette-btn{aspect-ratio:1;border:0;border-radius:8px;padding:0;min-width:0;font-weight:700}
+#exam .status-ans{background:#15803d;color:white}
+#exam .status-unans{background:#dc2626;color:white}
+#exam .status-notvis{background:#e2e8f0;color:#475569}
+#exam .status-review,#exam .status-ans-review{background:#7c3aed;color:white;position:relative}
+#exam .status-ans-review::after{content:'';position:absolute;bottom:-2px;right:-2px;width:10px;height:10px;background:var(--cbt-green);border:2px solid white;border-radius:50%}
+#exam .palette-btn.active-q{outline:3px solid var(--cbt-gold);outline-offset:2px}
+#exam .mobile-palette-btn,#exam .close-palette-btn,#exam .sidebar-overlay{display:none}
+#exam .q-img{cursor:zoom-in;max-width:100%;max-height:300px;object-fit:contain;display:block;margin:15px auto;border-radius:8px;border:1px solid #e2e8f0}
+#exam .image-zoom{max-width:95vw;max-height:95dvh;border:0;border-radius:12px;padding:10px;background:white}
+#exam .image-zoom img{display:block;max-width:85vw;max-height:78dvh;object-fit:contain;margin:auto}
+#exam .image-zoom::backdrop{background:#000b}
+#exam.text-lg .question-content{font-size:1.25rem}
+#exam.text-xl .question-content{font-size:1.45rem}
+@media(max-width:900px){
+#exam .cbt-header{padding:max(10px,env(safe-area-inset-top)) 12px 10px;gap:6px}
+#exam .cbt-title{font-size:.9rem}
+#exam .cbt-timer{font-size:.88rem;padding:5px 7px}
+#exam .header-controls{gap:3px}
+#exam .header-controls button{padding:5px 7px;font-size:.82rem}
+#exam .mobile-palette-btn,#exam .close-palette-btn{display:block}
+#exam .close-palette-btn{background:transparent;color:var(--cbt-blue);border:0}
+#exam .cbt-sidebar{position:absolute;right:0;top:0;bottom:0;width:85%;max-width:320px;transform:translateX(105%);visibility:hidden;z-index:4;box-shadow:-5px 0 20px #0003;transition:transform .2s ease,visibility .2s}
+#exam .cbt-sidebar.open{transform:none;visibility:visible}
+#exam .sidebar-overlay.open{display:block;position:absolute;inset:0;background:#0007;z-index:3;border:0;border-radius:0;width:100%}
+#exam .question-header{padding:10px 15px}
+#exam .question-content{padding:15px;font-size:1rem}
+#exam .cbt-footer{flex-direction:column;gap:8px;padding:8px 12px max(8px,env(safe-area-inset-bottom))}
+#exam .footer-group{width:100%;justify-content:space-between}
+#exam .footer-group button{flex:1;font-size:.85rem;padding:9px 5px}
+#exam .save-line{padding:0 12px 4px}
+#exam .option-lbl{padding:12px;gap:8px}
+}
+@media(max-width:360px){#exam .cbt-title{font-size:.8rem}#exam .header-controls button{padding:4px 5px}#exam .cbt-timer{font-size:.8rem}}
+@media(prefers-reduced-motion:reduce){#exam .cbt-sidebar{transition:none}}
+</style></head><body><header><a href="combined-study.html">← Study mode</a><strong>Test series</strong><span id="role"></span></header>
+<main><div id="notice" class="notice" role="status">Checking Combined Study access…</div><div id="app" hidden>
+<section id="home"><div class="hero"><div class="row between"><div><div class="tagline">MedPYQ</div><h1>Concept Mastery Tests</h1><p>Scheduled tests · Personal performance</p></div><a href="combined-study.html" style="color:#f4d470;font-size:24px;text-decoration:none" aria-label="Return to study mode" title="Study mode">↔</a></div></div>
+<div class="row between"><h2>My tests</h2><div class="row"><button id="refresh" class="secondary">Refresh</button><button id="admin-open" hidden>Admin test studio</button></div></div>
+<section id="next" aria-label="Upcoming tests"></section><div class="row" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:4px 0 12px"><label for="subjects">Subject<select id="subjects" aria-label="Filter tests by subject"></select></label><label for="filter">Show tests<select id="filter"><option value="all">All tests</option><option value="upcoming">Upcoming</option><option value="active">Active</option><option value="in-progress">In progress</option><option value="completed">Completed</option><option value="ended">Ended — awaiting review</option><option value="missed">Missed</option></select></label></div><section id="tests"></section><section id="history" class="panel" hidden></section></section>
+<section id="admin" hidden><div class="row between"><h1>Admin test studio</h1><button id="admin-back" class="secondary">Back</button></div><p class="muted">Manually schedule original question sets. Dates use Indian Standard Time. Published tests are immutable; a missed test can be copied to a new schedule.</p>
+<div class="panel"><h2>Test details</h2><label>Test ID<input id="test-id" placeholder="surgery-hernia-001"></label><label>Test title<input id="title"></label><label>Subjects (select one or more)<select id="admin-subjects" multiple size="7"></select></label><label>Topics (one per line)<textarea id="topics" style="min-height:90px"></textarea></label><div class="grid"><label>Start (IST)<input id="start" type="datetime-local"></label><label>Close (IST)<input id="end" type="datetime-local"></label><label>Duration (minutes)<input id="duration" type="number" min="1" max="600" value="60"></label><label>Correct marks<input id="correct" type="number" min="0" max="100" step=".25" value="4"></label><label>Incorrect marks<input id="incorrect" type="number" min="-100" max="0" step=".25" value="-1"></label><label>Unattempted marks<input id="unattempted" type="number" min="-100" max="0" step=".25" value="0"></label></div></div>
+<div class="panel" id="prompt-studio"><div class="row between"><h2>AI test prompt builder</h2><span class="badge">Manual generation</span></div><p class="muted">Export your selected PYQs from Combined Study, then give the export and this prompt to your preferred AI. You choose the test schedule and review the returned JSON.</p>
+<div class="actions"><a class="secondary" href="combined-study.html" target="_blank" rel="noopener" style="padding:10px;border:1px solid #b8c8da;border-radius:8px;text-decoration:none">Open Combined Study export</a><button id="prompt-load" class="secondary" type="button">Load chapter index</button></div>
+<p id="prompt-catalog-status" class="muted" role="status">Select subjects above and load the chapter index.</p>
+<label>Find chapters in selected subjects<input id="prompt-search" type="search" placeholder="e.g. Hernia, cardiac failure"></label><div id="prompt-chapters" class="prompt-catalog"></div>
+<div class="grid"><label>Number of questions<input id="prompt-count" type="number" min="1" max="300" value="50"></label><label>Image-based question target<input id="prompt-images" type="number" min="0" max="300" value="7"></label></div>
+<div class="row between"><h3>Question allocation</h3><button id="prompt-balance" class="secondary" type="button">Auto-balance</button></div><div id="prompt-plan" class="prompt-plan"></div><p id="prompt-total" class="muted"></p>
+<label>Focus or mistakes to target (optional)<textarea id="prompt-focus" style="min-height:85px" placeholder="E.g. differentiate clinical findings, avoid confusing investigations, revisit incorrect concepts within selected chapters."></textarea></label>
+<label><input type="checkbox" id="prompt-history"> Include my completed-test topic performance (anonymous aggregate only)</label>
+<label><input type="checkbox" id="prompt-all"> Include the full 19-subject chapter index for context (longer prompt)</label>
+<p class="prompt-note">Only use medical sources you can verify and images you have permission to use. Review AI-generated questions, answer keys and image URLs before scheduling. This sends nothing automatically to any AI.</p>
+<div class="actions"><button id="prompt-copy" type="button">Copy test-generation prompt</button><button id="prompt-download" type="button" class="secondary">Download prompt</button></div><p id="prompt-status" class="muted" role="status"></p><details><summary>View generated prompt</summary><textarea id="prompt-output" readonly spellcheck="false"></textarea></details></div>
+<div class="panel"><h2>Upload questions</h2><p class="muted">Upload a question array or paste complete test JSON. Use Apply JSON details to copy the test settings into the form. Images are optional. Correct answer can be A–F or a zero-based option index. Each item needs id, subject, topic, stem, options, correctAnswer and explanation.</p><label>JSON file<input id="file" type="file" accept=".json,application/json"></label><label>JSON editor<textarea id="json" spellcheck="false" placeholder='{"questions":[]}'></textarea></label><div class="actions"><button id="template" class="secondary">Download template</button><button id="apply-json" class="secondary">Apply JSON details</button><button id="preview" class="secondary">Preview import</button><button id="save-draft" class="secondary">Download draft</button></div><div id="preview-out" class="file-preview"></div><label><input type="checkbox" id="rights"> I have permission to use all uploaded questions and images.</label><button id="publish">Schedule test</button><div id="upload-status" class="notice" role="status" hidden style="margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere"></div></div></section>
+<section id="exam" aria-label="Scheduled test" hidden>
+<header class="cbt-header"><div class="cbt-title" id="exam-title"></div><div class="cbt-timer" id="timer" aria-live="off"></div><div class="header-controls"><button id="text-size" title="Change text size" aria-label="Change text size">Aa</button><button id="submit" class="btn-submit-test" aria-label="Submit test">Submit</button><button id="palette-toggle" class="mobile-palette-btn" aria-label="Open question palette" aria-expanded="false" aria-controls="cbt-sidebar">▦</button></div></header>
+<div class="cbt-layout"><div class="cbt-main"><div class="question-header"><span id="q-number">Question 1</span><span class="q-marks" id="q-marks"></span></div><div id="question" class="question-content"></div>
+<div class="save-line"><span id="exam-status" role="status">Saved</span><button id="exam-exit">Exit &amp; resume later</button></div>
+<div class="cbt-footer"><div class="footer-group"><button id="mark-next" class="btn-outline">Review &amp; Next</button><button id="clear-answer" class="btn-outline">Clear</button></div><div class="footer-group right"><button id="prev" class="btn-outline">‹ Prev</button><button id="next-q" class="btn-primary">Save &amp; Next ›</button></div></div></div>
+<button id="palette-overlay" class="sidebar-overlay" aria-label="Close question palette" tabindex="-1"></button><aside id="cbt-sidebar" class="cbt-sidebar" aria-label="Question palette"><div class="palette-header">Question Palette <button id="palette-close" class="close-palette-btn" aria-label="Close question palette">×</button></div>
+<div class="legend-grid"><div class="legend-item"><span id="cnt-ans" class="legend-box status-ans">0</span> Answered</div><div class="legend-item"><span id="cnt-unans" class="legend-box status-unans">0</span> Not Answered</div><div class="legend-item"><span id="cnt-notvis" class="legend-box status-notvis">0</span> Not Visited</div><div class="legend-item"><span id="cnt-review" class="legend-box status-review">0</span> Review</div><div class="legend-item"><span id="cnt-ans-rev" class="legend-box status-ans-review">0</span> Ans &amp; Review</div></div><div class="palette-grid-container"><div class="palette-grid" id="palette"></div></div></aside></div>
+<dialog id="image-zoom" class="image-zoom" aria-label="Question image"><button id="zoom-close" class="btn-outline">Close image</button><img id="zoom-img" alt="Enlarged question illustration"></dialog></section>
+<section id="results" hidden><div class="row between"><h1 id="result-title">Test results</h1><button id="result-back" class="secondary">Back to tests</button></div><div id="metrics" class="panel grid"></div><section id="analysis" class="panel"></section><section class="panel"><div class="row between"><h2>Question review</h2><select id="review-filter" style="width:auto"><option value="all">All questions</option><option value="incorrect">Incorrect</option><option value="unattempted">Unattempted</option><option value="uncertain">Low confidence</option><option value="misconception">Incorrect + sure</option></select></div><div id="review"></div></section></section>
+</div></main><script type="module" src="./combined-tests.mjs?v=5"></script></body></html>
