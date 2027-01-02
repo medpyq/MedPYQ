@@ -31,3 +31,14 @@ input[type=checkbox],input[type=radio]{accent-color:#0f2b52}
 #admin-modal-overlay .admin-workspace{max-height:calc(100dvh - max(16px,env(safe-area-inset-top,0px)) - max(16px,env(safe-area-inset-bottom,0px)))}
 #admin-modal-overlay{padding-top:max(12px,env(safe-area-inset-top,0px));padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}
 @media(max-width:480px){.medpyq-coverage-grid{grid-template-columns:1fr 1fr}select:not([multiple]):not([size]){font-size:16px}}
+
+/* Membership display and administrator grant presets. */
+#account-membership-card.account-plus-card{background:linear-gradient(135deg,#102b52,#1e477b);color:#fff;border-color:#1e477b}
+#account-membership-card.account-plus-card .account-plan{color:#f6cf69}
+#account-membership-card.account-plus-card .account-plan-expiry,#account-membership-card.account-plus-card .plus-no-payment{color:#e3efff}
+#account-membership-card.account-plus-card .plus-active-label{color:#d7f9df;font-size:.82rem;font-weight:700;margin:7px 0}
+#account-membership-card.account-plus-card .account-link{background:#fff1c6;color:#102b52;border-radius:10px;padding:11px;margin-top:9px;text-decoration:none}
+.plus-no-payment{font-size:.8rem;line-height:1.45;color:#52657b;margin:5px 0 9px}
+.plus-extension-buttons{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
+.plus-extension-buttons button{border:1px solid #b9c9dc;background:#fff;color:#102b52;border-radius:8px;min-height:40px;padding:7px 10px;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
+.plus-extension-buttons button:focus-visible{outline:2px solid #4777ab;outline-offset:2px}

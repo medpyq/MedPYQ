@@ -17,6 +17,7 @@ const clientFiles = [
   "public-growth.css",
   "medpyq-page-polish.css",
   "medpyq-admin-test-summary.mjs",
+  "medpyq-plus-membership.mjs",
   "public-growth.mjs",
   "about.html",
   "approved-quiz.mjs",

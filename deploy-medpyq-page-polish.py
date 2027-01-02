@@ -36,14 +36,15 @@ def resilient_request(url, method="GET", body=None, authenticated=True, raw=Fals
             print(f"Temporary DNS failure at {target.hostname}; retrying read in {delay}s ({attempt}/3).",flush=True)
             time.sleep(delay)
 base.request=resilient_request
-ASSETS=("medpyq-page-polish.css","medpyq-admin-test-summary.mjs")
+ASSETS=("medpyq-page-polish.css","medpyq-admin-test-summary.mjs","medpyq-plus-membership.mjs")
 REQUIRED=("index.html","about.html","pro.html","neet-pg.html","inicet.html","fmge.html","upsc-cms.html","combined-tests.html")
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--deploy",action="store_true")
     args=parser.parse_args()
     base.command("node","--check",ASSETS[1],cwd=ROOT)
-    base.command("node","--test","medpyq-admin-test-summary.test.mjs",cwd=ROOT)
+    base.command("node","--check",ASSETS[2],cwd=ROOT)
+    base.command("node","--test","medpyq-admin-test-summary.test.mjs","medpyq-plus-membership.test.mjs","membership.test.mjs",cwd=ROOT)
     print("Checking Firebase Hosting connection...",flush=True)
     base.api(f"projects/{base.PROJECT}/sites/{base.SITE}/customDomains/medpyq.com")
     version=base.live_version()
@@ -96,7 +97,7 @@ def main():
     base.api(f"sites/{base.SITE}/releases","POST",{"message":"MedPYQ public content, mobile polish and admin schedule preview"},versionName=name)
     if base.live_version()["name"]!=name:
         raise RuntimeError("Live release verification failed.")
-    for path in [prefix+"index.html",prefix+"about.html",prefix+ASSETS[0],prefix+ASSETS[1]]:
+    for path in [prefix+"index.html",prefix+"about.html",*[prefix+x for x in ASSETS]]:
         check=base.request(base.DOMAIN+"/"+path.lstrip("/")+"?verify=page-polish-v1",authenticated=False,raw=True)
         if path in payload and check!=payload[path]:
             raise RuntimeError("Served file differs: "+path)
