@@ -1,0 +1,33 @@
+/* Shared MedPYQ educational UI polish; native form values and events remain unchanged. */
+html.medpyq-safe-shell{--medpyq-top:env(safe-area-inset-top,0px);--medpyq-bottom:env(safe-area-inset-bottom,0px);padding-top:var(--medpyq-top);padding-bottom:var(--medpyq-bottom);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);background:#0f2b52;scroll-padding-top:var(--medpyq-top);box-sizing:border-box}
+html.medpyq-safe-shell::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--medpyq-top);background:#0f2b52;z-index:10001;pointer-events:none}
+html.medpyq-safe-shell::after{content:"";position:fixed;bottom:0;left:0;right:0;height:var(--medpyq-bottom);background:#f3f5f8;z-index:10001;pointer-events:none}
+html.medpyq-safe-shell body{min-height:calc(100dvh - var(--medpyq-top) - var(--medpyq-bottom))}
+html.medpyq-safe-shell body>header,html.medpyq-safe-shell body>.navbar{top:var(--medpyq-top)}
+/* Do not disturb existing custom dropdowns, hidden controls or multiselect lists. */
+select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;min-height:44px;max-width:100%;padding-block:9px;padding-inline-end:34px;border-radius:10px;border:1px solid #b9c9dc;color:#162b46;background-color:#fff;background-image:linear-gradient(45deg,transparent 50%,#52657b 50%),linear-gradient(135deg,#52657b 50%,transparent 50%);background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px;background-repeat:no-repeat;cursor:pointer;font:inherit}
+select:not([multiple]):not([size]):focus-visible{outline:2px solid #4777ab;outline-offset:2px;border-color:#4777ab}
+select:disabled{opacity:.6;cursor:not-allowed}
+select[multiple],select[size]{border-radius:10px;border-color:#b9c9dc}
+input[type=checkbox],input[type=radio]{accent-color:#0f2b52}
+@supports(appearance:base-select){
+ select:not([multiple]):not([size]),select:not([multiple]):not([size])::picker(select){appearance:base-select}
+ select:not([multiple]):not([size]){background-image:none;padding-inline-end:12px}
+ select:not([multiple]):not([size])::picker(select){border:1px solid #c8d5e3;border-radius:12px;background:#fff;color:#162b46;box-shadow:0 12px 30px #0f2b5230;margin-block:6px;padding:5px;max-height:min(50dvh,360px);overflow:auto}
+ select:not([multiple]):not([size]) option{padding:12px 14px;border-radius:7px;white-space:normal;min-height:42px}
+ select:not([multiple]):not([size]) option:checked{color:#102b52;background:#eaf1fb;font-weight:700}
+ select:not([multiple]):not([size]) option:hover{background:#f1f5f9}
+ select:not([multiple]):not([size])::picker-icon{color:#52657b;margin-inline-start:auto}
+}
+.medpyq-pro-coverage{background:#f0f5fb;border:1px solid #dbe4f0;border-radius:12px;padding:16px;margin:18px 0;color:#102b52;line-height:1.6}
+.medpyq-pro-coverage h2{font-size:1.12rem;margin:0 0 8px}
+.medpyq-pro-coverage p{margin:0 0 8px}
+.medpyq-pro-coverage p:last-child{margin:0}
+.medpyq-coverage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:10px 0}
+.medpyq-coverage-grid a{display:block;text-decoration:none;color:#102b52;border:1px solid #dbe4f0;border-radius:10px;padding:12px;background:#fff;font-weight:700}
+.medpyq-coverage-grid a:focus-visible{outline:2px solid #4777ab}
+#admin-test-summary{display:block;margin-top:5px;line-height:1.45;color:#52657b;white-space:normal;font-size:.78rem;overflow-wrap:anywhere}
+#admin-test-summary strong{display:block;color:#102b52}
+#admin-modal-overlay .admin-workspace{max-height:calc(100dvh - max(16px,env(safe-area-inset-top,0px)) - max(16px,env(safe-area-inset-bottom,0px)))}
+#admin-modal-overlay{padding-top:max(12px,env(safe-area-inset-top,0px));padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}
+@media(max-width:480px){.medpyq-coverage-grid{grid-template-columns:1fr 1fr}select:not([multiple]):not([size]){font-size:16px}}

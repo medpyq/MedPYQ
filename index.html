@@ -591,6 +591,7 @@ body.account-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.qotd-skeleton span{animation:none}}
 .qotd-retry{display:inline-block;margin-top:12px;min-height:42px;border:0;border-radius:9px;background:#102b52;color:white;font:inherit;font-weight:700;padding:8px 20px;cursor:pointer}
 </style><script type="module" src="/growth-share.mjs?v=2"></script>
+<link rel="stylesheet" href="/medpyq-page-polish.css?v=1">
 </head>
 <body>
     <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
@@ -1177,7 +1178,7 @@ body.account-open{overflow:hidden}
             <header class="admin-head"><i class="fas fa-cog" aria-hidden="true"></i><div><h2 id="admin-controls-title">Admin Controls</h2><p>Manage MedPYQ from one place</p></div><button class="admin-close" id="admin-close" type="button" aria-label="Close Admin Controls">×</button></header>
             <div class="admin-body">
             <label class="admin-search"><i class="fas fa-search" aria-hidden="true"></i><input id="admin-tool-search" type="search" placeholder="Find a tool…" aria-label="Find an admin tool" autocomplete="off"></label>
-            <section class="admin-tool-group"><h3>Study content</h3><div class="admin-tool-grid"><a class="admin-tool" data-admin-tool href="admin-importer.html"><i class="fas fa-file-import" aria-hidden="true"></i><span><strong>Paper Studio</strong><small>Import and manage exam papers</small></span></a><a class="admin-tool" data-admin-tool href="admin-free-access.html"><i class="fas fa-calendar-check" aria-hidden="true"></i><span><strong>Demo tests & daily questions</strong><small>Manage practice content</small></span></a><a class="admin-tool" data-admin-tool href="admin-tags.html"><i class="fas fa-tags" aria-hidden="true"></i><span><strong>Global Tag Manager</strong><small>Organize question tags</small></span></a><a class="admin-tool" data-admin-tool href="admin-curriculum.html"><i class="fas fa-book" aria-hidden="true"></i><span><strong>Curriculum</strong><small>Manage subjects and chapters</small></span></a><a class="admin-tool" data-admin-tool href="combined-study.html"><i class="fas fa-layer-group" aria-hidden="true"></i><span><strong>Combined Study</strong><small>Open subject-based study and tests</small></span></a></div></section>
+            <section class="admin-tool-group"><h3>Study content</h3><div class="admin-tool-grid"><a class="admin-tool" data-admin-tool href="admin-importer.html"><i class="fas fa-file-import" aria-hidden="true"></i><span><strong>Paper Studio</strong><small>Import and manage exam papers</small></span></a><a class="admin-tool" data-admin-tool href="admin-free-access.html"><i class="fas fa-calendar-check" aria-hidden="true"></i><span><strong>Demo tests & daily questions</strong><small>Manage practice content</small></span></a><a class="admin-tool" data-admin-tool href="admin-tags.html"><i class="fas fa-tags" aria-hidden="true"></i><span><strong>Global Tag Manager</strong><small>Organize question tags</small></span></a><a class="admin-tool" data-admin-tool href="admin-curriculum.html"><i class="fas fa-book" aria-hidden="true"></i><span><strong>Curriculum</strong><small>Manage subjects and chapters</small></span></a><a class="admin-tool" data-admin-tool href="combined-study.html"><i class="fas fa-layer-group" aria-hidden="true"></i><span><strong>Combined Study</strong><small>Open subject-based study and tests</small></span></a><a class="admin-tool" data-admin-tool data-search="combined study scheduled tests upcoming test series" href="combined-tests.html"><i class="fas fa-calendar-check" aria-hidden="true"></i><span><strong>Combined Study Test Series</strong><small id="admin-test-summary" role="status" aria-live="polite">View scheduled tests</small></span></a></div></section>
             <section class="admin-tool-group"><h3>Activity & outreach</h3><div class="admin-tool-grid"><a class="admin-tool" data-admin-tool href="admin-usage.html"><i class="fas fa-chart-line" aria-hidden="true"></i><span><strong>Today’s Users &amp; Activity</strong><small>Open activity dashboard</small></span></a><a class="admin-tool" data-admin-tool href="admin-marketing.html"><i class="fas fa-bullhorn" aria-hidden="true"></i><span><strong>Marketing Centre</strong><small>Open campaigns and reports</small></span></a></div></section>
             <section class="admin-tool-group"><h3>Test & access utilities</h3>
             <details class="admin-control-section" data-admin-tool data-search="mock test generator exam json download"><summary>Generate mock test JSON</summary>            <p>Compile a balanced JSON test file.</p>
@@ -2656,6 +2657,7 @@ body.account-open{overflow:hidden}
             cardRoot.querySelector('[data-growth-download]').textContent='Save revision card';
         };
     </script>
+<script type="module" src="/medpyq-admin-test-summary.mjs?v=1"></script>
 </body>
 </html>
 
