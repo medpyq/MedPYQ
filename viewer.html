@@ -601,7 +601,8 @@
 .viewer-question-loading span:nth-child(n+4){height:44px}
 @keyframes viewer-load-spin{to{transform:rotate(360deg)}}@keyframes viewer-load-pulse{50%{opacity:.45}}
 @media(prefers-reduced-motion:reduce){.viewer-load-ring,.viewer-question-loading span{animation:none}}
-</style><style>#curriculum-done{white-space:nowrap!important;font-size:14px!important}.ms-label:has([data-unit-total]){display:grid!important;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:8px}.ms-label [data-unit-total]{white-space:nowrap}</style></head>
+</style><style>#curriculum-done{white-space:nowrap!important;font-size:14px!important}.ms-label:has([data-unit-total]){display:grid!important;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:8px}.ms-label [data-unit-total]{white-space:nowrap}</style><link rel="stylesheet" href="/medpyq-page-polish.css?v=1">
+</head>
 <body>
     <div id="viewer-loading" role="status" aria-live="polite"><div class="viewer-load-ring" aria-hidden="true"></div><strong>MedPYQ</strong><p id="viewer-loading-message">Opening Question Bank…</p><div id="viewer-loading-recovery" hidden><button class="btn-primary" onclick="location.reload()">Retry</button> <a href="index.html">Back to home</a></div></div>
     <script>window.viewerLoadTimer=setTimeout(()=>{const layer=document.getElementById('viewer-loading');if(!layer.hidden){document.getElementById('viewer-loading-message').textContent='This is taking longer than expected.';document.getElementById('viewer-loading-recovery').hidden=false;}},12000);</script>

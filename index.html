@@ -451,7 +451,7 @@
 #auth-box-content{max-height:calc(100dvh - 32px);overflow:auto}
 #auth-overlay.account-page{background:#f1f5f9;backdrop-filter:none;align-items:stretch;padding:0}
 body.account-open{overflow:hidden}
-#auth-box-content.account-profile{width:100%;max-width:1280px;box-sizing:border-box;height:100dvh;max-height:100dvh;padding:0;text-align:left;border-radius:0;overflow:auto;background:#f1f5f9;box-shadow:none;overscroll-behavior:contain}
+#auth-box-content.account-profile{width:100%;max-width:none;min-width:0;margin:0;border:0;box-sizing:border-box;height:100dvh;max-height:100dvh;padding:0;text-align:left;border-radius:0;overflow:auto;background:#f1f5f9;box-shadow:none;overscroll-behavior:contain}
 .account-nav{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;background:#102b50;color:white;padding:calc(12px + env(safe-area-inset-top,0px)) 18px 12px}
 .account-nav button{border:0;background:transparent;color:white;cursor:pointer;width:40px;height:40px;font-size:1.1rem}
 .account-nav strong{font-size:1.08rem}
@@ -510,7 +510,7 @@ body.account-open{overflow:hidden}
 .account-option[aria-pressed=true]{background:#fff4d0;border-color:#eebb4d;color:#102b50}
 .account-security-action{background:#f1f5f9;border:0;border-radius:9px;min-height:44px;padding:9px;font-weight:700;color:#102b50;cursor:pointer}
 @media(min-width:800px){
- #auth-box-content.account-profile{border-inline:1px solid #e2e8f0}
+ #auth-box-content.account-profile{border-inline:0}
  .account-body{padding:20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:14px}
  .account-card{padding:19px 20px;min-width:0}
  .account-body>.membership,.account-body>.account-menu,.account-body>.account-note,.account-body>.account-status{grid-column:1/-1}
@@ -528,6 +528,7 @@ body.account-open{overflow:hidden}
 .sidebar-header .user-info p{margin:3px 0 0;line-height:1.4;font-size:.76rem;color:#d3e0f0}
 .sidebar-role{display:inline;color:var(--app-gold);font-weight:600}
 .sidebar-role-detail{display:inline;color:#cbd5e1}
+.sidebar-role-detail.sidebar-plus-validity{display:block;margin-top:2px;line-height:1.4;overflow-wrap:anywhere}
 .sidebar-content{overflow:visible;padding:0 16px}
 .sidebar .exam-selector{margin:4px 0 8px;padding:0 0 14px}
 .sidebar .exam-label{font-size:.72rem;letter-spacing:.035em;margin-bottom:7px}
@@ -591,6 +592,7 @@ body.account-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.qotd-skeleton span{animation:none}}
 .qotd-retry{display:inline-block;margin-top:12px;min-height:42px;border:0;border-radius:9px;background:#102b52;color:white;font:inherit;font-weight:700;padding:8px 20px;cursor:pointer}
 </style><script type="module" src="/growth-share.mjs?v=2"></script>
+<link rel="stylesheet" href="/medpyq-page-polish.css?v=1">
 </head>
 <body>
     <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
@@ -1177,7 +1179,7 @@ body.account-open{overflow:hidden}
             <header class="admin-head"><i class="fas fa-cog" aria-hidden="true"></i><div><h2 id="admin-controls-title">Admin Controls</h2><p>Manage MedPYQ from one place</p></div><button class="admin-close" id="admin-close" type="button" aria-label="Close Admin Controls">×</button></header>
             <div class="admin-body">
             <label class="admin-search"><i class="fas fa-search" aria-hidden="true"></i><input id="admin-tool-search" type="search" placeholder="Find a tool…" aria-label="Find an admin tool" autocomplete="off"></label>
-            <section class="admin-tool-group"><h3>Study content</h3><div class="admin-tool-grid"><a class="admin-tool" data-admin-tool href="admin-importer.html"><i class="fas fa-file-import" aria-hidden="true"></i><span><strong>Paper Studio</strong><small>Import and manage exam papers</small></span></a><a class="admin-tool" data-admin-tool href="admin-free-access.html"><i class="fas fa-calendar-check" aria-hidden="true"></i><span><strong>Demo tests & daily questions</strong><small>Manage practice content</small></span></a><a class="admin-tool" data-admin-tool href="admin-tags.html"><i class="fas fa-tags" aria-hidden="true"></i><span><strong>Global Tag Manager</strong><small>Organize question tags</small></span></a><a class="admin-tool" data-admin-tool href="admin-curriculum.html"><i class="fas fa-book" aria-hidden="true"></i><span><strong>Curriculum</strong><small>Manage subjects and chapters</small></span></a><a class="admin-tool" data-admin-tool href="combined-study.html"><i class="fas fa-layer-group" aria-hidden="true"></i><span><strong>Combined Study</strong><small>Open subject-based study and tests</small></span></a></div></section>
+            <section class="admin-tool-group"><h3>Study content</h3><div class="admin-tool-grid"><a class="admin-tool" data-admin-tool href="admin-importer.html"><i class="fas fa-file-import" aria-hidden="true"></i><span><strong>Paper Studio</strong><small>Import and manage exam papers</small></span></a><a class="admin-tool" data-admin-tool href="admin-free-access.html"><i class="fas fa-calendar-check" aria-hidden="true"></i><span><strong>Demo tests & daily questions</strong><small>Manage practice content</small></span></a><a class="admin-tool" data-admin-tool href="admin-tags.html"><i class="fas fa-tags" aria-hidden="true"></i><span><strong>Global Tag Manager</strong><small>Organize question tags</small></span></a><a class="admin-tool" data-admin-tool href="admin-curriculum.html"><i class="fas fa-book" aria-hidden="true"></i><span><strong>Curriculum</strong><small>Manage subjects and chapters</small></span></a><a class="admin-tool" data-admin-tool href="combined-study.html"><i class="fas fa-layer-group" aria-hidden="true"></i><span><strong>Combined Study</strong><small>Open subject-based study and tests</small></span></a><a class="admin-tool" data-admin-tool data-search="combined study scheduled tests upcoming test series" href="combined-tests.html"><i class="fas fa-calendar-check" aria-hidden="true"></i><span><strong>Combined Study Test Series</strong><small id="admin-test-summary" role="status" aria-live="polite">View scheduled tests</small></span></a></div></section>
             <section class="admin-tool-group"><h3>Activity & outreach</h3><div class="admin-tool-grid"><a class="admin-tool" data-admin-tool href="admin-usage.html"><i class="fas fa-chart-line" aria-hidden="true"></i><span><strong>Today’s Users &amp; Activity</strong><small>Open activity dashboard</small></span></a><a class="admin-tool" data-admin-tool href="admin-marketing.html"><i class="fas fa-bullhorn" aria-hidden="true"></i><span><strong>Marketing Centre</strong><small>Open campaigns and reports</small></span></a></div></section>
             <section class="admin-tool-group"><h3>Test & access utilities</h3>
             <details class="admin-control-section" data-admin-tool data-search="mock test generator exam json download"><summary>Generate mock test JSON</summary>            <p>Compile a balanced JSON test file.</p>
@@ -1198,16 +1200,21 @@ body.account-open{overflow:hidden}
 </details>
                         <details class="admin-control-section" data-admin-tool data-search="plus members complimentary access grant revoke check">
                 <summary style="cursor:pointer;font-weight:800;color:#0f2b52;">Plus members</summary>
+                <label for="plus-filter" class="auth-label">Filter Plus members</label>
+                <select id="plus-filter" class="auth-input"><option value="all">All members</option><option value="active">Active (including expiring soon)</option><option value="expiring">Expiring within 7 days</option><option value="expired">Expired</option><option value="revoked">Revoked</option></select>
                 <p id="plus-list-status" role="status" style="font-size:.82rem;color:#64748b"></p><div id="plus-list" style="display:grid;gap:8px;margin:10px 0"></div>
-                <p style="font-size:.82rem">Grant a close friend complimentary Pro and advanced study access until an expiry date. No admin editing or imports.</p>
+                <p style="font-size:.82rem">Grant complimentary MedPYQ Plus, including advanced study access. No payment or automatic renewal. Only administrators can set or extend access.</p>
+                <p style="font-size:.8rem">A saved grant becomes available when the member signs in with the same verified email. Ask them to use My Account → Verify your email if activation is pending.</p>
                 <label for="plus-email" class="auth-label">Member email</label>
                 <input id="plus-email" type="email" class="auth-input" placeholder="member@example.com" autocomplete="off">
                 <label for="plus-name" class="auth-label" style="margin-top:8px">Member name</label>
                 <input id="plus-name" type="text" class="auth-input" maxlength="100" placeholder="Friend's name" autocomplete="off">
-                <label for="plus-expiry" class="auth-label" style="margin-top:8px">Access through (end of local day)</label>
-                <input id="plus-expiry" type="date" class="auth-input">
+                <label for="plus-expiry" class="auth-label" style="margin-top:8px">Access through (IST, inclusive minute)</label>
+                <input id="plus-expiry" type="datetime-local" class="auth-input">
+                <div class="plus-extension-buttons" aria-label="Quick extension from active expiry, or from now"><button type="button" data-plus-days="7">+7 days</button><button type="button" data-plus-days="30">+30 days</button><button type="button" data-plus-months="3">+3 months</button><button type="button" data-plus-months="6">+6 months</button><button type="button" data-plus-months="12">+1 year</button></div>
+                <p class="plus-no-payment">Presets use the current saved expiry for active members, otherwise today. Review the date and save explicitly.</p>
                 <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
-                    <button type="button" class="btn-primary" onclick="window.managePlus('grant')">Grant Plus</button>
+                    <button type="button" class="btn-primary" onclick="window.managePlus('grant')">Grant / update Plus</button>
                     <button type="button" class="btn-secondary" onclick="window.managePlus('revoke')">Revoke Plus</button>
                     <button type="button" class="btn-secondary" onclick="window.managePlus('check')">Check</button>
                 </div>
@@ -1481,11 +1488,11 @@ body.account-open{overflow:hidden}
         function updateSidebarDisplay(name,role,detail) {
             document.querySelector('.user-info h3').textContent=name||'Member';
             const sub=document.querySelector('.user-info p'),badge=document.createElement('span'),desc=document.createElement('span');
-            badge.className='sidebar-role';badge.textContent=role;desc.className='sidebar-role-detail';desc.textContent=detail?' · '+detail.replace(/^Plus until /,'Until '):'';
+            badge.className='sidebar-role';badge.textContent=role;desc.className='sidebar-role-detail';if(role==='Plus member'){desc.classList.add('sidebar-plus-validity');desc.textContent=detail?detail.replace(/^Plus until /,'Until '):'';}else desc.textContent=detail?' · '+detail.replace(/^Plus until /,'Until '):'';
             sub.replaceChildren(badge,desc);
             const action=document.getElementById('sidebar-member-action');
             action.dataset.role=role;
-            document.getElementById('sidebar-member-label').textContent=role==='Guest'?'Create free account':role==='Free member'?'Upgrade to Pro':role==='Admin'?'Admin dashboard':'Membership';
+            document.getElementById('sidebar-member-label').textContent=role==='Guest'?'Create free account':role==='Free member'?'Upgrade to Pro':role==='Admin'?'Admin dashboard':role==='Plus member'?'Plus membership':role==='Pro member'?'Pro membership':'Membership';
             action.onclick=()=>{closeSidebar();if(role==='Guest'){window.authApp?.open();window.authApp?.toggleMode('signup');}else if(role==='Free member')window.openSecureCheckout('premium.html');else if(role==='Admin')window.openAdminControls?.();else window.authApp?.open();};
         }
         document.addEventListener('DOMContentLoaded', updateExamUI);
@@ -1495,7 +1502,8 @@ body.account-open{overflow:hidden}
         import {fmgeTestId, storageKey, recordsForExam, mapLimit, shuffle, escapeHTML} from './app-core.mjs';
         import {COUNTRIES,STUDY_STAGES,EXAMS,accountDetailsPath,normalizeAccountDetails,validProfilePhone} from './account-profile.mjs';
         import {storeHandoff,applyCorrection,correctionFor} from './question-sync.mjs';
-        import {plusEmailKey,isAdminUser,studyMembership,loadPlusGrant} from './roles.mjs';
+        import {plusEmailKey,isAdminUser,studyMembership,loadPlusGrant,hasPlusGrant,isSharedStudyAdmin} from './roles.mjs';
+        import {istInput,parseIstInput,formatPlusExpiry,grantState,extendPlus,membershipPresentation} from './medpyq-plus-membership.mjs?v=1';
         import {dayKey,validDaily,demoTestId} from './free-access.mjs';
         import {createTour} from './onboarding.mjs?v=3';
         import {buildFmgePaperCache,validateFmgeCache,buildFmgeCatalog,validFmgeCatalog} from './paper-cache.mjs?v=2';
@@ -1659,11 +1667,16 @@ body.account-open{overflow:hidden}
             document.body.classList.remove('account-open');
             document.getElementById('auth-box-content').classList.remove('account-profile');
         }
+        function membershipCard(membership){
+            const p=membershipPresentation(membership);
+            const actions=p.actions.map(([href,label])=>`<a class="account-link" href="${href}">${label}<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>`).join('');
+            return `<section class="account-card membership ${p.tier==='plus'?'account-plus-card':''}" id="account-membership-card"><div class="account-plan"><i class="fa-solid fa-crown" aria-hidden="true"></i>${p.label}</div>${p.tier==='plus'?'<p class="plus-active-label">Complimentary membership · Active</p>':''}<p class="account-plan-expiry">${escapeHTML(p.detail)}</p>${p.tier==='plus'?'<p class="plus-no-payment">No payment required · No automatic renewal</p>':''}${actions}</section>`;
+        }
+        function refreshAccountMembershipCard(){const card=document.getElementById('account-membership-card');if(card)card.outerHTML=membershipCard(accountMembership);}
         async function renderAccountProfile(container,user){
             const request=++accountProfileRequest;
             const membership=accountMembership;
-            const label=membership?.admin?'Administrator':membership?.plus?'Plus membership':membership?.paid?'Pro membership':'Free membership';
-            const validUntil=membership?.admin?'Lifetime access':membership?.plus?'Valid until '+new Date(membership.grant.expiresAt).toLocaleDateString():membership?.paid&&membership.expiry?'Valid until '+new Date(membership.expiry).toLocaleDateString():'Upgrade whenever you need full Pro features.';
+            // Membership presentation is independent of the shared Pro-access flag.
             const since=user.metadata?.creationTime?new Date(user.metadata.creationTime).toLocaleDateString(undefined,{month:'long',year:'numeric'}):'';
             gateOverlay.classList.add('account-page');document.body.classList.add('account-open');container.classList.add('account-profile');
             for(const el of document.body.children)if(el!==gateOverlay&&!['SCRIPT','STYLE'].includes(el.tagName)&&!el.inert){el.inert=true;accountInertElements.add(el);}
@@ -1672,10 +1685,11 @@ body.account-open{overflow:hidden}
                 <div class="account-head"><div class="account-identity">
                     <button type="button" class="account-avatar" aria-label="Profile icon" onclick="window.profileWorldTap()"><i class="fa-solid fa-user" aria-hidden="true"></i></button>
                     <div style="min-width:0"><h2 id="profile-heading">${escapeHTML(user.displayName||(user.email||'Member').split('@')[0])}</h2><p>${since?'Member since '+escapeHTML(since):'MedPYQ member'}</p>
-                    <span class="account-verified"><i class="fa-solid fa-${user.emailVerified?'circle-check':'circle-info'}" aria-hidden="true"></i>${user.emailVerified?'Verified account':'Email verification pending'}</span></div>
+                    <span class="account-verified" id="account-email-verification"><i class="fa-solid fa-${user.emailVerified?'circle-check':'circle-info'}" aria-hidden="true"></i>${user.emailVerified?'Verified account':'Email verification pending'}</span></div>
                 </div></div>
                 <div class="account-body" id="account-dashboard">
-                    <section class="account-card membership"><div class="account-plan"><i class="fa-solid fa-crown" aria-hidden="true"></i>${label}</div><p class="account-plan-expiry">${escapeHTML(validUntil)}</p><a class="account-link" href="premium.html">${membership?.paid?'Manage subscription':'View Pro plans'}<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></section>
+                    ${membershipCard(membership)}
+                    <section class="account-card" id="account-verification-card" style="grid-column:1/-1" ${user.emailVerified?'hidden':''}><div class="account-card-heading"><h3>Verify your email</h3></div><p class="account-note">Verify your account email to activate any Plus access granted by your administrator. Existing Pro access is not affected.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="account-security-action" id="account-send-verification">Send verification email</button><button type="button" class="account-security-action" id="account-check-verification">I have verified — refresh access</button></div><p class="account-status" id="account-verification-status" role="status" aria-live="polite"></p></section>
                     <section class="account-card"><div class="account-card-heading"><h3>Personal information</h3><button class="account-edit" id="edit-personal" disabled><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit</button></div><dl class="account-dl">
                     ${detail('user','Full name','profile-summary-name')}${detail('envelope','Email','profile-summary-email')}${detail('phone','Mobile number','profile-summary-phone')}${detail('location-dot','Location','profile-summary-location')}
                     </dl></section>
@@ -1689,6 +1703,9 @@ body.account-open{overflow:hidden}
                     </div><p class="account-note">Contact details are private and prefill checkout. Study details are optional.</p><p id="account-dashboard-status" class="account-status" role="status">Loading your profile…</p>
                 </div><div class="account-sheet" id="account-sheet" hidden><div class="account-sheet-inner" role="dialog" aria-modal="true" aria-labelledby="account-sheet-title" id="account-sheet-inner"></div></div>`;
             container.scrollTop=0;
+            document.getElementById("account-send-verification").onclick=()=>window.authApp.verifyEmail();
+            document.getElementById("account-check-verification").onclick=()=>window.authApp.checkEmail();
+            void syncAccountEmail("auto");
             const current=()=>request===accountProfileRequest&&auth.currentUser?.uid===user.uid&&container.classList.contains('account-profile')&&gateOverlay.style.display==='flex';
             const dashboard=document.getElementById('account-dashboard'),sheet=document.getElementById('account-sheet'),inner=document.getElementById('account-sheet-inner'),dashboardStatus=document.getElementById('account-dashboard-status');
             let profile=normalizeAccountDetails({},user),sheetSerial=0,returnFocus=null;
@@ -1749,7 +1766,7 @@ body.account-open{overflow:hidden}
                     finally{if(active())save.disabled=false;}
                 };
             }
-            document.getElementById('account-security').onclick=()=>{openSheet('Account security',`<div class="account-sheet-content"><p class="account-note">${escapeHTML(user.email||'')}</p>${user.emailVerified?'<p class="account-note">Your email is verified.</p>':'<button type="button" class="account-security-action" id="account-verify">Verify email</button>'}<button type="button" class="account-security-action" id="account-reset">Send password reset email</button><p class="account-status" id="account-security-status" role="status"></p></div>`);document.getElementById('account-verify')?.addEventListener('click',()=>window.authApp.verifyEmail());document.getElementById('account-reset').onclick=async()=>{const status=document.getElementById('account-security-status'),token=sheetSerial;try{await requestPasswordReset(user.email);if(current()&&token===sheetSerial)status.textContent='Check your inbox, Spam or Junk folder for the password reset link.';}catch{if(current()&&token===sheetSerial)status.textContent='Could not send reset email. Please try again.';}};};
+            document.getElementById('account-security').onclick=()=>{openSheet('Account security',`<div class="account-sheet-content"><p class="account-note">${escapeHTML(user.email||'')}</p>${user.emailVerified?'<p class="account-note">Your email is verified.</p>':'<button type="button" class="account-security-action" id="account-verify">Send verification email</button>'}<button type="button" class="account-security-action" id="account-check-access">Refresh email verification &amp; Plus access</button><button type="button" class="account-security-action" id="account-reset">Send password reset email</button><p class="account-status" id="account-security-status" role="status"></p></div>`);document.getElementById('account-verify')?.addEventListener('click',()=>window.authApp.verifyEmail());document.getElementById('account-check-access').onclick=()=>window.authApp.checkEmail();document.getElementById('account-reset').onclick=async()=>{const status=document.getElementById('account-security-status'),token=sheetSerial;try{await requestPasswordReset(user.email);if(current()&&token===sheetSerial)status.textContent='Check your inbox, Spam or Junk folder for the password reset link.';}catch{if(current()&&token===sheetSerial)status.textContent='Could not send reset email. Please try again.';}};};
             document.getElementById('account-signout').onclick=()=>{openSheet('Sign out?',`<div class="account-sheet-content"><p class="account-note">You can sign in again at any time. Your progress and profile will be saved.</p></div>`,`<div class="account-sheet-footer"><button type="button" class="btn-primary" id="confirm-signout">Sign out</button></div>`);document.getElementById('confirm-signout').onclick=()=>window.authApp.logout();};
             refreshSummary();
             try{profile=normalizeAccountDetails((await get(ref(db,accountDetailsPath(user.uid)))).val(),user);}
@@ -1758,6 +1775,55 @@ body.account-open{overflow:hidden}
             const personalButton=document.getElementById('edit-personal'),studyButton=document.getElementById('edit-study');
             personalButton.disabled=false;studyButton.disabled=false;personalButton.onclick=()=>openEditor('personal');studyButton.onclick=()=>openEditor('study');
         }
+        // Refresh Firebase authentication, not an inferred verification flag.
+        let emailSyncJob=null,lastEmailSyncAt=0,lastEmailSyncUid=null,lastVerificationSend=null;
+        function verificationFeedback(message){
+            for(const id of ["account-verification-status","account-security-status","account-dashboard-status"]){
+                const status=document.getElementById(id);if(status)status.textContent=message;
+            }
+        }
+        function refreshVerificationBadge(user){
+            const badge=document.getElementById("account-email-verification");
+            if(badge){badge.replaceChildren();const icon=document.createElement("i");icon.className="fa-solid fa-"+(user.emailVerified?"circle-check":"circle-info");icon.setAttribute("aria-hidden","true");badge.append(icon,user.emailVerified?"Verified account":"Email verification pending");}
+            const panel=document.getElementById("account-verification-card");if(panel)panel.hidden=!!user.emailVerified;
+            const send=document.getElementById("account-verify");if(send)send.hidden=!!user.emailVerified;
+        }
+        async function syncAccountEmail(action="auto"){
+            const user=auth.currentUser,epoch=sessionEpoch;
+            if(!user?.email)return;
+            const current=()=>auth.currentUser?.uid===user.uid&&sessionEpoch===epoch;
+            if(emailSyncJob?.uid===user.uid&&emailSyncJob.epoch===epoch){if(action!=="auto")verificationFeedback("Checking your account. Please wait, then try again if needed.");return emailSyncJob.promise;}
+            if(action==="auto"&&lastEmailSyncUid===user.uid&&Date.now()-lastEmailSyncAt<5000)return;
+            lastEmailSyncUid=user.uid;lastEmailSyncAt=Date.now();
+            const run=async()=>{
+                if(action!=="auto")verificationFeedback("Checking your email and access…");
+                try{
+                    await withDeadline(user.reload(),10000);if(!current())return;
+                    if(user.emailVerified){await withDeadline(user.getIdToken(true),10000);if(!current())return;}
+                    refreshVerificationBadge(user);
+                    if(action==="send"&&!user.emailVerified){
+                        if(lastVerificationSend?.uid===user.uid&&Date.now()-lastVerificationSend.at<60000){verificationFeedback("A verification link was sent recently. Check your inbox or spam, or try again in a minute.");return;}
+                        await sendEmailVerification(user,{url:location.origin+"/index.html?account=1"});if(!current())return;
+                        lastVerificationSend={uid:user.uid,at:Date.now()};
+                        verificationFeedback("Verification email sent. Open the link in your inbox (or spam), return here and tap I have verified.");return;
+                    }
+                    await refreshHomeMembership(user,epoch);if(!current())return;
+                    if(accountMembership){stopHomePlusWatch?.();stopHomePlusWatch=null;watchHomeMembership(user,epoch,accountMembership);}
+                    if(!accountMembership){verificationFeedback("Could not refresh access. Please check your connection and try again.");return;}
+                    if(action!=="auto"||(user.emailVerified&&accountMembership.plus))verificationFeedback(user.emailVerified?(accountMembership.plus?"Email verified. Your Plus access is active.":"Email verified. Membership refreshed. If Plus is still missing, ask your admin to check the grant email and expiry."):"Email not yet verified. Send a verification link and open it to activate any Plus grant.");
+                }catch(error){
+                    if(current()&&action!=="auto")verificationFeedback(error.code==="auth/too-many-requests"?"Too many requests. Wait a little before trying again.":"Unable to check or send verification. Please try again.");
+                }
+            };
+            const job={uid:user.uid,epoch,promise:null};emailSyncJob=job;
+            job.promise=run().finally(()=>{if(emailSyncJob===job)emailSyncJob=null;});return job.promise;
+        }
+        function refreshOnReturn(){
+            const user=auth.currentUser;
+            if(user&&(accountMembership||window.membershipCheckFailed)&&(!user.emailVerified||document.body.classList.contains("account-open")))void syncAccountEmail("auto");
+        }
+        window.addEventListener("focus",refreshOnReturn);
+        document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshOnReturn();});
         window.authApp = {
             mode: 'login',
             emailDraft: '',
@@ -1797,15 +1863,8 @@ body.account-open{overflow:hidden}
                 finally{if(button.isConnected){button.disabled=false;button.textContent='Send reset link';}}
             },
             logout: function() { signOut(auth).then(() => location.reload()); },
-            verifyEmail: async function() {
-                const user=auth.currentUser;if(!user)return;
-                try {
-                    await user.reload();
-                    if(user.emailVerified){await user.getIdToken(true);location.reload();return;}
-                    await sendEmailVerification(user);
-                    alert('Verification email sent. Open the link, then return and tap Verify email again.');
-                } catch(err){alert('Verification failed: '+err.message);}
-            },
+            verifyEmail: async function() { return syncAccountEmail("send"); },
+            checkEmail: async function() { return syncAccountEmail("check"); },
             renderUI: function() {
                 const container = document.getElementById('auth-box-content');
                 if(!container) return;
@@ -2114,9 +2173,52 @@ body.account-open{overflow:hidden}
                 link.textContent=count?'Payment approvals ('+(count===50?'50+':count)+')':'Payment approvals';
             },()=>{badge.hidden=true;link.textContent='Payment approvals (queue unavailable)';});
         }
-        let stopSessionWatch=null,sessionEpoch=0;
+        let stopSessionWatch=null,sessionEpoch=0,stopHomePlusWatch=null,homeMembershipTimer=null,homeMembershipRequest=0;
+        function clearHomeMembershipWatch(){stopHomePlusWatch?.();stopHomePlusWatch=null;clearTimeout(homeMembershipTimer);homeMembershipRequest++;}
+        function applyHomeMembership(membership,user){
+            accountMembership=membership;refreshAccountMembershipCard();
+            const isPro=membership.pro,displayName=user.displayName||user.email.split('@')[0];
+            window.isUserPro=isPro;window.isPlusUser=membership.plus;window.membershipCheckFailed=false;
+            document.getElementById('membership-notice')?.remove();
+            document.getElementById('home-pro-banner').hidden=isPro;
+            document.getElementById('admin-fab').style.display=membership.admin?'flex':'none';
+            const validity=membership.admin?'Lifetime Access':membership.plus?'Plus until '+formatPlusExpiry(membership.grant.expiresAt):membership.expiry?'Valid until '+formatPlusExpiry(membership.expiry):isPro?'Active subscription':'Explore free features';
+            updateSidebarDisplay(displayName,membership.admin?'Admin':membership.plus?'Plus member':isPro?'Pro member':'Free member',validity);updateExamUI();
+            const login=document.getElementById('paywall-btn-login'),pay=document.getElementById('paywall-btn-pay');if(login)login.style.display='none';if(pay)pay.style.display=isPro?'none':'block';
+            window.loadInlineQOTD?.();if(document.getElementById('view-tests').classList.contains('active'))window.renderPerformance(user.uid);
+        }
+        function scheduleHomeMembershipExpiry(user,epoch,membership){
+            clearTimeout(homeMembershipTimer);
+            const deadlines=[membership.plus?membership.grant?.expiresAt:null,membership.paid?membership.expiry:null].filter(Number.isFinite);
+            if(deadlines.length)homeMembershipTimer=setTimeout(()=>refreshHomeMembership(user,epoch),Math.min(2147483647,Math.max(20,Math.min(...deadlines)-Date.now()+20)));
+        }
+        async function refreshHomeMembership(user,epoch){
+            const request=++homeMembershipRequest;
+            try{
+                const membership=await withDeadline(studyMembership(user,async path=>(await get(ref(db,path))).val()),15000);
+                if(request!==homeMembershipRequest||epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
+                applyHomeMembership(membership,user);scheduleHomeMembershipExpiry(user,epoch,membership);
+            }catch(err){
+                if(request!==homeMembershipRequest||epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
+                // On failed revalidation do not show a payment prompt or continue to claim active Plus.
+                accountMembership=null;window.isUserPro=null;window.isPlusUser=false;window.membershipCheckFailed=true;
+                refreshAccountMembershipCard();document.getElementById('home-pro-banner').hidden=true;
+                updateSidebarDisplay(user.displayName||user.email.split('@')[0],'Member','Access check unavailable');updateExamUI();
+                clearTimeout(homeMembershipTimer);homeMembershipTimer=setTimeout(()=>refreshHomeMembership(user,epoch),15000);
+            }
+        }
+        function watchHomeMembership(user,epoch,membership){
+            scheduleHomeMembershipExpiry(user,epoch,membership);
+            if(!user.emailVerified||membership.admin||isSharedStudyAdmin(user))return;
+            let grantRef;try{grantRef=ref(db,'plus_members/'+plusEmailKey(user.email));}catch{return;}
+            stopHomePlusWatch=onValue(grantRef,snapshot=>{
+                if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
+                const grant=snapshot.val(),active=hasPlusGrant(user,grant);
+                if(!accountMembership||active!==accountMembership.plus||(active&&grant.expiresAt!==accountMembership.grant?.expiresAt))refreshHomeMembership(user,epoch);
+            },()=>{/* Existing server rules enforce grant validity even if the listener is offline. */});
+        }
         onAuthStateChanged(auth, async (user) => {
-            const epoch=++sessionEpoch;stopSessionWatch?.();stopSessionWatch=null;accountMembership=null;clearAccountPage();
+            const epoch=++sessionEpoch;stopSessionWatch?.();stopSessionWatch=null;clearHomeMembershipWatch();accountMembership=null;clearAccountPage();
             mentorState={uid:user?.uid||null,signedIn:!!user,name:user?.displayName||'',due:null,streak:null,wrong:null,wrongExam:null,latestResult:null,resultExam:null};
             refreshHeroMentor();
             if(!user&&document.getElementById('account-dashboard')){window.authApp.mode='login';window.authApp.renderUI();}
@@ -2193,31 +2295,16 @@ body.account-open{overflow:hidden}
                     if(Notification.permission==='granted')registerPaymentNotifications(user).catch(err=>console.warn('FCM setup failed',err.message));
                     else if(!isAdminUser(user)&&Notification.permission==='default')Notification.requestPermission().then(value=>{if(value==='granted')return registerPaymentNotifications(user);}).catch(()=>{});
                 }
+                // Reload Firebase verification status on startup; refresh the token before protected membership reads.
+                try{await withDeadline(user.reload(),10000);if(user.emailVerified)await withDeadline(user.getIdToken(true),10000);}catch{/* The verification panel offers a retry. */}
+                if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
                 let membership={admin:false,pro:false,plus:false,grant:null};
                 try{membership=await withDeadline(studyMembership(user,async path=>(await get(ref(db,path))).val()),15000);}
                 catch(err){if(epoch!==sessionEpoch)return;console.error('Membership verification failed',err);window.membershipCheckFailed=true;updateSidebarDisplay(displayName,'Member','Access check unavailable');if(document.getElementById('membership-notice'))window.membershipPending();return;}
                 if(epoch!==sessionEpoch||auth.currentUser?.uid!==user.uid)return;
-                document.getElementById('membership-notice')?.remove();
-                isPro=membership.pro;
-                accountMembership=membership;
-                window.isUserPro=isPro;window.isPlusUser=membership.plus;
-                document.getElementById('home-pro-banner').hidden=isPro;
+                applyHomeMembership(membership,user);
+                watchHomeMembership(user,epoch,membership);
                 if(new URLSearchParams(location.search).get('combined')==='1'&&(membership.admin||membership.plus)){location.replace('combined-study.html');return;}
-                if(adminFab)adminFab.style.display=membership.admin?'flex':'none';
-                if(membership.admin)validityText="Lifetime Access";
-                else if(membership.plus)validityText="Plus until "+new Date(membership.grant.expiresAt).toLocaleDateString();
-                else if(membership.expiry)validityText=Math.ceil((membership.expiry-Date.now())/86400000)+" Days Left";
-                else if(isPro)validityText="Active subscription";
-                if(window.loadInlineQOTD) window.loadInlineQOTD();
-                if(document.getElementById('view-tests').classList.contains('active'))window.renderPerformance(user.uid);
-                
-                if (isPro) {
-                    updateSidebarDisplay(displayName,membership.admin?'Admin':membership.plus?'Plus member':'Pro member',validityText); updateExamUI();
-                    if(loginBtn) loginBtn.style.display = 'none'; if(payBtn) payBtn.style.display = 'none';
-                } else {
-                    updateSidebarDisplay(displayName,'Free member','Explore free features'); updateExamUI();
-                    if(loginBtn) loginBtn.style.display = 'none'; if(payBtn) payBtn.style.display = 'block'; 
-                }
                 setAuthGate(null);if(new URLSearchParams(location.search).get('account')==='1'){window.authApp.open();}else tour.maybeOpen(user.uid);
             } else {
                 window.isUserPro = false;
@@ -2252,14 +2339,14 @@ body.account-open{overflow:hidden}
             'upsc-cms': { 'medicine': 0.40, 'pediatrics': 0.10, 'surgery': 0.166, 'obg': 0.166, 'cfm': 0.168 }
         };
         
-        let plusBusy=false,plusRosterVersion=0;
+        let plusBusy=false,plusRosterVersion=0,selectedPlusGrant=null;
         const plusList=document.getElementById('plus-list'),plusListStatus=document.getElementById('plus-list-status');
         const plusListSection=plusList.closest('details');
         function fillPlusGrant(grant){
             document.getElementById('plus-email').value=grant.email||'';
             document.getElementById('plus-name').value=grant.name||'';
-            const d=new Date(grant.expiresAt);
-            document.getElementById('plus-expiry').value=Number.isFinite(d.getTime())?[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'):'';
+            selectedPlusGrant=grant;
+            document.getElementById('plus-expiry').value=istInput(grant.expiresAt);
         }
         async function refreshPlusRoster(){
             const user=auth.currentUser,version=++plusRosterVersion;
@@ -2270,20 +2357,36 @@ body.account-open{overflow:hidden}
                 const data=(await get(ref(db,'plus_members'))).val()||{};
                 if(version!==plusRosterVersion||auth.currentUser?.uid!==user.uid||!isAdminUser(auth.currentUser)||!plusListSection.open)return;
                 const grants=Object.values(data).filter(g=>g&&typeof g.email==='string').sort((a,b)=>Number(b.enabled&&b.expiresAt>Date.now())-Number(a.enabled&&a.expiresAt>Date.now())||String(a.name||a.email).localeCompare(String(b.name||b.email)));
-                const active=grants.filter(g=>g.enabled&&g.expiresAt>Date.now()).length;
-                plusListStatus.textContent=grants.length?active+' active · '+grants.length+' total':'No Plus members yet.';
-                for(const grant of grants){
+                const now=Date.now(),state=document.getElementById('plus-filter').value;
+                const active=grants.filter(g=>['active','expiring'].includes(grantState(g,now))).length,soon=grants.filter(g=>grantState(g,now)==='expiring').length;
+                const shown=grants.filter(g=>state==='all'||(state==='active'?['active','expiring'].includes(grantState(g,now)):grantState(g,now)===state));
+                plusListStatus.textContent=grants.length?active+' active · '+soon+' expiring soon · '+shown.length+' shown / '+grants.length+' total':'No Plus members yet.';
+                for(const grant of shown){
                     const card=document.createElement('button');card.type='button';card.className='btn-secondary';
                     card.style.cssText='width:100%;margin:0;text-align:left;border:1px solid #e2e8f0;background:#f8fafc;padding:11px 12px;border-radius:10px;overflow-wrap:anywhere';
                     const title=document.createElement('strong');title.textContent=grant.name||grant.email;title.style.cssText='display:block;color:#0f2b52;font-size:.9rem';
                     const email=document.createElement('span');email.textContent=grant.email;email.style.cssText='display:block;font-size:.78rem;color:#475569;margin-top:3px';
-                    const info=document.createElement('span'),isActive=grant.enabled&&grant.expiresAt>Date.now();info.textContent=(isActive?'Active':grant.enabled?'Expired':'Revoked')+(Number.isFinite(grant.expiresAt)?' · '+new Date(grant.expiresAt).toLocaleDateString():'');info.style.cssText='display:block;font-size:.78rem;margin-top:3px;color:'+(isActive?'#166534':'#64748b');
-                    card.append(title,email,info);card.onclick=()=>{if(isAdminUser(auth.currentUser)){fillPlusGrant(grant);document.getElementById('plus-status').textContent=isActive?'Active until '+new Date(grant.expiresAt).toLocaleString():'Expired or revoked.';}};
+                    const info=document.createElement('span'),state=grantState(grant,now),isActive=state==='active'||state==='expiring';info.textContent=({active:'Active',expiring:'Expiring soon',expired:'Expired',revoked:'Revoked'}[state])+' · '+formatPlusExpiry(grant.expiresAt);info.style.cssText='display:block;font-size:.78rem;margin-top:3px;color:'+(state==='expiring'?'#92400e':isActive?'#166534':'#64748b');
+                    card.append(title,email,info);card.onclick=()=>{if(isAdminUser(auth.currentUser)){fillPlusGrant(grant);document.getElementById('plus-status').textContent=isActive?'Active until '+formatPlusExpiry(grant.expiresAt):'Expired or revoked.';}};
                     plusList.append(card);
                 }
             }catch(err){if(version===plusRosterVersion&&isAdminUser(auth.currentUser))plusListStatus.textContent='Cannot load Plus members: '+err.message;}
         }
         plusListSection.addEventListener('toggle',refreshPlusRoster);
+        document.getElementById('plus-filter').addEventListener('change',refreshPlusRoster);
+        document.getElementById('plus-email').addEventListener('input',()=>{if(selectedPlusGrant?.email!==document.getElementById('plus-email').value.trim().toLowerCase())selectedPlusGrant=null;});
+        for(const preset of document.querySelectorAll('[data-plus-days],[data-plus-months]'))preset.addEventListener('click',async()=>{
+            if(!isAdminUser(auth.currentUser)||plusBusy)return;
+            const user=auth.currentUser,email=document.getElementById('plus-email').value.trim().toLowerCase(),status=document.getElementById('plus-status');plusBusy=true;
+            try{
+                const saved=(await get(ref(db,'plus_members/'+plusEmailKey(email)))).val();
+                if(auth.currentUser?.uid!==user.uid||document.getElementById('plus-email').value.trim().toLowerCase()!==email)return;
+                selectedPlusGrant=saved;
+                const unit=preset.dataset.plusDays?'days':'months',amount=Number(preset.dataset.plusDays||preset.dataset.plusMonths);
+                document.getElementById('plus-expiry').value=istInput(extendPlus(saved,amount,unit));
+                status.textContent='New expiry selected. Click Grant / update Plus to save.';
+            }catch(err){status.textContent='Enter the member email and retry: '+err.message;}finally{plusBusy=false;}
+        });
         onAuthStateChanged(auth,()=>refreshPlusRoster());
         window.managePlus = async function(action) {
             const user=auth.currentUser;
@@ -2297,10 +2400,9 @@ body.account-open{overflow:hidden}
                 const grantRef=ref(db,'plus_members/'+key);
                 const grant=(await get(grantRef)).val();
                 if(action==='check'){
-                    if(!grant){status.textContent='No Plus grant.';return;}
-                    document.getElementById('plus-name').value=grant.name||'';
-                    if(grant.expiresAt){const d=new Date(grant.expiresAt);document.getElementById('plus-expiry').value=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
-                    status.textContent=grant.enabled&&grant.expiresAt>Date.now()?'Active until '+new Date(grant.expiresAt).toLocaleString():'Expired or revoked.';
+                    if(!grant){selectedPlusGrant=null;status.textContent='No Plus grant.';return;}
+                    fillPlusGrant(grant);
+                    status.textContent=grant.enabled&&grant.expiresAt>Date.now()?'Active until '+formatPlusExpiry(grant.expiresAt):'Expired or revoked.';
                     return;
                 }
                 if(!['grant','revoke'].includes(action))return;
@@ -2312,12 +2414,12 @@ body.account-open{overflow:hidden}
                     status.textContent='Plus revoked. Any separately paid Pro access remains active.';await refreshPlusRoster();return;
                 }
                 const name=document.getElementById('plus-name').value.trim();
-                const expiresAt=new Date(document.getElementById('plus-expiry').value+'T23:59:59.999').getTime();
+                const expiresAt=parseIstInput(document.getElementById('plus-expiry').value);
                 if(!name||name.length>100||!Number.isFinite(expiresAt)||expiresAt<=Date.now())throw Error('Enter a name and a future expiry date.');
-                if(!confirm('Grant complimentary Plus to '+name+' ('+email+') until '+new Date(expiresAt).toLocaleString()+'?'))return;
+                if(!confirm('Grant complimentary Plus to '+name+' ('+email+') until '+formatPlusExpiry(expiresAt)+'?'))return;
                 if(auth.currentUser?.uid!==user.uid)return;
                 await set(grantRef,{email,name,expiresAt,enabled:true,updatedAt:Date.now(),updatedBy:user.uid});
-                status.textContent='Plus granted. Member signs in with this verified email.';await refreshPlusRoster();
+                status.textContent='Plus access saved until '+formatPlusExpiry(expiresAt)+'. No payment is required.';await refreshPlusRoster();
             } catch(err){status.textContent='Not saved: '+err.message+' (check server rules).';}
             finally{plusBusy=false;}
         };
@@ -2656,6 +2758,7 @@ body.account-open{overflow:hidden}
             cardRoot.querySelector('[data-growth-download]').textContent='Save revision card';
         };
     </script>
+<script type="module" src="/medpyq-admin-test-summary.mjs?v=1"></script>
 </body>
 </html>
 
