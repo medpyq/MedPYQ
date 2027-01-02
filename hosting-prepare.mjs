@@ -34,7 +34,6 @@ const clientFiles = [
   "admin-answer-studio.mjs",
   "global-tag-core.mjs",
   "admin-marketing.html",
-  "marketing-creative.mjs",
   "admin-payments.html",
   "admin-usage.html",
   "usage-client.mjs",

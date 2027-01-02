@@ -14,7 +14,6 @@ on:
       - '.github/workflows/medpyq-marketing.yml'
       - 'marketing-creative.mjs'
       - 'marketing-creative.test.mjs'
-      - 'admin-marketing.html'
       - 'approved-quiz.mjs'
       - 'approved-quizzes.json'
       - 'quiz.html'
