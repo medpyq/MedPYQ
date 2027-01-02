@@ -29,7 +29,7 @@ export function extendPlus(grant,amount,unit,now=Date.now()){
 export function membershipPresentation(membership,now=Date.now()){
  if(!membership)return {label:'Checking membership…',detail:'Verifying your access.',actions:[],tier:'pending'};
  if(membership.admin)return {label:'Administrator',detail:'Lifetime access',actions:[['combined-study.html','Open Combined Study']],tier:'admin'};
- if(membership.plus&&membership.grant?.expiresAt>now)return {label:'MedPYQ Plus',detail:'Valid until '+formatPlusExpiry(membership.grant.expiresAt),actions:[['combined-study.html','Open Plus study'],...(membership.paid&&membership.expiry>now?[['premium.html','Manage separate Pro subscription']]:[])],tier:'plus'};
+ if(membership.plus&&membership.grant?.expiresAt>now)return {label:'MedPYQ Plus',detail:'Valid until '+formatPlusExpiry(membership.grant.expiresAt),actions:membership.paid&&membership.expiry>now?[['premium.html','Manage separate Pro subscription']]:[],tier:'plus'};
  if(membership.paid&&membership.expiry>now)return {label:'MedPYQ Pro',detail:'Valid until '+formatPlusExpiry(membership.expiry),actions:[['premium.html','Manage Pro subscription']],tier:'pro'};
  return {label:'Free membership',detail:'Explore free features.',actions:[['premium.html','View Pro plans']],tier:'free'};
 }

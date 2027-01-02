@@ -4,8 +4,8 @@ import {istInput,parseIstInput,formatPlusExpiry,grantState,extendPlus,membership
 const now=Date.parse('2027-01-02T08:00:00Z'),future=now+86400000;
 test('complimentary Plus displayed ahead of paid Pro with no required checkout',()=>{
  const m={plus:true,grant:{expiresAt:future},paid:false,pro:true};
- const p=membershipPresentation(m,now);assert.equal(p.tier,'plus');assert.equal(p.label,'MedPYQ Plus');assert.equal(p.actions.length,1);assert.equal(p.actions[0][0],'combined-study.html');
- const both=membershipPresentation({...m,paid:true,expiry:future},now);assert.equal(both.tier,'plus');assert.equal(both.actions.length,2);
+ const p=membershipPresentation(m,now);assert.equal(p.tier,'plus');assert.equal(p.label,'MedPYQ Plus');assert.deepEqual(p.actions,[]);
+ const both=membershipPresentation({...m,paid:true,expiry:future},now);assert.equal(both.tier,'plus');assert.deepEqual(both.actions,[['premium.html','Manage separate Pro subscription']]);
  assert.equal(membershipPresentation({...m,grant:{expiresAt:now},paid:true,expiry:future},now).tier,'pro');
  assert.equal(membershipPresentation({...m,grant:{expiresAt:now}},now).tier,'free');
  assert.equal(membershipPresentation(null,now).tier,'pending');
