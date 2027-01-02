@@ -29,7 +29,7 @@ export function attachClipboardShortcut(link,{allowed,navigate,clock=()=>perform
  return {reset:taps.reset,dispose(){link.removeEventListener('click',handler);}};
 }
 if(typeof document!=='undefined'){
- const link=document.querySelector('.combined-test-link[href="combined-tests.html"]');
+ const link=document.querySelector('button.combined-test-link');
  if(link){
   const shortcut=attachClipboardShortcut(link,{
    // The containing app becomes visible only after its own membership check.

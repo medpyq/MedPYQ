@@ -95,14 +95,19 @@ def list_files(version):
 def patch_page(page):
     marker = '<div class="combined-hero"><h1>'
     css = '.combined-hero h1{'
-    link = '<a class="combined-test-link" href="combined-tests.html" aria-label="Open Combined Study test mode" title="Test mode"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i></a>'
+    old_link = '<a class="combined-test-link" href="combined-tests.html" aria-label="Open Combined Study test mode" title="Test mode"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i></a>'
+    button = '<button type="button" class="combined-test-link" style="background:transparent;padding:0;cursor:pointer;touch-action:manipulation" aria-label="Open Test Series with five taps or activations" title="Tap five times to open Test Series"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i></button>'
     style = '.combined-hero{position:relative;padding-right:64px}.combined-test-link{position:absolute;top:12px;right:13px;color:#e9c653;border:1px solid #e9c65380;border-radius:10px;display:flex;align-items:center;justify-content:center;width:44px;height:44px;text-decoration:none;font-size:19px}.combined-test-link:focus-visible{outline:2px solid white}'
-    shortcut = "<script type=\"module\" src=\"/medpyq-scheduled-shortcut.mjs?v=2\"></script>"
-    if link in page and style in page:
+    shortcut = '<script type="module" src="/medpyq-scheduled-shortcut.mjs?v=3"></script>'
+    page=page.replace('<script type="module" src="/medpyq-scheduled-shortcut.mjs?v=2"></script>',"")
+    if old_link in page:
+        page=page.replace(old_link,button,1)
+    if button in page and style in page:
         return page if shortcut in page else page.replace("</body>",shortcut+"</body>",1)
-    if page.count(marker) != 1 or page.count(css) != 1 or 'combined-tests.html' in page:
+    if page.count(marker) != 1 or page.count(css) != 1 or 'combined-tests.html' in page or 'class="combined-test-link"' in page:
         raise RuntimeError("Live Combined Study markup changed; no automatic overwrite")
-    return page.replace(marker, '<div class="combined-hero">'+link+'<h1>', 1).replace(css, style+css, 1).replace('</body>',shortcut+'</body>',1)
+    return page.replace(marker, '<div class="combined-hero">'+button+'<h1>', 1).replace(css, style+css, 1).replace('</body>',shortcut+'</body>',1)
+
 
 def plan_rules(old):
     result = json.loads(json.dumps(old))
