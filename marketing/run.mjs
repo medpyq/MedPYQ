@@ -85,13 +85,20 @@ async function upload(env) {
   if(!asset.id || asset.status!=='ready' || asset.type!=='video') throw Error('Buffer video not ready; inspect dashboard.');
   return asset.id;
 }
-export function bufferInput(service,id,post,assetId,mode='addToQueue') {
+export function youtubeSchedulingType(env={}) {
+ const mode=env.BUFFER_YOUTUBE_SCHEDULING_TYPE||'notification';
+ if(!['automatic','notification'].includes(mode))throw Error('BUFFER_YOUTUBE_SCHEDULING_TYPE must be automatic or notification.');
+ return mode;
+}
+export function bufferInput(service,id,post,assetId,mode='addToQueue',youtubeType='notification') {
  const metadata=service==='instagram'?{instagram:{type:'reel',shouldShareToFeed:true}}:service==='facebook'?{facebook:{type:'reel'}}:{youtube:{title:(post.title+' | MedPYQ #Shorts').slice(0,100),categoryId:'27',madeForKids:false,isAiGenerated:true}};
- return {channelId:id,text:post.text,schedulingType:'automatic',mode,assets:[{video:{id:assetId}}],metadata};
+ return {channelId:id,text:post.text,schedulingType:service==='youtube'?youtubeSchedulingType({BUFFER_YOUTUBE_SCHEDULING_TYPE:youtubeType}):'automatic',mode,assets:[{video:{id:assetId}}],metadata};
 }
 export async function queueBuffer(destination,post,asset,env,fetcher=fetch) {
-  const data=await graph('mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }',{input:bufferInput(destination.service,destination.id,post,asset,env.GITHUB_EVENT_NAME==='workflow_dispatch'?'shareNow':'addToQueue')},env,fetcher);
+  const input=bufferInput(destination.service,destination.id,post,asset,env.GITHUB_EVENT_NAME==='workflow_dispatch'?'shareNow':'addToQueue',destination.service==='youtube'?youtubeSchedulingType(env):'notification');
+  const data=await graph('mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }',{input},env,fetcher);
   if (!data.createPost?.post?.id) throw Error('Buffer declined '+destination.service+' post; inspect dashboard.');
+  return {service:destination.service,schedulingType:input.schedulingType,mode:input.mode};
 }
 export async function sendTelegram(id,post,env,fetcher=fetch) {
  const endpoint='https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/';
@@ -161,26 +168,34 @@ async function reserveCheck(env) {
   if(clear) await fs.writeFile(path.join(out,'reservation.json'),JSON.stringify({date:state.date,run:env.GITHUB_RUN_ID}));
   else console.log('Date already reserved; skipping to prevent duplicates.');
 }
+// Keep destinations independent and report partial outcomes without retries.
+export async function deliverDestinations({buffer,telegram},date,env,{uploadVideo=upload,queue=queueBuffer,send=sendTelegram,postFor=makePost,logger=console}={}){
+ const results=[];
+ const fail=service=>{results.push({service,status:'failed'});logger.error(service+' delivery failed; check its dashboard before retrying.');};
+ if(buffer.length){
+   let asset;
+   try{asset=await uploadVideo(env);if(!asset)throw Error('No uploaded asset');}catch{for(const d of buffer)fail(d.service);}
+   if(asset)for(const d of buffer){
+     try{const result=await queue(d,postFor(date,d.service),asset,env);
+       const status=result.schedulingType==='notification'?'notification queued':result.mode==='shareNow'?'immediate publishing requested':'queued';
+       results.push({service:d.service,status});logger.log(d.service+' '+status+'.');
+     }catch{fail(d.service);}
+   }
+ }
+ if(telegram){
+   try{await send(telegram,postFor(date,'telegram'),env);results.push({service:'telegram',status:'sent'});logger.log('Telegram sent.');}
+   catch{fail('telegram');}
+ }
+ return results;
+}
 async function publish(env) {
  const state=JSON.parse(await fs.readFile(path.join(out,'state.json'),'utf8'));
  const reservation=JSON.parse(await fs.readFile(path.join(out,'reservation.json'),'utf8'));
  if(!state.live || state.today!==todayIST() || state.date!==campaignDate(env,todayIST()) || reservation.date!==state.date || reservation.run!==env.GITHUB_RUN_ID || env.RESERVATION_CONFIRMED!=='true' || env.MARKETING_ENABLED!=='true' || !liveEvent(env,state.index)) throw Error('No authorized reservation.');
- const {buffer,telegram}=destinations(env);
- let failed=false;
- if(buffer.length) {
-   try {
-     const asset=await upload(env);
-     for(const dest of buffer) {
-       try { await queueBuffer(dest,makePost(state.date,dest.service),asset,env); console.log(dest.service+(env.GITHUB_EVENT_NAME==='workflow_dispatch'?' immediate publishing requested.':' queued.')); }
-       catch(e) {failed=true; console.error(e.message);}
-     }
-   } catch(e) {failed=true;console.error(e.message);}
- }
- if(telegram) {
-   try {await sendTelegram(telegram,makePost(state.date,'telegram'),env);console.log('Telegram sent.');}
-   catch(e) {failed=true;console.error(e.message);}
- }
- if(failed) throw Error('At least one destination failed. Check dashboards before any manual retry.');
+ const configured=destinations(env);
+ const results=await deliverDestinations(configured,state.date,env);
+ if(env.GITHUB_STEP_SUMMARY)await fs.appendFile(env.GITHUB_STEP_SUMMARY,'## Marketing delivery · '+state.date+'\\n\\n| Channel | Outcome |\\n| --- | --- |\\n'+results.map(r=>'| '+r.service+' | '+r.status+' |').join('\\n')+'\\n\\nNotification queued means manual publishing is still required. A failed destination is never retried automatically.\\n');
+ if(results.some(r=>r.status==='failed'))throw Error('At least one destination failed; other results are recorded above. Check dashboards before any manual retry.');
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
  try {const command=process.argv[2]; if(command==='prepare') await prepare(process.env); else if(command==='check') await reserveCheck(process.env); else if(command==='publish') await publish(process.env); else throw Error('Unknown command.');}

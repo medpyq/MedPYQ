@@ -87,6 +87,7 @@ jobs:
         if: steps.reserve.outcome == 'success'
         env:
           RESERVATION_CONFIRMED: 'true'
+          BUFFER_YOUTUBE_SCHEDULING_TYPE: ${{ vars.BUFFER_YOUTUBE_SCHEDULING_TYPE }}
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           BUFFER_ORGANIZATION_ID: ${{ vars.BUFFER_ORGANIZATION_ID }}
           BUFFER_INSTAGRAM_CHANNEL_ID: ${{ vars.BUFFER_INSTAGRAM_CHANNEL_ID }}

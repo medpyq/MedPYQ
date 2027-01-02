@@ -23,3 +23,7 @@ Run `node --test marketing/run.test.mjs`. Run `RENDER_TEST=1 node --test marketi
 ### Portrait creative
 
 The automated PYQ Challenge renderer uses an answer-free 1080 × 1920 portrait layout with separately rendered lines, four clearly labeled options, exam attribution, subject, date and a prominent quiz link. Approved dates, captions and publishing safeguards remain unchanged. The layout test checks all approved questions. This change does not address a destination-specific Buffer rejection.
+
+### Temporary YouTube notification delivery
+
+YouTube defaults to Buffer `notification` scheduling (Notify Me) while automatic publishing is restricted. When the queued time arrives, the Buffer mobile app must be set to receive notifications and the account owner completes publication manually in YouTube. Instagram and Facebook remain `automatic`; Telegram remains unchanged. Once automatic publishing is available again, set the repository Actions variable `BUFFER_YOUTUBE_SCHEDULING_TYPE` to `automatic`; unset it or use `notification` to restore manual alerts. Delivery outcomes appear in the GitHub Actions job summary. A failed channel does not block subsequent channels; the job still fails when any actual delivery fails, and the daily reservation prevents duplicate automatic retries. No old failed date is automatically backfilled.
