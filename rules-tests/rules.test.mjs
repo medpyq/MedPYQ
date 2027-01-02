@@ -150,3 +150,10 @@ test('Paper Studio catalog exposes metadata only; paper payload is entitlement-g
  for(const client of allowed)await assertSucceeds(get(ref(client,path)));
  for(const client of denied){await assertFails(get(ref(client,path)));await assertFails(get(ref(client,path+'/questions/0/ans_key')));}
 });
+
+// Scheduled test data must only be accessed through the checked callable, including by admins.
+test('combined scheduled test catalog, answers and attempts are server-only',async()=>{
+ const paths=['combined_test_catalog/test-1','combined_test_definitions/test-1/questions/0/correctAnswer','combined_test_attempts/friend/test-1'];
+ await env.withSecurityRulesDisabled(async ctx=>{for(const path of paths)await set(ref(ctx.database(),path),{fixture:true});});
+ for(const client of [db('friend',plusEmail),db('admin','educateindiainstitute@gmail.com'),db('free','free@example.com'),env.unauthenticatedContext().database()])for(const path of paths){await assertFails(get(ref(client,path)));await assertFails(set(ref(client,path),{changed:true}));}
+});

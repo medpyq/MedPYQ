@@ -14,6 +14,8 @@ on:
       - 'viewer.html'
       - 'combined-admin-export*'
       - 'combined-study*'
+      - 'combined-tests*'
+      - 'functions/combined-tests*'
       - 'combined-selection*'
       - 'onboarding*'
       - 'protected-papers*'
@@ -50,6 +52,7 @@ jobs:
           java-version: '25'
       - run: node hosting-prepare.mjs && node --test hosting-combined-release.test.mjs hosting-usage.test.mjs
       - run: node --check functions/index.js && node --check functions/usage-core.cjs && node --check usage-client.mjs
+      - run: node --check functions/combined-tests.cjs && node --check combined-tests.mjs && node --test functions/combined-tests.test.cjs
       - run: node --test analysis.test.mjs combined-admin-export.test.mjs combined-study.test.mjs onboarding.test.mjs functions/payment-core.test.cjs functions/usage-core.test.cjs protected-papers.test.mjs
       - run: node import-core.test.mjs && node paper-studio.test.mjs && node --test functions/paper-studio.test.cjs
       - run: npm install --prefix rules-tests --no-audit --no-fund
@@ -69,3 +72,4 @@ jobs:
       - run: npx --prefix rules-tests playwright install --with-deps chromium
       - run: NODE_PATH="$PWD/rules-tests/node_modules" node onboarding-browser-check.cjs
       - run: NODE_PATH="$PWD/rules-tests/node_modules" node paper-studio-browser-check.cjs
+      - run: NODE_PATH="$PWD/rules-tests/node_modules" node combined-tests-browser-check.cjs
