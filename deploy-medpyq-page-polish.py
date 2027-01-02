@@ -36,7 +36,7 @@ def resilient_request(url, method="GET", body=None, authenticated=True, raw=Fals
             print(f"Temporary DNS failure at {target.hostname}; retrying read in {delay}s ({attempt}/3).",flush=True)
             time.sleep(delay)
 base.request=resilient_request
-ASSETS=("medpyq-page-polish.css","medpyq-admin-test-summary.mjs","medpyq-plus-membership.mjs")
+ASSETS=("medpyq-page-polish.css","medpyq-admin-test-summary.mjs","medpyq-plus-membership.mjs","medpyq-scheduled-shortcut.mjs")
 REQUIRED=("index.html","about.html","pro.html","neet-pg.html","inicet.html","fmge.html","upsc-cms.html","combined-tests.html")
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -44,7 +44,8 @@ def main():
     args=parser.parse_args()
     base.command("node","--check",ASSETS[1],cwd=ROOT)
     base.command("node","--check",ASSETS[2],cwd=ROOT)
-    base.command("node","--test","medpyq-admin-test-summary.test.mjs","medpyq-plus-membership.test.mjs","membership.test.mjs",cwd=ROOT)
+    base.command("node","--check",ASSETS[3],cwd=ROOT)
+    base.command("node","--test","medpyq-admin-test-summary.test.mjs","medpyq-plus-membership.test.mjs","medpyq-scheduled-shortcut.test.mjs","membership.test.mjs",cwd=ROOT)
     print("Checking Firebase Hosting connection...",flush=True)
     base.api(f"projects/{base.PROJECT}/sites/{base.SITE}/customDomains/medpyq.com")
     version=base.live_version()

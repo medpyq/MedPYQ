@@ -659,7 +659,7 @@ body.account-open{overflow:hidden}
     <header class="app-header">
         <div class="top-row">
             <i class="fas fa-bars" onclick="openSidebar()"></i>
-            <h1><a href="index.html">MedPYQ</a></h1>
+            <h1><a id="medpyq-home-logo" href="index.html" style="touch-action:manipulation">MedPYQ</a></h1>
             
             <div class="custom-header-dropdown">
                 <div class="dropdown-selected" onclick="toggleHeaderDropdown()">
@@ -1502,6 +1502,7 @@ body.account-open{overflow:hidden}
         import {storeHandoff,applyCorrection,correctionFor} from './question-sync.mjs';
         import {plusEmailKey,isAdminUser,studyMembership,loadPlusGrant,hasPlusGrant,isSharedStudyAdmin} from './roles.mjs';
         import {istInput,parseIstInput,formatPlusExpiry,grantState,extendPlus,membershipPresentation} from './medpyq-plus-membership.mjs?v=1';
+        import {createLogoTapSequence,canOpenScheduledTests} from './medpyq-scheduled-shortcut.mjs?v=1';
         import {dayKey,validDaily,demoTestId} from './free-access.mjs';
         import {createTour} from './onboarding.mjs?v=3';
         import {buildFmgePaperCache,validateFmgeCache,buildFmgeCatalog,validFmgeCatalog} from './paper-cache.mjs?v=2';
@@ -1656,6 +1657,18 @@ body.account-open{overflow:hidden}
             if(profileTapTimes.length>=5){profileTapTimes=[];window.openCombinedStudy();}
         };
         let accountMembership=null,accountProfileRequest=0;
+        const scheduledLogoTaps=createLogoTapSequence(),medpyqHomeLogo=document.getElementById('medpyq-home-logo');
+        medpyqHomeLogo.addEventListener('click',event=>{
+            // Ordinary modified clicks keep the normal anchor behavior. Keyboard clicks go home.
+            if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey){scheduledLogoTaps.reset();return;}
+            event.preventDefault();
+            if(event.detail!==0&&scheduledLogoTaps.tap(performance.now())){
+                if(auth.currentUser&&canOpenScheduledTests(accountMembership)){location.assign('combined-tests.html');return;}
+            }else if(event.detail===0)scheduledLogoTaps.reset();
+            if(!document.getElementById('view-home').classList.contains('active'))switchTab('home');
+            else window.scrollTo(0,0);
+        });
+        document.addEventListener('visibilitychange',()=>{if(document.hidden)scheduledLogoTaps.reset();});
         const accountInertElements=new Set();
         function clearAccountPage(){
             for(const el of accountInertElements)el.inert=false;
